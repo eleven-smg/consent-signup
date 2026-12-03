@@ -6,13 +6,22 @@ transition is explicit, guarded, timestamped and checkpointed. See ``SPEC.md`` s
 
 from __future__ import annotations
 
+import json
+import os
+import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 CHECKPOINT_SCHEMA = 1
+
+#: Keys a checkpoint is allowed to contain. Anything else is a version mismatch or a bug.
+CHECKPOINT_KEYS: frozenset[str] = frozenset(
+    {"schema", "run_id", "state", "step", "completed", "history"}
+)
 
 
 class RunState(str, Enum):
@@ -129,12 +138,55 @@ class Run:
             "history": list(self.history),
         }
 
+    def save(self, path: str | Path) -> Path:
+        """Write the checkpoint atomically, owner-readable only.
+
+        Written to a temporary file in the same directory, flushed, then renamed over the
+        target. A crash mid-write leaves either the old checkpoint or the new one, never a
+        truncated file that ``load`` would reject on the next start.
+        """
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps(self.to_checkpoint(), indent=2, sort_keys=True) + "\n"
+
+        descriptor, temporary = tempfile.mkstemp(
+            dir=target.parent, prefix=".checkpoint-", suffix=".tmp"
+        )
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            # Owner-only on POSIX. On Windows this only clears the read-only bit, which is fine.
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, target)
+        except BaseException:
+            Path(temporary).unlink(missing_ok=True)
+            raise
+        return target
+
     @classmethod
-    def from_checkpoint(cls, data: dict[str, Any]) -> Run:
-        """Restore a run. An unknown schema is a hard error, never a migration."""
+    def load(cls, path: str | Path, *, strict: bool = False) -> Run:
+        """Read a checkpoint written by :meth:`save`."""
+        return cls.from_checkpoint(
+            json.loads(Path(path).read_text(encoding="utf-8")), strict=strict
+        )
+
+    @classmethod
+    def from_checkpoint(cls, data: dict[str, Any], *, strict: bool = False) -> Run:
+        """Restore a run. An unknown schema is a hard error, never a migration.
+
+        With ``strict``, an unexpected key is also an error: a checkpoint written by a later
+        version must not be silently half-read.
+        """
         schema = data.get("schema")
         if schema != CHECKPOINT_SCHEMA:
             raise ValueError(f"unsupported checkpoint schema: {schema!r}")
+
+        if strict:
+            extra = set(data) - CHECKPOINT_KEYS
+            if extra:
+                raise ValueError(f"unexpected checkpoint field(s): {', '.join(sorted(extra))}")
 
         state_value = data.get("state")
         try:

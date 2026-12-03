@@ -47,16 +47,17 @@ def test_auth_token_cookie_is_removed() -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        "api_key = sk-live-abcdefghijklmnop",
-        "SMS_ACTIVATION_API_KEY=36c969a1b2c3d4e5",
-        "ghp_1234567890abcdefghijklmnopqrstuvwx",
-        "client_secret: 9f8e7d6c5b4a",
+        "api_key = sk-live-EXAMPLE-ONLY-NOT-A-KEY",
+        "SMS_ACTIVATION_API_KEY=EXAMPLE-ONLY-NOT-A-KEY",
+        "ghp_EXAMPLEONLYNOTAREALTOKEN0000000000",
+        "client_secret: EXAMPLE-ONLY-NOT-A-KEY",
     ],
 )
 def test_keys_and_secrets_are_removed(text: str) -> None:
     out = redact(text)
     assert MASK in out
-    assert "abcdefghijklmnop" not in out
+    assert "EXAMPLE" not in out
+    assert "NOT-A-KEY" not in out
 
 
 def test_redaction_is_idempotent() -> None:
