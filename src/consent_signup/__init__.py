@@ -9,15 +9,20 @@ from __future__ import annotations
 from .events import Event, EventLog, Sensitive
 from .redact import redact
 from .state import STEPS, Run, RunState, TransitionError
+from .vault import AddressUnavailable, EmailVault, VaultBusy, VaultExhausted
 
 __all__ = [
     "STEPS",
+    "AddressUnavailable",
+    "EmailVault",
     "Event",
     "EventLog",
     "Run",
     "RunState",
     "Sensitive",
     "TransitionError",
+    "VaultBusy",
+    "VaultExhausted",
     "redact",
 ]
 __version__ = "0.1.0"

@@ -1,11 +1,12 @@
 # Command line
 
-Two commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
+Three commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
 refused" from "the tool broke", this page is the answer.
 
 ```console
 $ consent-signup --dry-run
 $ consent-signup --report .runs/<run_id>/checkpoint.json
+$ consent-signup --vault data/emails.txt
 $ python -m consent_signup --dry-run
 ```
 
@@ -55,6 +56,28 @@ history    4 transition(s)
 - `--json` emits the same data as one object.
 - `--strict` refuses a checkpoint containing a field this version does not know. Without it,
   extra fields are ignored so an older binary can still read a newer file.
+
+## `--vault EMAILS`
+
+Prints the queue behind `data/emails.txt`: how many addresses are available, reserved, used and
+failed, then one row per address with the local part masked.
+
+```console
+$ consent-signup --vault data/emails.txt
+vault      data/emails.txt
+available  2
+reserved   0
+used       3
+failed     0
+  used      d*********@gmail.com  x01
+  used      d*********@gmail.com  x02
+  available d*********@gmail.com
+  available d*********@gmail.com
+```
+
+The mask keeps the first character and the domain so an operator can recognise a row, and destroys
+the rest so a screenshot or a pasted report does not leak an address. `--json` emits the same rows
+as an object. The source file and the state sidecar are only read.
 
 ## Exit codes
 

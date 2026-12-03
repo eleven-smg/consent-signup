@@ -64,13 +64,17 @@ If any condition fails, the assistant pauses. It must not "retry until allowed".
 
 ## 5. CAPTCHA policy
 
-Three modes, chosen per run and recorded in the checkpoint. See ADR-0005.
+Three modes, held as a saved setting and recorded per run in the checkpoint. See ADR-0005.
 
 | Mode | Requirement |
 | --- | --- |
 | `off` | No solving, no waiting loop. The step stays `waiting` and the operator is told why. |
 | `manual` (default) | Detect, bring into view, explain, wait for the operator, continue on their action. |
-| `auto` | The operator enabled solving for this run; the pinned extension obtains and injects a token. |
+| `auto` | Solving stays enabled until the operator switches it off; the pinned extension obtains and injects a token. |
+
+The mode persists between runs. It is displayed at all times, and a change takes effect at the next
+step boundary — never in the middle of a challenge. Each run's checkpoint records the mode it ran
+under, so a report can say what happened without inferring it.
 
 In every mode the assistant must:
 
@@ -87,7 +91,7 @@ In `auto` mode the assistant must not:
 - write the token, the provider response or the key to any log, checkpoint or export.
 
 `manual` remains the default because it is free, has no key to leak, and cannot fail halfway. `auto`
-is an explicit trade the operator makes for a run.
+is a standing choice the operator can revoke at any time.
 
 ## 6. Logging and redaction
 

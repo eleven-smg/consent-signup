@@ -20,6 +20,13 @@ versions follow [SemVer](https://semver.org/).
 - Contributor scaffolding: issue templates, PR template, CODEOWNERS, CI, pre-commit, gitleaks.
 - Documentation: `SPEC.md`, field notes from eleven audited repositories, four ADRs, safety,
   privacy, testing, CLI and roadmap documents.
+- `consent_signup.aliases`: parse a Gmail address, derive its delivery identity, enumerate dot
+  streaks and generate plus tags, seeded so the order is stable across restarts (#28).
+- `consent_signup.vault`: file-backed email queue with a JSON sidecar, atomic writes, expiring
+  reservations, a lock file so two runs cannot take the same address, and bounded generation when
+  the list runs out (#26, #28).
+- `--vault` CLI command: masked summary of an email vault (counts plus `d*********@gmail.com` rows).
+- `docs/VAULTS.md`: file formats, statuses, the deduplication rule and both alias levers.
 - Backlog of 32 published issues across three milestones.
 
 ### Changed
@@ -28,6 +35,9 @@ versions follow [SemVer](https://semver.org/).
   budgeted `auto` mode, with a version-pinned extension and a key in the vault. `manual` stays the
   default. `SAFETY.md`, `README.md`, `CONTRIBUTING.md`, `SPEC.md` §5 and the PR template now say
   "no hidden bypass" rather than "no bypass" (#33).
+- **The CAPTCHA mode is a saved setting**, not a per-run question: `auto` stays on until the
+  operator switches it off. It is always visible, changes apply at the next step boundary, and each
+  run records the mode it used (#33).
 
 ### Security
 
