@@ -1,0 +1,15 @@
+# gitleaks configuration.
+#
+# The redaction tests need strings that *look* like credentials. They are built from the
+# marker EXAMPLE-ONLY / EXAMPLEONLY so they can be allowlisted without widening the scan.
+# A real key pasted into a test would not carry the marker and would still fail the build.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic placeholders used only to exercise the redactor"
+regexes = ['''EXAMPLE-ONLY''', '''EXAMPLEONLY''']
+
+# Fixtures are hand-trimmed pages with no session data; see docs/TESTING.md.
+paths = ['''tests/fixtures/.*''']
