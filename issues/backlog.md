@@ -40,6 +40,18 @@ already taken, the title is matched instead, so a re-run never duplicates an iss
 | #32 | Proxy pool allocation: distribute N proxies across M queued accounts | M2 — MVP | `area/network` `type/feature` `milestone/m2` |
 | #33 | CAPTCHA solving extension with a persistent toggle | M2 — MVP | `area/browser` `type/feature` `milestone/m2` `priority/p0` |
 | #34 | One browser identity per account, beyond Chrome's profile limit | M2 — MVP | `area/browser` `type/feature` `milestone/m2` |
+| #37 | Account record: one durable row per account, with credentials referenced not embedded | M2 — MVP | `area/accounts` `area/vault` `type/feature` `priority/p0` `milestone/m2` |
+| #38 | Password vault: generate strong passwords, or rotate a supplied pool across accounts | M2 — MVP | `area/accounts` `area/vault` `area/security` `type/feature` `priority/p0` `milestone/m2` |
+| #39 | Profile fields: display name, birthdate, bio and avatar from local sources | M2 — MVP | `area/identity` `type/feature` `milestone/m2` |
+| #40 | Onboarding step: avatar, bio, topics, follow suggestions, notifications and app prompt | M2 — MVP | `area/ui` `area/browser` `type/feature` `milestone/m2` |
+| #41 | Optional TOTP enrolment, off by default and skippable at the prompt | M3 — hardening and community | `area/security` `area/accounts` `type/feature` `milestone/m3` |
+| #42 | Already-registered address: detect it and move to the next vault entry | M2 — MVP | `area/email` `area/vault` `type/feature` `milestone/m2` |
+| #43 | Unattended headed mode: minimised window, live view, pause on anything that needs a human | M3 — hardening and community | `area/browser` `area/ui` `type/feature` `milestone/m3` |
+| #44 | Bounded parallel workers: on/off switch and an operator-set worker count | M3 — hardening and community | `area/state` `area/network` `type/feature` `milestone/m3` |
+| #45 | Failure diagnostics: screenshot, DOM snapshot and a redacted log bundle | M3 — hardening and community | `area/observability` `area/testing` `type/feature` `milestone/m3` |
+| #46 | Optional Telegram or Discord notifications for run events | M3 — hardening and community | `area/observability` `type/feature` `milestone/m3` |
+| #47 | Account health check: active, suspended, shadowban heuristic and a score | M3 — hardening and community | `area/accounts` `area/observability` `type/feature` `milestone/m3` |
+| #48 | Warm-up plan after creation: staged, operator-approved, with daily caps | M3 — hardening and community | `area/accounts` `area/identity` `type/feature` `milestone/m3` |
 
 ---
 
@@ -825,6 +837,27 @@ only changes *where a value comes from*, never *whether the operator consented*.
 Definition of done gains: a queue of three accounts runs end to end on one proxy, one alias, one
 Gmail inbox, and the operator takes over exactly one step in the middle without breaking the run.
 
+### Added 2026-12-04
+
+| Feature | Issue |
+| --- | --- |
+| Account record with a credential reference | #37 |
+| Password generation and optional pool rotation | #38 |
+| Profile fields from local sources | #39 |
+| Onboarding sub-steps, each skippable | #40 |
+| Optional TOTP enrolment, skippable | #41 |
+| Already-registered address rotation | #42 |
+| Unattended headed mode with a live view | #43 |
+| Bounded parallel workers | #44 |
+| Failure diagnostics bundle | #45 |
+| Telegram or Discord notifications | #46 |
+| Account health check and score | #47 |
+| Warm-up plan with daily caps | #48 |
+
+Definition of done gains: one account created end to end, recorded with a credential reference,
+profile complete, health checked, and a warm-up stage queued — with every optional step either
+completed or explicitly skipped.
+
 ## #25 — Per-account egress: proxy or VPN with a health check
 
 **Milestone:** M2 — MVP  
@@ -1339,4 +1372,671 @@ the price of isolation; cap concurrency at one account at a time (SAFETY) and it
 
 `launch_persistent_context` writes a `SingletonLock` on some platforms. Removing a profile while a
 context still holds it will fail on Windows — close first, then delete.
+
+## #37 — Account record: one durable row per account, with credentials referenced not embedded
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/accounts`, `area/vault`, `type/feature`, `priority/p0`, `milestone/m2`
+
+## Context
+
+The audited repositories write an account line the moment the form submits, and several put the
+password and the 2FA token in the same CSV (`X-Account-Creator`, `Auto-Gmail-Creator`). The result is
+a file that is both wrong (the account may never have been confirmed) and dangerous (it is a
+credential dump).
+
+The requirement is the opposite: after a run, there is one inspectable place that says exactly which
+account exists, what it is called, which address and alias it used, and where its password lives.
+
+## Task
+
+1. **`data/accounts.jsonl`**, append-only, owner-only (`0600`), one JSON object per line. Two record
+   kinds:
+
+   ```json
+   {"kind": "create", "schema": 1, "account_id": "uuid4", "platform": "x",
+    "username": "devine_x", "display_name": "Devine", "birthdate": "1994-06-12",
+    "email": "devine@gmail.com", "alias_used": "devine+x07@gmail.com",
+    "email_identity": "devine@gmail.com", "password_ref": "consent-signup/accounts/<id>/password",
+    "password_source": "generated", "proxy_label": "proxy-3", "profile_dir": ".runs/.../profiles/<id>",
+    "created_at": "2026-12-04T10:00:00+00:00", "status": "confirmed",
+    "health": {"score": null, "checked_at": null}, "warmup_stage": 0}
+   {"kind": "update", "account_id": "uuid4", "at": "...", "status": "suspended"}
+   ```
+
+2. **Append with `O_APPEND`, flush, `fsync`.** A crash mid-write may leave one partial line; the
+   reader skips an unparseable last line and warns rather than losing the file.
+
+3. **Fold on read.** `--accounts` reads every record and keeps the latest per `account_id`. History is
+   never rewritten, so a status change is auditable.
+
+4. **Write only after confirmation.** The create record is written when the account is confirmed
+   (profile loads, address verified), not when the form submits. A failed attempt writes nothing; the
+   event log already has the failure.
+
+5. **Uniqueness.** No second `create` for the same `platform` + `username`, or the same `alias_used`.
+   A duplicate is refused with `E-ACCOUNT-DUPLICATE` and a pointer to the existing id.
+
+6. **CLI.** `--accounts` prints a masked table (username, platform, address masked, status, health,
+   stage). `--accounts --json` emits the same rows. No password, no TOTP secret.
+
+7. **Export.** `--export PATH` writes CSV with every field except secrets. `--with-secrets` is an
+   additional explicit flag and refuses to write inside the repository; it prints a warning naming
+   the file. Default export is safe.
+
+## Acceptance criteria
+
+- [ ] A kill between submit and confirm leaves no account row (test)
+- [ ] A partial last line is skipped with a warning, earlier rows survive (test)
+- [ ] Duplicate username and duplicate alias are refused (test)
+- [ ] No password or TOTP secret appears in the file, the default export or `--accounts` (test)
+- [ ] The file is created `0600` on POSIX and owner-only on Windows (test where possible)
+- [ ] `--accounts` masks the address and never prints a full alias (test)
+- [ ] `docs/ACCOUNTS.md` documents the schema and the export flags
+- [ ] `docs/PRIVACY.md` lists the record as personal data and says how to delete it
+
+## Hints
+
+JSONL plus folding beats a mutable CSV: the append is cheap, a crash cannot corrupt earlier rows, and
+"when did this account get suspended" is answerable. The record stores a keyring reference; #38 owns
+the password itself.
+
+## #38 — Password vault: generate strong passwords, or rotate a supplied pool across accounts
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/accounts`, `area/vault`, `area/security`, `type/feature`, `priority/p0`, `milestone/m2`
+
+## Context
+
+The requirement: the operator may supply a list of passwords; with 10 passwords and 50 accounts, the
+tool rotates through them. The password actually used for each account must be saved, because the
+operator needs it later.
+
+Every audited tool handles this badly: some hardcode one password, some generate one, and
+`X-Account-Creator` writes it in a CSV column next to the 2FA token.
+
+## Task
+
+1. **Mode.** `passwords.mode: "generated" | "pool"`, default `generated`.
+
+2. **Generated.** `secrets.token_urlsafe(18)`, then adjusted to a documented policy: at least 16
+   characters, at least one letter and one digit, no platform-illegal characters, no ambiguous
+   look-alikes. Generation is local; no network call.
+
+3. **Pool.** `data/passwords.txt`, read-only, one password per line, `#` comments and blank lines
+   ignored, trailing whitespace preserved? **No** — trimmed, because trailing spaces are invisible
+   bugs. Assignment is random without replacement while entries remain.
+
+4. **Exhaustion.** `passwords.on_empty: "generate" | "stop"`, default `generate`. `stop` raises
+   `E-PASSWORD-POOL-EMPTY`.
+
+5. **Reuse.** `passwords.allow_reuse` default `false`. If `true`, a password may be assigned again
+   after the pool is spent, with `reuse_count` recorded and one warning event per run. Reuse links
+   accounts to each other; the operator is told that once, not every line.
+
+6. **Storage.** OS keyring, key `consent-signup/accounts/<account_id>/password`. The account record
+   (#37) stores only `password_ref` and `password_source` (`generated` or `pool:<line>`), never the
+   value.
+
+7. **Fallback.** If no keyring backend exists, refuse to start with `E-VAULT-NO-KEYRING` and a link to
+   `docs/VAULTS.md`. An unencrypted fallback file is not offered.
+
+8. **Reveal.** `--reveal <account_id>` prints one password, after a typed confirmation, and never
+   writes it to a file. `--export --with-secrets` from #37 is the only bulk path.
+
+## Acceptance criteria
+
+- [ ] `data/passwords.txt` is byte-identical after a run (test)
+- [ ] With enough entries, no password is assigned twice (test)
+- [ ] With `allow_reuse = false`, exhaustion follows `on_empty` (test)
+- [ ] Reuse records `reuse_count` and emits exactly one warning (test)
+- [ ] No password appears in a log, event, checkpoint or account record (test)
+- [ ] Generated passwords satisfy the documented policy over 10,000 samples (test)
+- [ ] Missing keyring refuses to start (test)
+- [ ] `--reveal` requires confirmation and prints exactly one value (test)
+- [ ] `docs/VAULTS.md` explains both modes and the reuse trade-off
+
+## Hints
+
+Random assignment is not rotation on a schedule; it is assignment from a pool. Say so in the docs,
+because "rotate" usually means "change over time" and this is not that.
+
+Default to generated. A pool exists because the operator asked for one, not because reusing a
+password across accounts is good practice.
+
+## #39 — Profile fields: display name, birthdate, bio and avatar from local sources
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/identity`, `type/feature`, `milestone/m2`
+
+## Context
+
+An account with an empty profile looks unfinished and is more likely to be treated as disposable.
+`Outlook-account-creator` uses Faker for a name, password and birthdate; `TwitterAccountGenerator`
+picks a random profile picture and a birthdate; `twitter-account-generator` sets an icon and a profile
+before skipping the rest.
+
+What should not happen: copying a real person's identity, pulling avatars from a search engine, or
+calling an image API. Everything comes from files the operator provides.
+
+## Task
+
+1. **Sources.** All optional, all local:
+   - `data/names.txt` — display names, one per line; if absent, combine a first name and a last
+     name from built-in generic lists.
+   - `data/bios.txt` — templates with `{name}` and `{hobby}` placeholders.
+   - `data/hobbies.txt` — a generic list for the template variable.
+   - `data/avatars/` — image files the operator has the right to use.
+
+2. **Determinism.** Choices are seeded from `account_id`, and the seed is recorded, so the same
+   account always regenerates the same profile in a test.
+
+3. **Birthdate.** Within `identity.age_min` and `identity.age_max` (default 21–35), date only, never
+   in the future, never 29 February unless handled.
+
+4. **Bio.** Length-capped per platform, no links by default, `identity.bio_links: false`.
+
+5. **Avatar.** Validate extension, decodability, dimensions (minimum 200×200) and size (≤ 5 MB).
+   Optional square crop. Refuse an SVG. Reject anything that is not a local file.
+
+6. **Review.** Every field is shown before submission, editable, with per-field `regenerate` and
+   `skip`. Skipping leaves the platform default, not a blank overwrite.
+
+7. **Record.** The chosen values go into the account record (#37).
+
+## Acceptance criteria
+
+- [ ] Same seed produces the same profile (test)
+- [ ] No network call in this module (test with a blocked socket)
+- [ ] Birthdate always within range and not in the future (property test)
+- [ ] Bio respects the platform cap (test)
+- [ ] Invalid, oversized and SVG avatars are refused with a typed error (test)
+- [ ] Every field can be skipped (test)
+- [ ] The module never reads outside `data/` and the run directory (test)
+- [ ] `docs/PROFILES.md` shows one complete example profile
+
+## Hints
+
+Generic name lists, not a list of real users. The difference between a plausible persona and
+impersonation is whether the source is a generated name or a person.
+
+Keep image handling dependency-free if possible: Pillow is acceptable, an image API is not.
+
+## #40 — Onboarding step: avatar, bio, topics, follow suggestions, notifications and app prompt
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/ui`, `area/browser`, `type/feature`, `milestone/m2`
+
+## Context
+
+After the code is verified, every platform walks the new account through a different set of optional
+screens. `twitter-account-generator` handles them one by one: icon, profile, contact, topic, initial
+follow, notifications, app download. `TwitterAccountGenerator` hits a similar sequence.
+`Rasukarusan` shows how much the order varies.
+
+Skipping blindly can leave a broken profile; clicking `Next` blindly can follow strangers or accept
+notifications the operator did not want. Both are wrong.
+
+## Task
+
+1. Model `onboarding` as named sub-steps after `verify`:
+
+   | Sub-step | Default | Notes |
+   | --- | --- | --- |
+   | `avatar` | auto from #39 | skip if no avatar |
+   | `bio` | auto from #39 | skip if no bio |
+   | `topics` | skip | operator may choose interests |
+   | `follow` | skip | operator selects, never the tool |
+   | `notifications` | decline | explicit "not now" |
+   | `app-download` | decline | always |
+   | `contact-sync` | decline | always |
+
+2. Each sub-step has a state: `pending`, `auto`, `skip`, `manual`, `done`. The step map shows them
+   individually, each with its own take-over.
+
+3. Unknown prompt: pause with `E-ONBOARD-UNKNOWN`, show the page, let the operator decide, and record
+   the decision as a reusable rule for that platform and locale.
+
+4. Checkpoint records every decision. A resumed run does not re-ask a decision already made.
+
+5. No follow, like, repost or notification opt-in without an explicit operator selection.
+
+## Acceptance criteria
+
+- [ ] Every sub-step can be skipped independently (test with fake pages)
+- [ ] `follow` with no selection performs no action (test)
+- [ ] `app-download` and `contact-sync` are always declined (test)
+- [ ] An unknown prompt pauses instead of clicking the first button (test)
+- [ ] Decisions survive a restart (test)
+- [ ] `--report` lists what was completed and what was skipped (test)
+- [ ] `docs/ONBOARDING.md` documents the order and the defaults
+
+## Hints
+
+The sequence is not stable across platforms or locales. Detect by role and accessible name, never by
+position, and treat "unknown" as a pause.
+
+A skipped step is a successful outcome, not a failure. Record it as such.
+
+## #41 — Optional TOTP enrolment, off by default and skippable at the prompt
+
+**Milestone:** M3 — hardening and community  
+**Labels:** `area/security`, `area/accounts`, `type/feature`, `milestone/m3`
+
+## Context
+
+`X-Account-Creator` stores a `2FA Token` column in its CSV. That is a shared secret sitting in a text
+file next to the password.
+
+The requirement is narrower: 2FA support exists, it is off by default, and the operator can skip it
+when it would slow a run down.
+
+## Task
+
+1. **Mode.** `twofa.mode: "off" | "ask" | "on"`, default `off`.
+   - `off`: never offered, never called.
+   - `ask`: the run pauses at the 2FA prompt with a take-over; the operator may skip.
+   - `on`: enrol automatically, still with a confirmation before the secret is saved.
+
+2. **Enrolment.** Generate a base32 secret locally, show the `otpauth://` URI and a QR in the local UI
+   only (never written to disk by default), ask for one code, verify it, then save.
+
+3. **Storage.** Secret and any recovery codes go to the OS keyring under
+   `consent-signup/accounts/<id>/totp` and `.../recovery`. The account record stores only
+   `totp_ref`. Never CSV, never a log, never an event, never the clipboard.
+
+4. **Skip.** `ask` + skip leaves the account created and the record with `twofa: "skipped"`. Skipping
+   is not a failure.
+
+5. **Forced 2FA.** If the platform requires it, `off` becomes `ask` for that step only, with a
+   message. It does not silently enrol.
+
+6. **Rate.** Three wrong codes pause the step; no retry loop.
+
+## Acceptance criteria
+
+- [ ] `off` performs no 2FA network or UI action (test)
+- [ ] Skip leaves a valid account record with `twofa: "skipped"` (test)
+- [ ] Secret never appears in a log, event, checkpoint or record (test)
+- [ ] Wrong code is refused, three wrong codes pause (test)
+- [ ] `otpauth` URI is correct for a known secret (test vector)
+- [ ] QR is not persisted unless the operator exports it explicitly (test)
+- [ ] `docs/VAULTS.md` says where the secret lives and how to revoke it
+
+## Hints
+
+TOTP is a password that changes every 30 seconds. Treat it with the same care, and never put it in
+the same export as the account list.
+
+`ask` is the honest default for a feature that is time-consuming: it makes the cost visible instead
+of hiding it in a config file.
+
+## #42 — Already-registered address: detect it and move to the next vault entry
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/email`, `area/vault`, `type/feature`, `milestone/m2`
+
+## Context
+
+`Outlook-account-creator` checks whether an email is already taken before creating the account. The
+audited X tools mostly do not: they submit, hit "email already in use", and either abort the run or
+retry the same address forever.
+
+With an alias queue (#26), a collision should cost one address, not one run.
+
+## Task
+
+1. Detect the platform's "already registered" outcome after the email step: visible error text, an
+   error role, a redirect back to the email form with a message, or a known error code. Detection is
+   by page state first, strings second.
+
+2. On detection: mark the address `failed` with reason `registered` in the vault (#26), emit one
+   event, and select the next available address **inside the same step**.
+
+3. Bound it: `email.max_address_attempts` default 3. After the bound, pause with
+   `E-EMAIL-IN-USE` and list the addresses tried (masked).
+
+4. Do **not** probe password-reset or account-existence endpoints to pre-check. That is enumeration,
+   it is noisy, and it is indistinguishable from an attack. The signup form is the only oracle.
+
+5. Check the account record (#37) before using an address: an address already attached to a
+   confirmed account is `used`, never retried.
+
+## Acceptance criteria
+
+- [ ] A fake form that answers "already in use" causes the next address to be used without a restart
+      (test)
+- [ ] Three collisions pause with `E-EMAIL-IN-USE` and a masked list (test)
+- [ ] The address is marked `failed` with reason `registered` (test)
+- [ ] No request is made to a password-reset endpoint (test asserts the URL set)
+- [ ] An address in the account record is never selected again (test)
+- [ ] `docs/VAULTS.md` documents the `failed` reason and the bound
+
+## Hints
+
+Some platforms accept the form and send "this email is already registered" by mail. If the next page
+looks successful but the code never arrives, the OTP timeout (#18) is the backstop; do not poll
+forever.
+
+## #43 — Unattended headed mode: minimised window, live view, pause on anything that needs a human
+
+**Milestone:** M3 — hardening and community  
+**Labels:** `area/browser`, `area/ui`, `type/feature`, `milestone/m3`
+
+## Context
+
+Headless is the one thing this project will not do: if the browser is invisible, the operator cannot
+consent to what is happening. But "I want to start it and walk away" is a real requirement, and the
+audited tools satisfy it by going headless.
+
+The alternative is a **real visible window** that the operator is allowed to minimise, with a live
+view in the tool and a hard pause whenever a human is needed.
+
+## Task
+
+1. `--unattended`:
+   - opens a normal headed window, visibly, at the start;
+   - shows the consent screen and waits for the operator;
+   - after consent, the window may be minimised (never hidden, never off-screen, never a virtual
+     display);
+   - the map shows a live view: one screenshot per second, downscaled, with input values blanked.
+
+2. A **Restore window** button brings the window back. On Windows this is a normal restore, not a new
+   browser.
+
+3. Hard pause, always, in unattended mode:
+   - CAPTCHA unless `auto` is on (#33),
+   - identity or face verification,
+   - an unknown page or prompt,
+   - a consent gate (#1),
+   - a failure that needs a decision.
+
+4. `--headless` is refused with `E-HEADLESS` and a link to this issue. No environment variable may
+   turn it on.
+
+5. No `Xvfb`, no virtual desktop, no `--window-position=-10000,-10000`. A test greps the tree for
+   these.
+
+## Acceptance criteria
+
+- [ ] The browser is created headed; `--headless` is refused (test)
+- [ ] Minimise is allowed and does not stop the run (manual check, documented)
+- [ ] The live view updates and blanks input values (test on a fixture page)
+- [ ] Every hard-pause condition above pauses, not proceeds (tests)
+- [ ] No virtual-display or off-screen flag exists in the tree (grep test)
+- [ ] `docs/SAFETY.md` explains why this is not headless
+- [ ] `docs/CLI.md` documents `--unattended` and its pauses
+
+## Hints
+
+Minimised is not hidden: the window exists, the taskbar entry exists, and one click restores it.
+That is the whole difference, and it is enough.
+
+A screenshot feed is also the debugging tool from #45; share the capture code.
+
+## #44 — Bounded parallel workers: on/off switch and an operator-set worker count
+
+**Milestone:** M3 — hardening and community  
+**Labels:** `area/state`, `area/network`, `type/feature`, `milestone/m3`
+
+## Context
+
+The requirement: parallelism should be available, with a switch and a number, not always on and not
+unbounded. The audited tools spawn threads freely (`TwitterAccountGenerator`, several forks), which
+is how a laptop ends up with twelve Chromes and one shared cookie jar.
+
+## Task
+
+1. **Config.**
+
+   ```json
+   { "concurrency": { "enabled": false, "workers": 1 } }
+   ```
+
+   `enabled` default `false`. `workers` default `1`, minimum `1`, hard maximum `4`, and never more
+   than the number of live proxies (#32). `0`, negative, or above the cap is refused with
+   `E-CONCURRENCY-CAP` and a message naming the cap and the proxy count.
+
+2. **Isolation per worker:** its own persistent profile (#34), its own pinned proxy (#32), its own
+   checkpoint, its own log file. No shared browser context.
+
+3. **Queue safety:** address and username reservation already take a lock (#26, #29). Two workers
+   must never receive the same address or name; tests prove it with two workers and one address.
+
+4. **Map:** grouped by worker, each with its own step list and take-over. `Stop all` stops intake,
+   finishes the current step, and leaves resumable checkpoints.
+
+5. **CAPTCHA:** solving is serialised globally — one challenge at a time across all workers — so a
+   solver budget cannot be spent four times at once.
+
+6. **Failure:** one worker failing does not stop the others; the run summary reports per worker.
+
+## Acceptance criteria
+
+- [ ] Default is one worker and no extra process or context (test)
+- [ ] Two workers with two proxies create two accounts concurrently (test with a fake browser)
+- [ ] Workers greater than proxies is refused (test)
+- [ ] Two workers never reserve the same address or username (test with a shared vault)
+- [ ] Stop all leaves every checkpoint resumable (test)
+- [ ] Only one solver call is in flight at a time (test)
+- [ ] Memory and profile caps (#34) apply per worker, not per run
+- [ ] `docs/SAFETY.md` and `docs/ARCHITECTURE.md` document the cap and why it exists
+
+## Hints
+
+Parallelism multiplies memory, so the cap is small on purpose. If the operator has 10 proxies, that
+does not mean 10 Chromes; it means up to four, and the rest wait.
+
+The switch is off by default because a bug in a sequential run costs one account, and the same bug in
+four parallel runs costs four.
+
+## #45 — Failure diagnostics: screenshot, DOM snapshot and a redacted log bundle
+
+**Milestone:** M3 — hardening and community  
+**Labels:** `area/observability`, `area/testing`, `type/feature`, `milestone/m3`
+
+## Context
+
+"It didn't work" is not a bug report. The audited tools either print a stack trace with a credential
+in it or say nothing at all. A screenshot at the moment of failure plus the page structure is the
+difference between a fixable report and a guessing game.
+
+## Task
+
+On `failed` or `stuck`, capture into `.runs/<run_id>/diagnostics/<step>-<timestamp>/`:
+
+1. `screen.png` — viewport, downscaled to ≤ 1600 px wide.
+2. `dom.html` — the page HTML with every `input`/`textarea` value blanked and `value` attributes
+   removed. Structure stays; content goes.
+3. `console.txt` — the last 200 console messages, redacted.
+4. `meta.json` — URL (query string stripped), step, state, selector version, browser version,
+   viewport, timestamp, and the last 20 events (redacted).
+5. `README.txt` — what each file is and a reminder to review before sharing.
+
+Then zip to `diagnostics-<step>-<timestamp>.zip`, cap the archive at 10 MB, and print its path.
+
+`--diagnose <run_id>` re-opens the folder and prints the path.
+
+## Acceptance criteria
+
+- [ ] A forced failure produces a bundle with all five files (test on a fixture page)
+- [ ] No password, OTP, cookie, token or full email appears anywhere in the bundle (test)
+- [ ] Input values are blank, not removed from the DOM (test)
+- [ ] Query strings are stripped from the recorded URL (test)
+- [ ] The archive is refused above 10 MB, with a clear message (test)
+- [ ] A screenshot failure does not turn a run failure into a crash (test)
+- [ ] `docs/TROUBLESHOOTING.md` explains what to attach to a report
+
+## Hints
+
+Blank the values, keep the fields: selector debugging needs the structure, not the secret.
+
+A diagnostics bundle is still personal data. It is written locally, never uploaded automatically.
+
+## #46 — Optional Telegram or Discord notifications for run events
+
+**Milestone:** M3 — hardening and community  
+**Labels:** `area/observability`, `type/feature`, `milestone/m3`
+
+## Context
+
+Several audited projects scaffold Telegram or Discord notifications; the requirement is to have them,
+opt-in, so a long queue can be left alone without checking the screen.
+
+Notifications are a convenience, not a control channel. Nothing in a chat message may be able to
+start, stop or approve a step.
+
+## Task
+
+1. **Mode.** `notify.mode: "off" | "telegram" | "discord"`, default `off`. A per-run toggle overrides
+   the saved setting for that run.
+
+2. **Credentials.** Telegram bot token and chat id, or Discord webhook URL, live in the OS keyring
+   (#4). Never in `config.json`, a log or an event.
+
+3. **Events.** Send at most one message per: run started, step failed, challenge waiting, run
+   finished. No message per step; that is noise.
+
+4. **Payload.** Redacted: no email, alias, OTP, password, cookie or token. Username masked
+   (`d***e`). Include run id, step, status, and a count. A test asserts the redaction.
+
+5. **Delivery.** Three attempts with backoff; a failed notification is logged and never fails the
+   run. A 429 respects `retry_after`.
+
+6. **Inbound is ignored.** The tool never polls the chat for commands.
+
+## Acceptance criteria
+
+- [ ] `off` makes no network call (test with a blocked socket)
+- [ ] Token or webhook is read from the keyring only (test)
+- [ ] Payload contains no address, OTP or credential (test)
+- [ ] Failed delivery does not change the run result (test)
+- [ ] 429 waits the advertised time (test with a fake clock)
+- [ ] Inbound messages are never read (code review + no polling loop)
+- [ ] `docs/NOTIFICATIONS.md` shows one example message per event
+
+## Hints
+
+One message per event, not per action. A notification stream that mirrors the log is a stream nobody
+reads.
+
+## #47 — Account health check: active, suspended, shadowban heuristic and a score
+
+**Milestone:** M3 — hardening and community  
+**Labels:** `area/accounts`, `area/observability`, `type/feature`, `milestone/m3`
+
+## Context
+
+The requirement: know which accounts are still active, which are suspended, which look shadowbanned,
+which have a good or poor health score, and which need more warm-up (#48).
+
+No audited tool checks any of this. They create, write a line, and never look again.
+
+## Task
+
+Run a **read-only** check per account, at most once per 24 hours by default:
+
+1. **Session valid** — the stored profile still opens a logged-in page. Failure: `logged-out`.
+2. **Profile reachable** — the public profile URL returns the expected page. 404 or "suspended"
+   marker: `suspended`.
+3. **Search visibility** — from a logged-out context, search the exact username and check whether the
+   profile appears in the top 20. Absent: shadowban signal.
+4. **Activity visibility** — the most recent item on the profile is visible logged out. Absent while
+   the profile exists: stronger shadowban signal.
+5. **Rate-limit state** — any explicit `retry-after`/limit response is recorded; it affects the score.
+
+Then compute a **health score** 0–100 from weighted checks, with bands `good` (80+), `ok` (50–79),
+`poor` (<50). Store `{score, checked_at, signals}` in the account record (#37) as an `update` row.
+
+Shadowban is a **heuristic**, never a verdict: report confidence `low|medium|high`, and say which
+signals fired.
+
+Constraints:
+
+- No posting, following, liking or messaging to test visibility.
+- One check per account per 24 h by default, jittered; a manual `--health <id>` ignores the cache once.
+- A check that fails to load is `unknown`, not `poor`.
+
+CLI: `--health` (all, masked table), `--health <account_id>` (detail), `--json`.
+
+## Acceptance criteria
+
+- [ ] Suspended page is detected as `suspended` (fixture test)
+- [ ] Logged-out profile is detected as `logged-out` (fixture test)
+- [ ] Absent search result yields `shadowban: low|medium` with the signals listed (fixture test)
+- [ ] No write action exists in the module (grep test for POST/PUT/DELETE calls)
+- [ ] The 24 h cache prevents a second check (test with a fake clock)
+- [ ] Score is deterministic for the same signals (test)
+- [ ] `unknown` is distinct from `poor` (test)
+- [ ] `docs/HEALTH.md` explains each signal, its confidence and its limits
+
+## Hints
+
+Search visibility depends on the account's own privacy settings and on the platform's search index.
+Say "signal", not "banned". A false accusation is worse than a missed one.
+
+Never test visibility by posting. That turns a read-only check into engagement.
+
+## #48 — Warm-up plan after creation: staged, operator-approved, with daily caps
+
+**Milestone:** M3 — hardening and community  
+**Labels:** `area/accounts`, `area/identity`, `type/feature`, `milestone/m3`
+
+## Context
+
+The requirement: after an account is created, a warm-up phase runs for it.
+
+Warm-up is a real practice — a new account that immediately behaves like a bot gets limited. It is
+also the point where an assistant turns into an engagement farm if the tool chooses targets and acts
+on its own. This issue keeps the pacing and drops the farm.
+
+## Task
+
+1. **Plan file** `data/warmup.plan.json` (shipped default, editable):
+
+   ```json
+   { "stages": [
+       {"day": 0, "actions": ["complete-profile"], "max": 1},
+       {"day": 1, "actions": ["browse-feed"], "minutes": 5},
+       {"day": 2, "actions": ["follow-approved"], "max": 3},
+       {"day": 3, "actions": ["like-approved"], "max": 5},
+       {"day": 7, "actions": ["browse-feed"], "minutes": 10}
+   ] }
+   ```
+
+2. **Operator approves targets.** The tool never chooses who to follow or what to like. It shows a
+   candidate list only if the operator supplies one (`data/warmup-targets.txt`), and performs the
+   action only after an explicit approval for that batch.
+
+3. **Caps are hard.** Daily follow ≤ 3, like ≤ 5, total actions ≤ 20, no repeats, no DMs, no posts.
+   A cap breach is refused before the action, not after.
+
+4. **Gate on health.** Start only if the health score (#47) is `ok` or `good`; `poor` requires an
+   operator override; `suspended` refuses.
+
+5. **Stage tracking.** `warmup_stage` and `warmup_history` live in the account record (#37). A
+   restart continues at the next uncompleted action, never replays one.
+
+6. **Stop conditions.** Challenge, suspension, rate limit, or an unknown page → pause and notify
+   (#46). No automatic resume after a 24-hour gap without the operator.
+
+7. **CLI.** `--warmup` shows the next stage and asks for approval; `--warmup --all` lists every
+   account's stage.
+
+## Acceptance criteria
+
+- [ ] No follow or like happens without an approval record (test)
+- [ ] Daily caps are enforced before the action (test)
+- [ ] A suspended account cannot start warm-up (test)
+- [ ] `poor` requires an override flag (test)
+- [ ] Stage survives a restart and never repeats an action (test)
+- [ ] No post, DM or repost code path exists (grep test)
+- [ ] `docs/WARMUP.md` documents the plan, the caps and the approval model
+
+## Hints
+
+Warm-up is pacing. The moment the tool picks the targets, it is an engagement bot with a friendly
+name, and the repository's own safety page says no.
+
+Keep the default plan boring: profile, browsing, a handful of approved actions. Boring is the point.
 
