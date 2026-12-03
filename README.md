@@ -26,7 +26,7 @@ This project takes the opposite position:
 | Principle | What it means here |
 | --- | --- |
 | **Visible** | A headed browser only. No headless mode, no hidden automation. |
-| **Authorized** | Every step is gated on an explicit user action. Nothing runs unattended. |
+| **Authorized** | Every step is gated on an explicit user action. Unattended mode pauses for every decision. |
 | **No hidden bypass** | CAPTCHA is solved by the operator, or by a pinned extension the operator switched on and left on — with a budget, a record, and the browser on screen. |
 | **No leaks** | Secrets live in a local vault; logs are redacted by default; CI runs secret scanning. |
 | **Testable** | Selectors, states and redaction rules are covered by unit and fixture tests. |
@@ -54,10 +54,17 @@ transitions: idle -> running
   cookies and API keys, applied on write and on read.
 - `consent_signup.events` — an append-only, redacted `events.jsonl` log and a `Sensitive` wrapper
   that masks itself in `str()` and `repr()`.
-- `consent_signup.cli` — `--dry-run`, `--report <checkpoint.json>`, `--json`, `--strict`, and a
-  documented exit-code contract ([docs/CLI.md](docs/CLI.md)).
+- `consent_signup.cli` — `--dry-run`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
+  `--json`, `--strict`, and a documented exit-code contract ([docs/CLI.md](docs/CLI.md)).
+- `consent_signup.vault` — a file-backed email queue with an atomic sidecar, expiring reservations, a
+  lock file and bounded alias generation ([docs/VAULTS.md](docs/VAULTS.md)).
+- `consent_signup.aliases` — Gmail validation, delivery identity, dot streaks and seeded plus tags.
 
-53 tests, no network, no browser: `pytest -q`.
+98 tests, no network, no browser: `pytest -q`.
+
+The full inventory, with commands and real output, is in
+[docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in
+[docs/tour/onboarding.md](docs/tour/onboarding.md).
 
 Everything else is an open issue, on purpose.
 

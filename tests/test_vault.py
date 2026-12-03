@@ -44,6 +44,14 @@ def test_reads_the_list_and_skips_noise(tmp_path) -> None:
     assert vault.summary() == {AVAILABLE: 2, RESERVED: 0, USED: 0, FAILED: 0}
 
 
+def test_a_utf8_bom_does_not_corrupt_the_first_address(tmp_path) -> None:
+    source = tmp_path / "emails.txt"
+    source.write_bytes(b"\xef\xbb\xbfdevine+x01@gmail.com\ndevine+x02@gmail.com\n")
+
+    vault = EmailVault(source)
+    assert vault.addresses == ["devine+x01@gmail.com", "devine+x02@gmail.com"]
+
+
 def test_next_address_follows_file_order(tmp_path) -> None:
     vault = make_vault(tmp_path, "b@gmail.com\na@gmail.com\n")
     assert vault.next_address() == "b@gmail.com"
