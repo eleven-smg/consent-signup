@@ -1,0 +1,55 @@
+# Roadmap
+
+Three milestones. Nothing from a later milestone starts before the previous one is closed, except
+documentation and tests, which move with the code.
+
+## M1 — Specification and safety
+
+Goal: no code that touches a browser until the rules are written down and reviewed.
+
+- [ ] ADR-0004: choose the automation surface (extension vs headed Playwright) — #8
+- [ ] Consent gate specification — #1
+- [ ] Threat model for credential handling — #3
+- [ ] Local encrypted vault specification — #4
+- [ ] Human-in-the-loop CAPTCHA policy — #5
+- [ ] Platform compliance checklist — #11
+- [ ] Failure taxonomy and user-facing messages — #7
+
+**Exit criteria:** every open M1 issue closed; two maintainers have signed the ADRs.
+
+## M2 — MVP
+
+Goal: a run that a stranger can follow end to end on their own machine, with the assistant doing the
+typing and the operator making every decision.
+
+- [ ] Run state machine with checkpoints — #2
+- [ ] Step map with take-over and resume — #6
+- [ ] Redacting logger — #10
+- [ ] Email adapter interface + IMAP adapter — #17
+- [ ] OTP retrieval with expiry and bounded polling — #18
+- [ ] Dry-run CLI — #19
+- [ ] Single tested source of truth for selectors — #14
+- [ ] Bounded waits replace every sleep — #15
+- [ ] Per-run session isolation — #16
+
+**Exit criteria:** a recorded, scripted demo run; no unbounded waits in the tree; redaction covered by
+tests for every log sink.
+
+## M3 — Hardening and community
+
+Goal: the project is safe to accept pull requests into.
+
+- [ ] Fixture-based test harness, no live signups in CI — #12
+- [ ] CI: ruff, mypy, pytest, gitleaks, dependency audit — #13
+- [ ] Locale-independent UI handling — #9
+- [ ] Redacted JSONL export — #20
+- [ ] Troubleshooting matrix — #21
+- [ ] Dev container — #22
+
+**Exit criteria:** green CI on a fresh clone; three outside contributors merged; no `p0` open.
+
+## Out of scope, permanently
+
+Bulk creation, CAPTCHA solving services, phone-number providers, proxy rotation for ban evasion, and
+"warming up" accounts. If a pull request adds one, it is closed with a link to
+[docs/SAFETY.md](SAFETY.md).

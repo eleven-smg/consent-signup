@@ -1,0 +1,12 @@
+# Default owners for everything in the repository.
+# A review from one of these is required before merge.
+
+*       @eleven-smg
+
+# Sensitive areas need an explicit look, even for a docs-only change.
+/docs/SAFETY.md          @eleven-smg
+/docs/PRIVACY.md         @eleven-smg
+/SECURITY.md             @eleven-smg
+/src/consent_signup/redact.py   @eleven-smg
+/.github/workflows/      @eleven-smg
+/.pre-commit-config.yaml @eleven-smg

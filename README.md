@@ -1,0 +1,90 @@
+# consent-signup
+
+**A visible, user-authorized signup assistant for X (Twitter) — built as a testable open-source contribution project.**
+
+[![CI](https://github.com/eleven-smg/consent-signup/actions/workflows/ci.yml/badge.svg)](https://github.com/eleven-smg/consent-signup/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](docs/ROADMAP.md)
+
+> **Status: pre-alpha.** The state machine, redacting logger and dry-run CLI exist and are tested.
+> Nothing touches a live signup page yet. See [docs/ROADMAP.md](docs/ROADMAP.md) and the
+> [issue backlog](issues/backlog.md) for what is planned and in what order.
+
+---
+
+## Why this exists
+
+Automated account creation is a crowded, mostly hostile corner of GitHub. After auditing eleven
+public "X account creator" repositories, the same failures repeat: credentials hardcoded or
+committed, unbounded `sleep()` calls, selectors pinned to one UI language, captcha solved by
+paying a solver API, and no way for the human to pause or take over. Three of the eleven no longer
+run at all; two contain leaked Twilio and 2Captcha keys; one ships real generated accounts with
+plaintext passwords.
+
+This project takes the opposite position:
+
+| Principle | What it means here |
+| --- | --- |
+| **Visible** | A headed browser only. No headless mode, no hidden automation. |
+| **Authorized** | Every step is gated on an explicit user action. Nothing runs unattended. |
+| **No bypass** | CAPTCHA is handed to the human, never farmed out to a solving service. |
+| **No leaks** | Secrets live in a local vault; logs are redacted by default; CI runs secret scanning. |
+| **Testable** | Selectors, states and redaction rules are covered by unit and fixture tests. |
+
+It is deliberately a *contribution project*: small, documented decisions, labelled issues, and a
+review path that a first-time contributor can follow. It is not affiliated with X Corp.
+
+## What works today
+
+```console
+$ python -m consent_signup --dry-run
+consent-signup 0.1.0 — dry run, no browser will be launched
+step map: email -> captcha -> signup -> verify -> profile -> review
+  [ ] email     collect an address the user controls
+  ...
+transitions: idle -> running -> paused -> running -> done
+```
+
+- `consent_signup.state` — the run state machine (`idle`, `running`, `paused`, `takeover`,
+  `failed`, `done`) with guarded transitions and JSON checkpoints.
+- `consent_signup.redact` — a redacting log filter for emails, OTPs, bearer tokens, `auth_token`
+  cookies and API keys.
+- `consent_signup.cli` — `--dry-run` and `--report <checkpoint.json>`.
+
+Everything else is an open issue, on purpose.
+
+## Architecture
+
+```
+                 consent gate (human action per step)
+                              │
+   ┌──────────┐   ┌───────────▼───────────┐   ┌──────────────┐
+   │  vault   │──▶│   run state machine   │──▶│ step map UI  │
+   │ (local)  │   │ idle/running/paused…  │   │ (take-over)  │
+   └──────────┘   └───────────┬───────────┘   └──────────────┘
+                              │  checkpoints (JSON, redacted)
+                     ┌────────▼────────┐
+                     │  browser layer  │  headed only, one profile per run
+                     └─────────────────┘
+```
+
+Details in [SPEC.md](SPEC.md). Decisions are recorded in [docs/adr/](docs/adr/).
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md), then pick an issue labelled
+[`good first issue`](https://github.com/eleven-smg/consent-signup/labels/good%20first%20issue).
+Comment `/claim` to be assigned. The backlog is published from
+[issues/backlog.md](issues/backlog.md), so the issue text is reviewable in a pull request before it
+becomes a GitHub issue.
+
+## Safety
+
+This tool assists a consenting adult in operating their own account. It does not create accounts in
+bulk, does not evade CAPTCHA, and does not store anyone else's credentials. Read
+[docs/SAFETY.md](docs/SAFETY.md) and [docs/PRIVACY.md](docs/PRIVACY.md) before contributing.
+Security reports: see [SECURITY.md](SECURITY.md).
+
+## License
+
+MIT — see [LICENSE](LICENSE).

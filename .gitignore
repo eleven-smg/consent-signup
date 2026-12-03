@@ -1,0 +1,40 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Build artefacts
+build/
+dist/
+*.egg-info/
+
+# Local runtime state — never commit runs, vaults, logs or exports
+.runs/
+runs/
+*.checkpoint.json
+*.jsonl
+logs/
+*.log
+
+# Secrets and machine-local config
+.env
+.env.*
+config.local.*
+*.pem
+*.key
+*.p12
+secrets/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

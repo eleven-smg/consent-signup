@@ -1,0 +1,83 @@
+name: Bug report
+description: Something behaved differently from SPEC.md, or crashed.
+title: "bug: "
+labels: ["type/bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Two rules before you post:
+
+        1. **Do not paste credentials.** No passwords, OTPs, cookies, `auth_token`, API keys or
+           real email addresses. Replace them with `<redacted>`; the tool itself would.
+        2. **Do not paste a full saved page.** Trim it to the element that misbehaved.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight
+      options:
+        - label: I searched existing issues and this is not a duplicate
+          required: true
+        - label: This report contains no credentials or personal data
+          required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+      description: Quote the rule from SPEC.md if there is one.
+      placeholder: "SPEC.md §4 says a stale Continue must not authorise the next step, but…"
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      placeholder: The assistant advanced to `verify` without a fresh operator action.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. python -m consent_signup --dry-run
+        2. ...
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: "0.1.0 / a1b2c3d"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - state machine
+        - redaction
+        - CLI
+        - browser layer
+        - email / OTP
+        - docs
+        - CI
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted output
+      description: Paste only what survives `consent_signup.redact`. Screenshots are welcome if no credentials are visible.
+      render: console

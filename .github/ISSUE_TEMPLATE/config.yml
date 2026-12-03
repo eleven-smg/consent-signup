@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the backlog first
+    url: https://github.com/eleven-smg/consent-signup/blob/main/issues/backlog.md
+    about: Every planned issue is published there with its milestone and acceptance criteria.
+  - name: Safety and scope
+    url: https://github.com/eleven-smg/consent-signup/blob/main/docs/SAFETY.md
+    about: What this project will and will not do. Read before proposing a feature.
+  - name: Report a vulnerability
+    url: https://github.com/eleven-smg/consent-signup/security/advisories/new
+    about: Private disclosure for credential leaks and consent-gate bypasses. Never a public issue.

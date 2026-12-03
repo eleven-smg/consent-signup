@@ -1,0 +1,41 @@
+name: Claim an issue
+description: Use this only if you cannot comment on the issue itself.
+title: "claim: "
+labels: ["status/claimed"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The normal way to claim work is to comment `/claim` on the issue. This template exists for
+        people who cannot comment yet (new accounts, restricted networks).
+
+        An issue unclaimed for 21 days returns to the pool.
+
+  - type: input
+    id: issue
+    attributes:
+      label: Issue number
+      placeholder: "#15"
+    validations:
+      required: true
+
+  - type: input
+    id: handle
+    attributes:
+      label: Your GitHub handle
+    validations:
+      required: true
+
+  - type: textarea
+    id: plan
+    attributes:
+      label: How you plan to approach it
+      description: Two or three sentences. This is not a test; it helps us point you at the right files.
+    validations:
+      required: true
+
+  - type: input
+    id: eta
+    attributes:
+      label: Rough timeline
+      placeholder: "a few days / this weekend / no fixed date"

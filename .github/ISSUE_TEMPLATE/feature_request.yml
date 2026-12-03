@@ -1,0 +1,61 @@
+name: Feature or task
+description: Propose a change, or volunteer for one from the backlog.
+title: "area: "
+labels: ["type/feature", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [docs/SAFETY.md](https://github.com/eleven-smg/consent-signup/blob/main/docs/SAFETY.md)
+        first. Headless mode, CAPTCHA solvers, proxy rotation and bulk creation are permanently out
+        of scope; proposals for them are closed with a link to that page.
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This does not add headless mode, a CAPTCHA solver, proxy rotation or bulk creation
+          required: true
+        - label: This does not require storing a credential outside the local vault
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Describe the situation, not the solution. What can a user not do today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: One or two paragraphs. If it contradicts an ADR, say which one and why.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      placeholder: Doing nothing, a smaller change, or a different layer.
+
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Closest milestone
+      options:
+        - M1 — specification and safety
+        - M2 — MVP
+        - M3 — hardening and community
+        - not sure
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to implement this myself
+        - label: I can review, but not write it

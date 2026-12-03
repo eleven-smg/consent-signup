@@ -1,0 +1,13 @@
+# Normalise line endings; the repository is LF, whatever the platform.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.zip binary
+*.xpi binary
+*.exe binary
+
+# Generated reading copy of issues/backlog.json. Treat a diff here as a design change.
+issues/backlog.md text eol=lf linguist-generated=true
