@@ -15,7 +15,8 @@ Closes #
 ## Checklist
 
 - [ ] I read `CONTRIBUTING.md` and `docs/SAFETY.md`
-- [ ] This PR does **not** add headless mode, a CAPTCHA solver, proxy rotation or bulk creation
+- [ ] This PR does **not** add headless mode, hidden CAPTCHA solving, proxy rotation or bulk creation
+- [ ] Any CAPTCHA solving added follows ADR-0005: opt-in per run, key in the vault, pinned extension, budget and failure limit
 - [ ] No credential, OTP, cookie, real email address or API key appears in the diff, tests or fixtures
 - [ ] New behaviour has a test, or a note below explains why not
 - [ ] `ruff check .`, `ruff format --check .`, `mypy` and `pytest -q` pass locally

@@ -20,11 +20,14 @@ versions follow [SemVer](https://semver.org/).
 - Contributor scaffolding: issue templates, PR template, CODEOWNERS, CI, pre-commit, gitleaks.
 - Documentation: `SPEC.md`, field notes from eleven audited repositories, four ADRs, safety,
   privacy, testing, CLI and roadmap documents.
-- Backlog of 29 published issues across three milestones.
+- Backlog of 32 published issues across three milestones.
 
 ### Changed
 
-- Nothing yet; first release.
+- **CAPTCHA policy.** ADR-0005 supersedes ADR-0003: solving a challenge is allowed in an explicit,
+  budgeted `auto` mode, with a version-pinned extension and a key in the vault. `manual` stays the
+  default. `SAFETY.md`, `README.md`, `CONTRIBUTING.md`, `SPEC.md` §5 and the PR template now say
+  "no hidden bypass" rather than "no bypass" (#33).
 
 ### Security
 

@@ -11,7 +11,7 @@ Goal: no code that touches a browser until the rules are written down and review
 - [ ] Consent gate specification — #1
 - [ ] Threat model for credential handling — #3
 - [ ] Local encrypted vault specification — #4
-- [ ] Human-in-the-loop CAPTCHA policy — #5
+- [ ] CAPTCHA policy and detection, per ADR-0005 — #5
 - [ ] Platform compliance checklist — #11
 - [ ] Failure taxonomy and user-facing messages — #7
 
@@ -30,6 +30,9 @@ typing and the operator making every decision.
 - [ ] OTP retrieval with expiry and bounded polling — #18
 - [x] Dry-run CLI — #19
 - [ ] Per-account egress: proxy or VPN, with a health check — #25
+- [ ] Proxy allocation across the queue — #32
+- [ ] CAPTCHA solving extension, opt-in per run — #33
+- [ ] One browser identity per account — #34
 - [ ] Email vault: pre-provisioned addresses consumed in order — #26
 - [ ] Gmail alias-aware OTP reader on one inbox — #27
 - [ ] Plus-alias / dot-streak generation when the vault is empty — #28

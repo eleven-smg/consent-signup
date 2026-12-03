@@ -14,9 +14,9 @@ ability to stop it.
 | Limit | Reason |
 | --- | --- |
 | **Headed browser only.** No `--headless`, no off-screen window, no hidden tab. | If the operator cannot see it, they cannot consent to it. |
-| **No CAPTCHA solving services.** No 2Captcha, Capsolver, YesCaptcha, NopeCHA, Anti-Captcha, or token injection. | A challenge is the platform asking for a human. Paying someone else to answer is a bypass, not a feature. |
-| **No bulk creation.** One run, one account, one operator. | Bulk is the difference between an assistant and a farm. |
-| **No proxy rotation for ban evasion.** A single user-configured proxy is allowed for network reasons; rotating pools are not. | Rotation exists to defeat a block. There is no other reason to rotate. |
+| **CAPTCHA solving is visible and budgeted.** `off`, `manual` (default) or `auto`, per run. `auto` needs a key in the vault, a pinned in-repo extension, a solve budget and a failure limit. No hidden solving, no runtime-downloaded extension, no parallel solving. | A challenge may be answered by a service, but never behind the operator's back and never without a stop. See [ADR-0005](adr/0005-captcha-solving-extension.md). |
+| **One account at a time, operator present.** A queue of accounts the operator owns is allowed; two runs in parallel are not. | The difference between an assistant and a farm is whether a human is watching. |
+| **No proxy rotation.** Each account is pinned to one egress for its whole run. Allocating a pool across a queue is allowed; changing a proxy mid-account, or mid-run, is not. | Rotation exists to defeat a block. Pinning is what a normal person with two connections does. |
 | **No phone-number providers.** A number the operator owns may be typed in; it may not be rented. | Rented numbers exist to defeat verification. |
 | **No credential exfiltration.** Logs, checkpoints, exports and error reports are redacted. | Committing a credential turns a bug into an incident. |
 | **No operating someone else's account.** | Consent is per person, not per account. |
@@ -26,6 +26,8 @@ ability to stop it.
 - Read the page, find fields by semantic attributes, and report what it found.
 - Type into a field **after** the operator activates that step.
 - Poll an inbox the operator connected, for a bounded time, for a code.
+- Solve a challenge through the pinned extension when `captcha.solve = auto` was chosen for the run,
+  within the budget, recording every attempt.
 - Pause, hand over control, and resume where it stopped.
 - Refuse to continue when it is unsure, and say why.
 

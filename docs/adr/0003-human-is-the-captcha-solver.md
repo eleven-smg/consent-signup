@@ -1,8 +1,13 @@
 # ADR-0003 — The human is the CAPTCHA solver
 
-- **Status:** accepted
+- **Status:** superseded by [ADR-0005](0005-captcha-solving-extension.md)
 - **Date:** 2026-12-03
 - **Deciders:** maintainers
+
+> **Superseded 2026-12-03.** The requirement changed: the tool must be able to clear a challenge
+> without a human standing at that exact step. ADR-0005 keeps the parts of this decision that still
+> hold (visible browser, operator consent, no hidden solving) and adds an explicit, budgeted,
+> recorded `auto` mode. This file is kept for the reasoning, not the rule.
 
 ## Context
 
