@@ -27,6 +27,9 @@ versions follow [SemVer](https://semver.org/).
   the list runs out (#26, #28).
 - `--vault` CLI command: masked summary of an email vault (counts plus `d*********@gmail.com` rows).
 - `docs/VAULTS.md`: file formats, statuses, the deduplication rule and both alias levers.
+- `docs/FEATURE-GUIDE.md`: everything that runs today, with real command output, and an explicit
+  "not built yet" table that links every plan back to its issue.
+- `docs/tour/onboarding.md`: a five-minute CLI walkthrough with expected output at each step.
 - Backlog expanded to 44 issues: account record (#37), password pool (#38), profile fields (#39),
   onboarding (#40), optional TOTP (#41), email-in-use rotation (#42), unattended headed mode (#43),
   bounded workers (#44), diagnostics (#45), notifications (#46), health check (#47), warm-up (#48).
@@ -49,6 +52,11 @@ versions follow [SemVer](https://semver.org/).
 ### Security
 
 - Secret scanning (gitleaks) and `detect-private-key` run before every commit and in CI.
+
+### Fixed
+
+- The email vault accepts a UTF-8 byte-order mark on the first line. Notepad and PowerShell write one;
+  before this, the first address silently became a different string and could not match an inbox.
 
 ## [0.1.0] — unreleased
 

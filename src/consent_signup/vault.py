@@ -178,7 +178,9 @@ class EmailVault:
 
         seen: set[str] = set()
         addresses: list[str] = []
-        for line in self.source.read_text(encoding="utf-8").splitlines():
+        # utf-8-sig: Notepad and PowerShell write a BOM, and a BOM on the first address turns it
+        # into a different string that no longer matches the operator's inbox.
+        for line in self.source.read_text(encoding="utf-8-sig").splitlines():
             stripped = line.strip()
             if not stripped or stripped.startswith("#"):
                 continue
