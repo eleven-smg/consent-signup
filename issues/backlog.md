@@ -38,7 +38,7 @@ already taken, the title is matched instead, so a re-run never duplicates an iss
 | #29 | Username vault with taken-name skipping and a resumable cursor | M2 — MVP | `area/vault` `area/identity` `type/feature` `milestone/m2` |
 | #30 | Generate a username from a base name when the vault is empty | M2 — MVP | `area/identity` `type/feature` `milestone/m2` |
 | #32 | Proxy pool allocation: distribute N proxies across M queued accounts | M2 — MVP | `area/network` `type/feature` `milestone/m2` |
-| #33 | CAPTCHA solving extension with a per-run toggle | M2 — MVP | `area/browser` `type/feature` `milestone/m2` `priority/p0` |
+| #33 | CAPTCHA solving extension with a persistent toggle | M2 — MVP | `area/browser` `type/feature` `milestone/m2` `priority/p0` |
 | #34 | One browser identity per account, beyond Chrome's profile limit | M2 — MVP | `area/browser` `type/feature` `milestone/m2` |
 
 ---
@@ -210,9 +210,9 @@ False positives are cheap here: showing "solve this if you see it" when there is
 ## Policy change (2026-12-03)
 
 ADR-0003 has been superseded by [ADR-0005](../blob/main/docs/adr/0005-captcha-solving-extension.md).
-The assistant may now solve a challenge itself, but only when the operator chose `captcha.solve =
-auto` for that run, with a version-pinned extension, a key from the vault, a solve budget and a
-consecutive-failure limit.
+The assistant may now solve a challenge itself, but only while `captcha.solve = auto` is switched
+on — a saved setting that stays until turned off — with a version-pinned extension, a key from the
+vault, a solve budget and a consecutive-failure limit.
 
 What still holds, and is what this issue is mostly about:
 
@@ -818,7 +818,7 @@ only changes *where a value comes from*, never *whether the operator consented*.
 | Feature | Issue |
 | --- | --- |
 | Proxy allocation across a queue (toggle, N proxies for M accounts) | #32 |
-| CAPTCHA solving extension, opt-in per run, budgeted | #33 |
+| CAPTCHA solving extension, saved toggle until switched off, budgeted | #33 |
 | One browser identity per account, beyond Chrome's profile limit | #34 |
 | Per-step take-over, continue automation, start at any step | #6 (refined) |
 
@@ -1191,7 +1191,7 @@ accounts to one proxy and one to the rest.
 Pinning is the safety property. The audited repositories that rotate per request are the ones whose
 accounts die together.
 
-## #33 — CAPTCHA solving extension with a per-run toggle
+## #33 — CAPTCHA solving extension with a persistent toggle
 
 **Milestone:** M2 — MVP  
 **Labels:** `area/browser`, `type/feature`, `milestone/m2`, `priority/p0`
@@ -1202,14 +1202,17 @@ The requirement: when a challenge appears, the tool should be able to clear it, 
 having to be at the keyboard for that exact step — while still being watchable and stoppable.
 
 ADR-0003 forbade this. [ADR-0005](../blob/main/docs/adr/0005-captcha-solving-extension.md) supersedes
-it: solving is allowed, visibly, on request, with a budget. `docs/SAFETY.md`, `README.md`,
+it: solving is allowed, visibly, under a saved toggle, with a budget. The toggle stays where the
+operator put it — switching `auto` on once is enough, and it stays on across runs until switched off. `docs/SAFETY.md`, `README.md`,
 `CONTRIBUTING.md`, the PR template, `SPEC.md` §5 and `docs/PRIVACY.md` are updated in the same change,
 so the repository no longer promises the opposite.
 
 ## Task
 
-1. **Modes.** `captcha.solve: "off" | "manual" | "auto"`, default `manual`. A config file that sets
-   `auto` as a default is refused at startup; `auto` is a per-run choice recorded in the checkpoint.
+1. **Modes.** `captcha.solve: "off" | "manual" | "auto"`, default `manual`. The value is persisted
+   in the settings file and survives restarts: it is not re-asked before each run. A change takes
+   effect at the next step boundary, never mid-challenge, and the current mode is always visible.
+   Each run's checkpoint records the mode it actually ran under.
 
 2. **Extension.** An MV3 extension in `extension/captcha/` that:
    - detects the challenge frame and reports its presence to the tool,
@@ -1237,8 +1240,10 @@ so the repository no longer promises the opposite.
 
 ## Acceptance criteria
 
-- [ ] `auto` without a key refuses to start, with a message naming the vault key
-- [ ] A config default of `auto` is rejected (test)
+- [ ] `auto` without a key refuses the run, with a message naming the vault key, and leaves the
+      setting untouched (test)
+- [ ] The mode survives a restart: save, reload, still `auto` (test)
+- [ ] Switching to `off` mid-run takes effect at the next step, not inside a solver call (test)
 - [ ] Budget and consecutive-failure limits stop the run and hand back to the operator (test)
 - [ ] Token never appears in a log, checkpoint or event (test)
 - [ ] Extension checksum mismatch refuses to start (test)
@@ -1254,6 +1259,21 @@ the challenge frame, which keeps the token out of the tool's memory and out of i
 
 Two failures in a row almost always mean the challenge changed shape. Stopping there is cheaper than
 burning the budget on a page the solver cannot read.
+
+## Persistence (2026-12-03)
+
+The first draft required a fresh opt-in for every run. The requirement is the opposite: the
+operator turns solving on **once**, and it stays on until they turn it off. The safety properties do
+not depend on re-asking — they depend on the key being in the vault, the extension being pinned, the
+budget being finite, and the toggle being visible. Re-asking every run only trains people to click
+through it.
+
+What replaces the per-run prompt:
+
+- the mode is stored in settings and shown in the status area at all times;
+- `auto` with no key refuses to start (the setting is not silently reset);
+- a mode change applies at the next step boundary;
+- the checkpoint records the mode used for that run, so a report never has to guess.
 
 ## #34 — One browser identity per account, beyond Chrome's profile limit
 

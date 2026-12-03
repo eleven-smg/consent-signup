@@ -31,11 +31,11 @@ typing and the operator making every decision.
 - [x] Dry-run CLI — #19
 - [ ] Per-account egress: proxy or VPN, with a health check — #25
 - [ ] Proxy allocation across the queue — #32
-- [ ] CAPTCHA solving extension, opt-in per run — #33
+- [ ] CAPTCHA solving extension, saved toggle until switched off — #33
 - [ ] One browser identity per account — #34
-- [ ] Email vault: pre-provisioned addresses consumed in order — #26
+- [x] Email vault: pre-provisioned addresses consumed in order — #26
 - [ ] Gmail alias-aware OTP reader on one inbox — #27
-- [ ] Plus-alias / dot-streak generation when the vault is empty — #28
+- [ ] Plus-alias / dot-streak generation wired into a run — #28 (generator and vault hand-off landed)
 - [ ] Username vault with taken-name skipping — #29
 - [ ] Username generation from a base name — #30
 - [ ] Single tested source of truth for selectors — #14

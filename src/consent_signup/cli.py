@@ -30,6 +30,7 @@ from pathlib import Path
 from . import __version__
 from .redact import redact_mapping
 from .state import STEPS, Run, TransitionError
+from .vault import EmailVault
 
 EXIT_OK = 0
 EXIT_FAILED = 1
@@ -61,6 +62,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--report",
         metavar="CHECKPOINT",
         help="print a redacted summary of a checkpoint JSON file",
+    )
+    parser.add_argument(
+        "--vault",
+        metavar="EMAILS",
+        help="print a masked summary of an email vault (data/emails.txt)",
     )
     parser.add_argument(
         "--json",
@@ -147,12 +153,60 @@ def report(path: Path, *, as_json: bool = False, strict: bool = False) -> int:
     return EXIT_OK
 
 
+def mask_address(address: str) -> str:
+    """Keep the first character and the domain, mask the rest of the local part.
+
+    Enough for an operator to recognise which address a run used; not enough to reconstruct it
+    from a screenshot or a pasted report.
+    """
+    local, _, domain = address.partition("@")
+    head = local[:1] or "x"
+    return f"{head}{'*' * max(len(local) - 1, 1)}@{domain}"
+
+
+def vault_report(path: Path, *, as_json: bool = False) -> int:
+    if not path.exists():
+        print(f"no such vault: {path}", file=sys.stderr)
+        return EXIT_USAGE
+
+    try:
+        vault = EmailVault(path)
+    except ValueError as exc:
+        print(f"refusing this vault: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    counts = vault.summary()
+    rows = [
+        {
+            "address": mask_address(address),
+            "status": vault.entries[address].status,
+            "account": vault.entries[address].account or "",
+        }
+        for address in vault.addresses
+    ]
+
+    if as_json:
+        print(json.dumps({"vault": path.name, "counts": counts, "addresses": rows}, sort_keys=True))
+        return EXIT_OK
+
+    print(f"vault      {path}")
+    for status in ("available", "reserved", "used", "failed"):
+        print(f"{status:<10} {counts.get(status, 0)}")
+    for row in rows:
+        account = f"  {row['account']}" if row["account"] else ""
+        print(f"  {row['status']:<9} {row['address']}{account}")
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
     if args.report:
         return report(Path(args.report), as_json=args.json, strict=args.strict)
+
+    if args.vault:
+        return vault_report(Path(args.vault), as_json=args.json)
 
     if args.dry_run:
         try:

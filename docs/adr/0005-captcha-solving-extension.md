@@ -29,20 +29,25 @@ without a record**.
 
 ## Decision
 
-CAPTCHA handling gets three explicit modes, chosen per run:
+CAPTCHA handling gets three explicit modes. The mode is a **saved setting**, not a question asked
+before every run: it stays in force until the operator changes it. Turning `auto` on once is a
+deliberate act; turning it off is one click, and the current mode is always on screen.
 
 | Mode | Behaviour |
 | --- | --- |
 | `off` | The run refuses to continue when a challenge appears; the step stays `waiting` until the operator intervenes. |
 | `manual` (default) | Detect, bring into view, explain, wait. The operator solves. No key, no network call. |
-| `auto` | The operator has explicitly enabled solving for this run. The extension requests a token and injects it. Every attempt is recorded. |
+| `auto` | Solving stays enabled until the operator switches it off. The extension requests a token and injects it. Every attempt is recorded. |
 
 Conditions for `auto`, all enforced in code:
 
 1. **Visible browser.** Headless remains forbidden, so a solving run is still watchable.
-2. **Explicit opt-in per run.** A config default of `auto` is rejected; the toggle is set at run
-   start and recorded in the checkpoint.
-3. **Key in the vault.** Never in `config.json`, never in a log, never in an event.
+2. **A setting, and a visible switch.** `captcha.solve` is persisted and shown at all times in the
+   status area. A mode change takes effect at the next step boundary, never in the middle of a
+   challenge. The run records the mode it actually ran under, so a report can say "solved
+   automatically" without guessing.
+3. **Key in the vault.** Never in `config.json`, never in a log, never in an event. `auto` without a
+   key refuses to start and says which vault entry is missing; the setting itself is left alone.
 4. **Budget.** `max_solves` (default 3) and `max_consecutive_failures` (default 2). Exceeding either
    produces `E-CAPTCHA-BUDGET` or `E-CAPTCHA-FAILED` and hands the step back to the human.
 5. **Pinned extension.** The solving extension ships in this repository at a fixed version, with a
