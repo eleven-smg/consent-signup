@@ -911,9 +911,10 @@ logs into a fresh mailbox per account.
 3. Selection: first `available` (or expired `reserved`) entry in file order. Reserve it before the
    signup step, mark `used` only after the account exists.
 
-4. Normalisation: lowercase, trim, validate syntax, and dedupe **by mailbox**, not by string —
-   `a.b+c@googlemail.com` and `ab+c@gmail.com` are the same inbox and must not both enter the
-   queue.
+4. Normalisation: lowercase, trim, validate syntax. Dedupe **by spelling**, not by mailbox —
+   `devine+x01@` and `devine+x02@` are the same inbox and different addresses, and collapsing
+   them would permit one account per Gmail. The delivery identity (`a.b+c@` == `ab+c@`) is used
+   only to match an incoming message to the address that was used, as specified in #27.
 
 5. Exhaustion is not an error: emit `E-VAULT-EMAIL-EMPTY` as an event and hand off to #28.
 
@@ -922,9 +923,10 @@ logs into a fresh mailbox per account.
 - [ ] The source file is byte-identical after a run (test)
 - [ ] Two concurrent runs cannot reserve the same address (test with a lock file)
 - [ ] A crash during `reserved` returns the address to the pool after the expiry (test with a fake clock)
-- [ ] Dot/plus equivalents are deduped, with the normalisation rule documented
+- [ ] Spelling is the queue key, the delivery identity is the matching key, and the rule is
+      documented in `docs/VAULTS.md`
 - [ ] No password or credential is stored in either file
-- [ ] `--report` shows which address a run used, redacted per `SPEC.md` §6
+- [ ] `--vault` shows which address a run used, masked (first character and domain only)
 
 ## Hints
 
@@ -933,6 +935,13 @@ SQLite file nobody opens, at this size.
 
 Gmail's own rules are the reference for #28: dots are ignored entirely; everything after `+` is a
 tag. Write that down once, in `docs/VAULTS.md`, and link both issues to it.
+
+## Refinement (2026-12-03)
+
+The first draft deduped by mailbox, which is wrong for an alias queue: two spellings of one Gmail
+are exactly what we want to produce, and collapsing them would allow one account per inbox. The
+queue key is the spelling; the delivery identity is kept for message matching in #27. Implemented in
+#36 with `docs/VAULTS.md` explaining the rule.
 
 ## #27 — Read OTP from one Gmail inbox for plus-alias and dot-streak addresses
 
