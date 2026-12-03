@@ -88,8 +88,8 @@ becomes a GitHub issue.
 
 ## Safety
 
-This tool assists a consenting adult in operating their own account. It does not create accounts in
-bulk, does not evade CAPTCHA, and does not store anyone else's credentials. Read
+This tool assists a consenting adult in operating their own account. It does not hide its work, does
+not run headless, and does not store anyone else's credentials. Read
 [docs/SAFETY.md](docs/SAFETY.md) and [docs/PRIVACY.md](docs/PRIVACY.md) before contributing.
 Security reports: see [SECURITY.md](SECURITY.md).
 

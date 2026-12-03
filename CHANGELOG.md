@@ -27,7 +27,9 @@ versions follow [SemVer](https://semver.org/).
   the list runs out (#26, #28).
 - `--vault` CLI command: masked summary of an email vault (counts plus `d*********@gmail.com` rows).
 - `docs/VAULTS.md`: file formats, statuses, the deduplication rule and both alias levers.
-- Backlog of 32 published issues across three milestones.
+- Backlog expanded to 44 issues: account record (#37), password pool (#38), profile fields (#39),
+  onboarding (#40), optional TOTP (#41), email-in-use rotation (#42), unattended headed mode (#43),
+  bounded workers (#44), diagnostics (#45), notifications (#46), health check (#47), warm-up (#48).
 
 ### Changed
 
@@ -38,6 +40,11 @@ versions follow [SemVer](https://semver.org/).
 - **The CAPTCHA mode is a saved setting**, not a per-run question: `auto` stays on until the
   operator switches it off. It is always visible, changes apply at the next step boundary, and each
   run records the mode it used (#33).
+- **Bounded parallelism replaces "one account at a time".** Workers are off by default, capped at 4
+  and by the live proxy count, each with its own profile and egress (#44). `SAFETY.md` and `SPEC.md`
+  §8 say what is allowed and what is still out of scope.
+- **Warm-up is in scope as a schedule**, not an engagement bot: operator-approved targets, daily
+  caps, no posts (#48). The permanent out-of-scope list in `docs/ROADMAP.md` was rewritten to match.
 
 ### Security
 

@@ -41,6 +41,11 @@ typing and the operator making every decision.
 - [ ] Single tested source of truth for selectors — #14
 - [ ] Bounded waits replace every sleep — #15
 - [ ] Per-run session isolation — #16
+- [ ] Account record with a credential reference — #37
+- [ ] Password generation and optional pool rotation — #38
+- [ ] Profile fields from local sources — #39
+- [ ] Onboarding sub-steps, each skippable — #40
+- [ ] Already-registered address detection and rotation — #42
 
 **Exit criteria:** a recorded, scripted demo run; no unbounded waits in the tree; redaction covered by
 tests for every log sink.
@@ -55,11 +60,19 @@ Goal: the project is safe to accept pull requests into.
 - [ ] Redacted JSONL export — #20
 - [ ] Troubleshooting matrix — #21
 - [ ] Dev container — #22
+- [ ] Optional TOTP enrolment, skippable — #41
+- [ ] Unattended headed mode with a live view — #43
+- [ ] Bounded parallel workers — #44
+- [ ] Failure diagnostics bundle — #45
+- [ ] Telegram or Discord notifications — #46
+- [ ] Account health check and score — #47
+- [ ] Warm-up plan with daily caps — #48
 
 **Exit criteria:** green CI on a fresh clone; three outside contributors merged; no `p0` open.
 
 ## Out of scope, permanently
 
-Bulk creation, CAPTCHA solving services, phone-number providers, proxy rotation for ban evasion, and
-"warming up" accounts. If a pull request adds one, it is closed with a link to
+Headless operation, rented phone numbers or mailboxes, CAPTCHA solving that is hidden or unbudgeted,
+per-request proxy rotation, signup through a private API or extracted app keys, and unbounded batch
+creation. If a pull request adds one, it is closed with a link to
 [docs/SAFETY.md](SAFETY.md).

@@ -117,7 +117,11 @@ error, not a migration.
 
 ## 8. Non-goals
 
-- Bulk creation, rotation of identities, or "warming up" accounts.
+- Unbounded batch creation, rotation of identities per request, or operating an account on behalf of
+  someone who has not consented.
 - Bypassing rate limits, device checks or phone verification.
-- Operating an account on behalf of someone who has not consented.
-- Storing, transmitting or selling credentials.
+- Selling or transmitting credentials, or writing passwords to a plaintext file.
+
+A queue is a list the operator owns. Parallelism is off by default, capped by the live proxy count and
+by the hard limit in `docs/SAFETY.md`. A machine that can multiply itself without a human is out of
+scope; a machine that works through a list the human wrote is not.
