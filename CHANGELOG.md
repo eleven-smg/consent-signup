@@ -20,7 +20,7 @@ versions follow [SemVer](https://semver.org/).
 - Contributor scaffolding: issue templates, PR template, CODEOWNERS, CI, pre-commit, gitleaks.
 - Documentation: `SPEC.md`, field notes from eleven audited repositories, four ADRs, safety,
   privacy, testing, CLI and roadmap documents.
-- Backlog of 22 published issues across three milestones.
+- Backlog of 29 published issues across three milestones.
 
 ### Changed
 

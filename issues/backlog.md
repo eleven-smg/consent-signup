@@ -30,6 +30,13 @@ already taken, the title is matched instead, so a re-run never duplicates an iss
 | #20 | Redacted JSONL export for run review | M3 — hardening and community | `area/observability` `type/feature` `milestone/m3` |
 | #21 | Troubleshooting matrix for setup and first run | M3 — hardening and community | `area/docs` `type/docs` `milestone/m3` `good first issue` |
 | #22 | Dev container and reproducible contributor environment | M3 — hardening and community | `area/ci` `type/chore` `milestone/m3` `good first issue` |
+| #24 | Prelim scope: visible assistant, per-account egress, email and username vaults | M2 — MVP | `area/state` `type/design` `priority/p0` `milestone/m2` |
+| #25 | Per-account egress: proxy or VPN with a health check | M2 — MVP | `area/network` `type/feature` `milestone/m2` |
+| #26 | Email vault: consume pre-provisioned addresses in order, with durable state | M2 — MVP | `area/vault` `area/email` `type/feature` `milestone/m2` |
+| #27 | Read OTP from one Gmail inbox for plus-alias and dot-streak addresses | M2 — MVP | `area/email` `type/feature` `milestone/m2` |
+| #28 | Generate Gmail plus-aliases and dot-streaks when the email vault runs out | M2 — MVP | `area/email` `type/feature` `milestone/m2` |
+| #29 | Username vault with taken-name skipping and a resumable cursor | M2 — MVP | `area/vault` `area/identity` `type/feature` `milestone/m2` |
+| #30 | Generate a username from a base name when the vault is empty | M2 — MVP | `area/identity` `type/feature` `milestone/m2` |
 
 ---
 
@@ -711,4 +718,350 @@ Contributors arrive on Windows, macOS and Linux. The audited repos assume one: a
 ## Hints
 
 Playwright's browser download is the slow part. Cache it in the image layer, not in `postCreateCommand`, or every rebuild costs four minutes.
+
+## #24 — Prelim scope: visible assistant, per-account egress, email and username vaults
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/state`, `type/design`, `priority/p0`, `milestone/m2`
+
+## Context
+
+The preliminary submission needs one demonstrable flow, end to end:
+
+> a visible run that pauses for the operator, creates one account at a time using an address from
+> a vault (or a Gmail alias), picks a username from a vault (or generates one from a base name),
+> and exits through the egress the operator chose.
+
+This issue is the map. Each row below is a separate issue; this one closes when all of them do.
+
+| Feature | Issue |
+| --- | --- |
+| Operator watches, can take over at any step | #6 (and the consent gate, #1) |
+| Proxy or VPN chosen per account, with a health check | #25 |
+| Email vault: pre-provisioned addresses consumed in order | #26 |
+| One Gmail inbox, alias-aware OTP reader, no re-login | #27 |
+| Plus-alias / dot-streak generation when the vault is empty | #28 |
+| Username vault: taken names are skipped, cursor resumes | #29 |
+| Username generation from a base name when the vault is empty | #30 |
+
+## Definition of done
+
+- [ ] All seven issues above closed
+- [ ] A recorded run: vault file -> address chosen -> code read from one Gmail inbox -> username
+      chosen -> account row written
+- [ ] No step runs without a fresh operator action (#1)
+- [ ] One account at a time; the queue is explicit and inspectable (#26)
+- [ ] The egress used is recorded per run and never changed mid-run (#25)
+- [ ] Exhausting either vault degrades to generation, never to a crash (#28, #30)
+
+## Scope note
+
+Every feature here assumes the operator owns the mailbox, the addresses and the accounts, and is
+watching the run. The vaults are an explicit queue, not a bulk farm: `docs/SAFETY.md` still rules
+out headless operation, CAPTCHA solvers, and rotating proxy pools for ban evasion.
+
+## Hints
+
+`SPEC.md` §2 gains a sentence per vault when #26 and #29 land. Keep the step map unchanged: a vault
+only changes *where a value comes from*, never *whether the operator consented*.
+
+## #25 — Per-account egress: proxy or VPN with a health check
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/network`, `type/feature`, `milestone/m2`
+
+## Context
+
+The audited repositories handle proxies badly in four different ways: a committed 100-entry proxy
+list (`Hassan-Ahmed-K/X-Account-Creator`), a SOCKS5 URL with the password inline
+(`ai-to-ai/Auto-Gmail-Creator`), a pool that deletes entries on failure with no report
+(`MatrixTM/OutlookGen`), and a `--proxy-server` flag with no verification at all.
+
+The requirement is simpler: the operator chooses the egress for a run, the tool proves it works
+before typing anything, and the run records which egress it used.
+
+## Task
+
+1. Config shape:
+
+   ```json
+   { "egress": { "mode": "direct" } }
+   { "egress": { "mode": "proxy", "proxy": "http://user:pass@host:port" } }
+   { "egress": { "mode": "vpn" } }
+   ```
+
+   Proxy credentials come from the vault (#4) and are never written to `config.json`, a checkpoint
+   or a log.
+
+2. Health check before the first step: request a neutral endpoint through the chosen egress,
+   record the observed exit IP and country, and refuse with `E-EGRESS-DOWN` if the request fails or
+   the IP is the same as the direct route while a proxy was requested.
+
+3. Playwright gets the proxy at context level. The tool never changes system proxy settings, never
+   edits `netsh`/`iptables`, and never starts, stops or reconfigures a VPN service.
+
+4. `vpn` mode only *detects* an active tunnel (a route check, not a service call). If none is up,
+   refuse with `E-NETWORK-NO-TUNNEL` and say which interface it expected. It does not offer to
+   start one.
+
+5. Checkpoint records `egress.mode` and a redacted endpoint label; it never records credentials.
+
+## Acceptance criteria
+
+- [ ] A dead proxy fails before any page is opened (test with a closed port)
+- [ ] A proxy that silently falls back to the direct route is detected and refused
+- [ ] No proxy credential appears in a log, checkpoint or event (test)
+- [ ] VPN mode never shells out to start or stop anything (test greps the module)
+- [ ] Switching egress mid-run is impossible; the value is fixed at run start (test)
+- [ ] `docs/SAFETY.md` and `docs/PRIVACY.md` describe what the health check observes
+
+## Hints
+
+Proxy auth in a URL is the single most common way a credential reaches a log line. Store host,
+port and username in config; keep the password reference in the vault.
+
+A rotating pool is explicitly out of scope (`docs/SAFETY.md`). This issue is one egress per run,
+chosen by a human.
+
+## #26 — Email vault: consume pre-provisioned addresses in order, with durable state
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/vault`, `area/email`, `type/feature`, `milestone/m2`
+
+## Context
+
+The operator already has a set of addresses ready: plus-aliases and dot-streaks that all deliver
+to one Gmail inbox. Today there is no queue — every audited tool either hardcodes one address or
+logs into a fresh mailbox per account.
+
+## Task
+
+1. Source file `data/emails.txt`, read-only, one address per line, `#` comments and blank lines
+   ignored. The operator edits this file; the tool never rewrites it.
+
+2. State sidecar `data/emails.state.json`:
+
+   ```json
+   { "devine+x01@gmail.com": { "status": "used", "account": "x02", "at": "2026-12-03T10:00:00Z" } }
+   ```
+
+   `status` is one of `available`, `reserved`, `used`, `failed`. `reserved` carries an expiry
+   (10 minutes) so a crashed run does not burn an address forever.
+
+3. Selection: first `available` (or expired `reserved`) entry in file order. Reserve it before the
+   signup step, mark `used` only after the account exists.
+
+4. Normalisation: lowercase, trim, validate syntax, and dedupe **by mailbox**, not by string —
+   `a.b+c@googlemail.com` and `ab+c@gmail.com` are the same inbox and must not both enter the
+   queue.
+
+5. Exhaustion is not an error: emit `E-VAULT-EMAIL-EMPTY` as an event and hand off to #28.
+
+## Acceptance criteria
+
+- [ ] The source file is byte-identical after a run (test)
+- [ ] Two concurrent runs cannot reserve the same address (test with a lock file)
+- [ ] A crash during `reserved` returns the address to the pool after the expiry (test with a fake clock)
+- [ ] Dot/plus equivalents are deduped, with the normalisation rule documented
+- [ ] No password or credential is stored in either file
+- [ ] `--report` shows which address a run used, redacted per `SPEC.md` §6
+
+## Hints
+
+Keep the queue dumb and the state explicit. A JSON sidecar that a human can read and edit beats a
+SQLite file nobody opens, at this size.
+
+Gmail's own rules are the reference for #28: dots are ignored entirely; everything after `+` is a
+tag. Write that down once, in `docs/VAULTS.md`, and link both issues to it.
+
+## #27 — Read OTP from one Gmail inbox for plus-alias and dot-streak addresses
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/email`, `type/feature`, `milestone/m2`
+
+## Context
+
+The requirement: **one** Gmail account, connected once, and every alias on it delivers to that one
+inbox. No logout, no per-account login, no browser tab reading webmail.
+
+`Rasukarusan/twitter-account-generator` logs into Yahoo Japan in a second tab and scrapes
+`.list-view-item` rows. `Hassan-Ahmed-K/X-Account-Creator` opens `outlook.com` and reads a
+`div[role="listbox"]`. Both break when the mailbox UI changes. IMAP does not.
+
+## Task
+
+Implement the Gmail implementation of the `Mailbox` protocol from #17:
+
+1. Connect to `imap.gmail.com:993` with TLS and a Gmail **app password** from the vault (#4).
+   One connection per run, reused across accounts. Never the account password.
+
+2. Search `[Gmail]/All Mail` — not just INBOX — so a message filed by a filter or moved to Spam is
+   still found.
+
+3. Match by the address that was used, exactly: check `Delivered-To` and `To` for the full address
+   (`devine+x01@gmail.com`), not a substring and not the bare local part. A code sent to a
+   different alias must never be accepted.
+
+4. Fetch with `BODY.PEEK[]` so the operator's inbox is not marked read.
+
+5. Extract a 6–8 digit code from subject or body, preferring the newest message received after the
+   step started. Return the typed `Code` from #18 with `expires_at`.
+
+6. After a successful fill, mark the address `used` in the email vault (#26).
+
+## Acceptance criteria
+
+- [ ] Fake-IMAP tests cover: alias mismatch, code too old, no code yet, two messages for two aliases
+      in the same poll
+- [ ] A message for `devine+x02@` is never returned while verifying `devine+x01@` (test)
+- [ ] Messages are not marked read (assert `PEEK` is used)
+- [ ] Auth failure yields `E-MAILBOX-AUTH` with a message mentioning app passwords
+- [ ] Poll is bounded per #18; no test sleeps for real time
+- [ ] The message body never reaches a log sink (test)
+
+## Hints
+
+Gmail keeps the alias in `Delivered-To` even when a filter rewrites `To`. Check both headers; accept
+if either matches.
+
+One connection, many aliases, is the whole point. Do not open a second connection per account.
+
+## #28 — Generate Gmail plus-aliases and dot-streaks when the email vault runs out
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/email`, `type/feature`, `milestone/m2`
+
+## Context
+
+When `data/emails.txt` is empty or exhausted (#26), the tool must keep working without a second
+mailbox. Gmail gives two levers on one address:
+
+- **plus tag** — `devine+x01@gmail.com` (everything after `+` is ignored for delivery)
+- **dot streak** — `de.vine@gmail.com`, `d.e.v.i.n.e@gmail.com` (dots are ignored entirely)
+
+Both deliver to the same inbox, which is why #27 can read every code from one connection.
+
+## Task
+
+1. Config: `email_base` — the connected Gmail address. Refuse to generate if it is not the address
+   connected in #27; a generated alias for a mailbox we cannot read is a dead end.
+
+2. Strategy order, deterministic before random:
+   - `base + "+" + tag`, where `tag` is a short, collision-free token (run counter plus base36
+     time slice)
+   - dot insertions in the local part, generated by walking positions, never leading, trailing or
+     doubled
+   - both together, only after the first two are exhausted
+
+3. Validate every candidate against Gmail's rules: local part ≤ 64 chars, no leading/trailing dot,
+   no `..`, tag characters limited to `[a-z0-9]`.
+
+4. Reject a candidate whose normalised form already appears in the vault state (#26). Bounded
+   attempts (default 50), then stop with `E-VAULT-EMAIL-EXHAUSTED` and a message that says how many
+   were tried.
+
+5. Record generated addresses in the same state file, with `"source": "generated"`, so a later run
+   does not repeat them.
+
+## Acceptance criteria
+
+- [ ] Deterministic tag generation is reproducible in a test (same inputs, same tag)
+- [ ] Dot variants never produce an invalid address (property test over 1,000 candidates)
+- [ ] No candidate duplicates an existing or used address after normalisation (test)
+- [ ] Generation stops at the attempt bound with a clear code and count
+- [ ] Generated addresses are readable by the reader in #27 (integration test with fake IMAP)
+- [ ] `docs/VAULTS.md` explains both levers with examples
+
+## Hints
+
+Do not use random hex for the tag: a collision across runs is invisible until an account exists and
+its code cannot be told apart from the previous one's. Counter plus time is boring and safe.
+
+## #29 — Username vault with taken-name skipping and a resumable cursor
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/vault`, `area/identity`, `type/feature`, `milestone/m2`
+
+## Context
+
+The requirement: a text file of usernames, used in order. If a name is taken, skip it and move to
+the next — without restarting the run, and without losing the position if the tool is closed.
+
+## Task
+
+1. Source file `data/usernames.txt`, read-only, one candidate per line, `#` comments allowed.
+
+2. State sidecar `data/usernames.state.json`:
+
+   ```json
+   { "devine": { "status": "taken", "at": "..." },
+     "devine_x": { "status": "used", "account": "x02", "at": "..." } }
+   ```
+
+   Statuses: `available`, `taken`, `used`, `failed`, `invalid`.
+
+3. A cursor, so a restart continues after the last attempted candidate. The cursor is a name, not
+   an index — editing the file must not silently shift every status onto the wrong entry.
+
+4. When availability says taken, record `taken`, emit an event, and try the next candidate in the
+   same step. No run restart, no page reload loop.
+
+5. Validate before checking availability: length limit, allowed characters, no leading/trailing
+   underscore, not purely numeric. Invalid entries are marked `invalid`, not retried.
+
+6. Exhaustion emits `E-VAULT-USERNAME-EMPTY` and hands off to #30.
+
+## Acceptance criteria
+
+- [ ] A taken name is skipped and the next is tried, in one step (test with a fake availability check)
+- [ ] The cursor survives a restart (test: save, reload, next candidate is correct)
+- [ ] Editing the source file does not reassign a status to the wrong name (test)
+- [ ] Source file is never rewritten (test)
+- [ ] Duplicate lines are collapsed on load, with a warning event
+- [ ] `docs/VAULTS.md` documents the format and the statuses
+
+## Hints
+
+Index-based cursors look simpler and are wrong the first time someone deletes a line. Store the last
+attempted name and search forward from it.
+
+## #30 — Generate a username from a base name when the vault is empty
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/identity`, `type/feature`, `milestone/m2`
+
+## Context
+
+If the username vault (#29) is empty or exhausted, the tool still needs a name. The operator
+provides a **base name** and the tool builds candidates from it, checking availability before use.
+
+## Task
+
+1. Config: `username_base` (for example `devine`). Validate once at startup.
+
+2. Candidate shape: `base + suffix`, where the suffix comes from a small alphabet
+   (`[a-z0-9_]`) and fits the platform limit (X: 15 characters total). Try, in order: base alone,
+   base plus a 2–4 character token, then base plus a longer token. No leading digit, no trailing
+   underscore.
+
+3. Check availability before typing. If taken, generate the next candidate; bound the attempts
+   (default 25) and then stop with `E-VAULT-USERNAME-EXHAUSTED`.
+
+4. Never propose a candidate already marked `taken` or `used` in #29's state file, even across runs.
+
+5. Record the chosen name with `"source": "generated"` so a future run does not repeat it.
+
+## Acceptance criteria
+
+- [ ] Generated candidates respect the length and character rules (property test)
+- [ ] A seeded RNG makes the sequence reproducible in tests
+- [ ] No generated candidate repeats a known `taken`/`used` name (test)
+- [ ] Attempt bound produces a clear failure code and the number of tries
+- [ ] The chosen name is written to the same state file as the vault, with `source`
+- [ ] `docs/VAULTS.md` shows three example candidates for one base
+
+## Hints
+
+A visible pattern (`devine`, `devine7`, `devine_x`) is easier for the operator to recognise later
+than random noise, and it makes a support question ("which one is mine?") answerable.
 

@@ -22,12 +22,19 @@ Goal: no code that touches a browser until the rules are written down and review
 Goal: a run that a stranger can follow end to end on their own machine, with the assistant doing the
 typing and the operator making every decision.
 
+- [ ] Prelim feature set, tracked in #24
 - [x] Run state machine with checkpoints — #2
 - [ ] Step map with take-over and resume — #6
 - [x] Redacting logger — #10
 - [ ] Email adapter interface + IMAP adapter — #17
 - [ ] OTP retrieval with expiry and bounded polling — #18
 - [x] Dry-run CLI — #19
+- [ ] Per-account egress: proxy or VPN, with a health check — #25
+- [ ] Email vault: pre-provisioned addresses consumed in order — #26
+- [ ] Gmail alias-aware OTP reader on one inbox — #27
+- [ ] Plus-alias / dot-streak generation when the vault is empty — #28
+- [ ] Username vault with taken-name skipping — #29
+- [ ] Username generation from a base name — #30
 - [ ] Single tested source of truth for selectors — #14
 - [ ] Bounded waits replace every sleep — #15
 - [ ] Per-run session isolation — #16
