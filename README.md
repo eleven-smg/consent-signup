@@ -38,18 +38,26 @@ review path that a first-time contributor can follow. It is not affiliated with 
 
 ```console
 $ python -m consent_signup --dry-run
-consent-signup 0.1.0 — dry run, no browser will be launched
+consent-signup 0.1.0 - dry run, no browser will be launched
 step map: email -> captcha -> signup -> verify -> profile -> review
-  [ ] email     collect an address the user controls
+transitions: idle -> running
+  [ ] email    collect an address the user controls
   ...
-transitions: idle -> running -> paused -> running -> done
+  final state: done
+  completed:   email, captcha, signup, verify, profile, review
 ```
 
 - `consent_signup.state` — the run state machine (`idle`, `running`, `paused`, `takeover`,
-  `failed`, `done`) with guarded transitions and JSON checkpoints.
+  `failed`, `done`) with guarded transitions, atomic JSON checkpoints and `--strict` schema
+  checking.
 - `consent_signup.redact` — a redacting log filter for emails, OTPs, bearer tokens, `auth_token`
-  cookies and API keys.
-- `consent_signup.cli` — `--dry-run` and `--report <checkpoint.json>`.
+  cookies and API keys, applied on write and on read.
+- `consent_signup.events` — an append-only, redacted `events.jsonl` log and a `Sensitive` wrapper
+  that masks itself in `str()` and `repr()`.
+- `consent_signup.cli` — `--dry-run`, `--report <checkpoint.json>`, `--json`, `--strict`, and a
+  documented exit-code contract ([docs/CLI.md](docs/CLI.md)).
+
+53 tests, no network, no browser: `pytest -q`.
 
 Everything else is an open issue, on purpose.
 

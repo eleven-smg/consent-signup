@@ -22,12 +22,12 @@ Goal: no code that touches a browser until the rules are written down and review
 Goal: a run that a stranger can follow end to end on their own machine, with the assistant doing the
 typing and the operator making every decision.
 
-- [ ] Run state machine with checkpoints — #2
+- [x] Run state machine with checkpoints — #2
 - [ ] Step map with take-over and resume — #6
-- [ ] Redacting logger — #10
+- [x] Redacting logger — #10
 - [ ] Email adapter interface + IMAP adapter — #17
 - [ ] OTP retrieval with expiry and bounded polling — #18
-- [ ] Dry-run CLI — #19
+- [x] Dry-run CLI — #19
 - [ ] Single tested source of truth for selectors — #14
 - [ ] Bounded waits replace every sleep — #15
 - [ ] Per-run session isolation — #16

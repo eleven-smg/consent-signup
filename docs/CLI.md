@@ -1,0 +1,78 @@
+# Command line
+
+Two commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
+refused" from "the tool broke", this page is the answer.
+
+```console
+$ consent-signup --dry-run
+$ consent-signup --report .runs/<run_id>/checkpoint.json
+$ python -m consent_signup --dry-run
+```
+
+## `--dry-run`
+
+Prints the six-step map and walks a synthetic run through every transition. It never launches a
+browser, reads a mailbox or writes a file.
+
+```console
+$ consent-signup --dry-run
+consent-signup 0.1.0 - dry run, no browser will be launched
+step map: email -> captcha -> signup -> verify -> profile -> review
+transitions: idle -> running
+  [ ] email    collect an address the user controls
+  ...
+  final state: done
+  completed:   email, captcha, signup, verify, profile, review
+```
+
+With `--json`:
+
+```json
+{
+  "completed": ["email", "captcha", "signup", "verify", "profile", "review"],
+  "final_state": "done",
+  "steps": [{"prompt": "collect an address the user controls", "step": "email"}],
+  "version": "0.1.0"
+}
+```
+
+## `--report CHECKPOINT`
+
+Loads a checkpoint, validates its schema, and prints a **redacted** summary. Redaction happens on
+read as well as on write: a checkpoint edited by hand cannot get a credential into your terminal.
+
+```console
+$ consent-signup --report .runs/9f3/checkpoint.json
+run        9f3c1e...
+state      paused
+step       verify
+completed  email, captcha, signup
+history    4 transition(s)
+  2026-12-03T10:00:00+00:00  idle -> running
+  ...
+```
+
+- `--json` emits the same data as one object.
+- `--strict` refuses a checkpoint containing a field this version does not know. Without it,
+  extra fields are ignored so an older binary can still read a newer file.
+
+## Exit codes
+
+| Code | Name | When |
+| --- | --- | --- |
+| `0` | success | the command did what was asked |
+| `1` | failed | a run reached `failed` |
+| `2` | usage | bad arguments, missing file, unreadable JSON |
+| `3` | refused | the input is valid but the tool will not proceed — unknown checkpoint schema, unexpected field under `--strict`, a safety policy block |
+
+Code `3` is the interesting one. A wrapper can treat it as "a human must look at this" rather than
+retrying, and the message says what to look at.
+
+## What the CLI will never do
+
+- Launch a browser without being asked.
+- Print an email address, code, cookie or token. Everything goes through
+  `consent_signup.redact`.
+- Write outside the paths you name. `--report` is read-only.
+
+Tests for every code and both output modes live in `tests/test_cli.py`.
