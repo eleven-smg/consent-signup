@@ -27,7 +27,7 @@ This project takes the opposite position:
 | --- | --- |
 | **Visible** | A headed browser only. No headless mode, no hidden automation. |
 | **Authorized** | Every step is gated on an explicit user action. Nothing runs unattended. |
-| **No bypass** | CAPTCHA is handed to the human, never farmed out to a solving service. |
+| **No hidden bypass** | CAPTCHA is solved by the operator, or by a pinned extension the operator switched on for that run — with a budget, a record, and the browser on screen. |
 | **No leaks** | Secrets live in a local vault; logs are redacted by default; CI runs secret scanning. |
 | **Testable** | Selectors, states and redaction rules are covered by unit and fixture tests. |
 

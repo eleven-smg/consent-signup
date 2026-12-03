@@ -10,6 +10,7 @@ telemetry, no analytics and no account with this project.
 | Run checkpoints (state, step, history) | `.runs/<run_id>/checkpoint.json` | until the operator deletes the run |
 | Connection details for a mailbox (host, port, username) | local vault | until revoked |
 | Mailbox password or app password | OS keyring, key `consent-signup/<address>` | until revoked |
+| CAPTCHA solver API key (only if `captcha.solve = auto`) | OS keyring, key `consent-signup/captcha` | until revoked |
 | Redacted JSONL event log | `.runs/<run_id>/events.jsonl` | until the operator deletes the run |
 
 Nothing is written outside the working directory except the keyring entry. A run directory is

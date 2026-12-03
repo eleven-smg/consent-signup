@@ -37,6 +37,9 @@ already taken, the title is matched instead, so a re-run never duplicates an iss
 | #28 | Generate Gmail plus-aliases and dot-streaks when the email vault runs out | M2 — MVP | `area/email` `type/feature` `milestone/m2` |
 | #29 | Username vault with taken-name skipping and a resumable cursor | M2 — MVP | `area/vault` `area/identity` `type/feature` `milestone/m2` |
 | #30 | Generate a username from a base name when the vault is empty | M2 — MVP | `area/identity` `type/feature` `milestone/m2` |
+| #32 | Proxy pool allocation: distribute N proxies across M queued accounts | M2 — MVP | `area/network` `type/feature` `milestone/m2` |
+| #33 | CAPTCHA solving extension with a per-run toggle | M2 — MVP | `area/browser` `type/feature` `milestone/m2` `priority/p0` |
+| #34 | One browser identity per account, beyond Chrome's profile limit | M2 — MVP | `area/browser` `type/feature` `milestone/m2` |
 
 ---
 
@@ -204,6 +207,23 @@ Extend ADR-0003 with an implementation contract:
 
 False positives are cheap here: showing "solve this if you see it" when there is no challenge wastes a click. A false negative skips a consent gate.
 
+## Policy change (2026-12-03)
+
+ADR-0003 has been superseded by [ADR-0005](../blob/main/docs/adr/0005-captcha-solving-extension.md).
+The assistant may now solve a challenge itself, but only when the operator chose `captcha.solve =
+auto` for that run, with a version-pinned extension, a key from the vault, a solve budget and a
+consecutive-failure limit.
+
+What still holds, and is what this issue is mostly about:
+
+- detection must fail **safe** — an unrecognised page is treated as "challenge present", never
+  skipped;
+- the operator must always see which step is blocked and why;
+- `off` and `manual` remain first-class modes with no key and no network call.
+
+The implementation of the `auto` path is #33. This issue remains the policy, detection and UI
+contract that all three modes share.
+
 ## #6 — Step map UI with manual take-over and safe resume
 
 **Milestone:** M2 — MVP  
@@ -238,6 +258,34 @@ Behaviour:
 ## Hints
 
 Keep the view dumb: it renders state and emits intents. All rules stay in `state.py` so they remain testable without a display.
+
+## Refined requirements (2026-12-03)
+
+The operator asked for the map to be the primary control surface, not a status display. Concretely:
+
+1. **A visible map at all times.** Every step the tool is taking is listed, with its current state,
+   so the operator can see where it is without reading a log.
+2. **A take-over button on every row.** Automation continues on its own until one is pressed. The
+   button is available on the step that is running, and on the next step before it starts.
+3. **Take-over is per step, not per run.** The operator does the stuck part (identity or face
+   verification, a challenge, a confirmation email) and marks that row done. The rest of the run is
+   unaffected.
+4. **`Continue automation` resumes at the next step.** It must never repeat a step the operator just
+   completed, and it must not skip a step that has not run.
+5. **Start at any step.** After a crash, or when the operator wants to begin mid-flow, a step can be
+   marked as the entry point. The checkpoint records which step was entered and which was skipped.
+6. **A stuck step never hangs.** It becomes `stuck` with a reason and a code from `docs/FAILURES.md`
+   (#7), and the take-over button becomes the primary action.
+7. **The map and the engine share one state object.** A button cannot move the run to a step the
+   state machine would refuse; the map renders `Run.state`, it does not keep its own copy.
+
+Acceptance for these is in addition to the list above:
+
+- [ ] Every row has a take-over control, including rows that have not started
+- [ ] `Continue automation` after a take-over starts at the next step (test)
+- [ ] Entering at an arbitrary step is recorded in the checkpoint history (test)
+- [ ] A `stuck` step offers take-over and never retries in a loop
+- [ ] Keyboard-only operation covers take-over and continue
 
 ## #7 — Failure taxonomy and user-facing messages
 
@@ -765,6 +813,18 @@ out headless operation, CAPTCHA solvers, and rotating proxy pools for ban evasio
 `SPEC.md` §2 gains a sentence per vault when #26 and #29 land. Keep the step map unchanged: a vault
 only changes *where a value comes from*, never *whether the operator consented*.
 
+### Added 2026-12-03
+
+| Feature | Issue |
+| --- | --- |
+| Proxy allocation across a queue (toggle, N proxies for M accounts) | #32 |
+| CAPTCHA solving extension, opt-in per run, budgeted | #33 |
+| One browser identity per account, beyond Chrome's profile limit | #34 |
+| Per-step take-over, continue automation, start at any step | #6 (refined) |
+
+Definition of done gains: a queue of three accounts runs end to end on one proxy, one alias, one
+Gmail inbox, and the operator takes over exactly one step in the middle without breaking the run.
+
 ## #25 — Per-account egress: proxy or VPN with a health check
 
 **Milestone:** M2 — MVP  
@@ -1064,4 +1124,190 @@ provides a **base name** and the tool builds candidates from it, checking availa
 
 A visible pattern (`devine`, `devine7`, `devine_x`) is easier for the operator to recognise later
 than random noise, and it makes a support question ("which one is mine?") answerable.
+
+## #32 — Proxy pool allocation: distribute N proxies across M queued accounts
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/network`, `type/feature`, `milestone/m2`
+
+## Context
+
+#25 gives a run one egress and proves it works. This issue is about a **queue**: the operator has a
+pool of proxies and a list of accounts, and wants each account to leave through one proxy, with the
+pool shared fairly.
+
+The operator's rule, in their words: with 10 proxies and 10 accounts, one each; with 10 proxies and
+20 accounts, two accounts per proxy; with a single proxy, everything goes through it.
+
+| Proxies | Accounts | Accounts per proxy | Proxies used |
+| --- | --- | --- | --- |
+| 10 | 10 | 1 | 10 |
+| 10 | 20 | 2 | 10 |
+| 1 | 20 | 20 | 1 |
+| 3 | 2 | 1 | 2 (one idle) |
+| 2 | 10 | 5 | 2 |
+
+## Task
+
+1. **Toggle.** `egress.mode: "direct" | "proxy"`. In `direct`, the proxy file is never read.
+
+2. **Sources.** `egress.proxies_file` (default `data/proxies.txt`), one `scheme://user:pass@host:port`
+   per line, `#` comments. Credentials are moved into the vault (#4) at import time; the file keeps
+   only a reference, or the operator accepts a file that is `chmod 600` and git-ignored.
+
+3. **Validation and health check** per #25. Dead proxies are removed from the *allocation*, not
+   silently retried, and the removal is reported once with a count.
+
+4. **Deterministic assignment.** With `M` accounts and `N` live proxies:
+
+   ```
+   share = ceil(M / N)
+   proxy_index(account_index) = min(floor(account_index / share), N - 1)
+   ```
+
+   The mapping is written to the run state (`data/egress.state.json`) so a restart continues the
+   same mapping instead of reshuffling, which is the part that matters.
+
+5. **Sticky for the whole account.** An account never changes proxy mid-run, even if the proxy dies.
+   A dead proxy mid-account pauses the run with `E-EGRESS-LOST` and asks; it does not hop.
+
+6. **Report.** `--report` shows `account -> proxy label`, never the credential.
+
+## Acceptance criteria
+
+- [ ] The five table rows above are unit tests
+- [ ] Allocation is identical after a save/reload (test)
+- [ ] More proxies than accounts leaves the extras unused, not shared (test)
+- [ ] A dead proxy is dropped before allocation, with one summary event (test)
+- [ ] Mid-account proxy loss pauses and never rotates (test)
+- [ ] `direct` mode never opens the proxies file (test)
+- [ ] `docs/EGRESS.md` documents the formula, the file format and the toggle
+
+## Hints
+
+`ceil` matters: 11 accounts over 10 proxies must not put 1.1 accounts anywhere — it gives two
+accounts to one proxy and one to the rest.
+
+Pinning is the safety property. The audited repositories that rotate per request are the ones whose
+accounts die together.
+
+## #33 — CAPTCHA solving extension with a per-run toggle
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/browser`, `type/feature`, `milestone/m2`, `priority/p0`
+
+## Context
+
+The requirement: when a challenge appears, the tool should be able to clear it, without the operator
+having to be at the keyboard for that exact step — while still being watchable and stoppable.
+
+ADR-0003 forbade this. [ADR-0005](../blob/main/docs/adr/0005-captcha-solving-extension.md) supersedes
+it: solving is allowed, visibly, on request, with a budget. `docs/SAFETY.md`, `README.md`,
+`CONTRIBUTING.md`, the PR template, `SPEC.md` §5 and `docs/PRIVACY.md` are updated in the same change,
+so the repository no longer promises the opposite.
+
+## Task
+
+1. **Modes.** `captcha.solve: "off" | "manual" | "auto"`, default `manual`. A config file that sets
+   `auto` as a default is refused at startup; `auto` is a per-run choice recorded in the checkpoint.
+
+2. **Extension.** An MV3 extension in `extension/captcha/` that:
+   - detects the challenge frame and reports its presence to the tool,
+   - requests a token only when the run is in `auto`,
+   - injects the token into the page itself (the tool never touches `#arkoseFrame` directly),
+   - reports success or failure back over the same channel.
+
+3. **Pinned, not downloaded.** Version and SHA-256 in `extension/captcha/PINNED.json`; loaded unpacked
+   from disk. A checksum mismatch refuses to start. This is the direct lesson from
+   `Skuxblan/Outlook-account-creator`, which fetches a CRX from a third-party domain on every run.
+
+4. **Provider interface.** `SolverProvider` with `create_task`, `poll`, `balance`. First
+   implementation: a Capsolver-style JSON API; second: 2Captcha-style form API. The key comes from
+   the vault (#4) and is never logged.
+
+5. **Budget.** `max_solves` (default 3) and `max_consecutive_failures` (default 2). On exceeding
+   either: `E-CAPTCHA-BUDGET` / `E-CAPTCHA-FAILED`, step returns to `waiting`, take-over becomes the
+   primary action. No retry storm.
+
+6. **Record.** One event per attempt: provider, attempt number, duration, outcome, estimated cost.
+   Never the token.
+
+7. **Shared contract.** Detection, the blocked-step UI and the `off`/`manual` behaviour stay as
+   specified in #5.
+
+## Acceptance criteria
+
+- [ ] `auto` without a key refuses to start, with a message naming the vault key
+- [ ] A config default of `auto` is rejected (test)
+- [ ] Budget and consecutive-failure limits stop the run and hand back to the operator (test)
+- [ ] Token never appears in a log, checkpoint or event (test)
+- [ ] Extension checksum mismatch refuses to start (test)
+- [ ] No network call happens in `off` or `manual` (test with a blocked socket)
+- [ ] Solving runs only in a headed browser; asserting headless raises `E-CAPTCHA-HEADLESS`
+- [ ] `docs/SAFETY.md`, `ADR-0003` status, `ADR-0005`, `SPEC.md` §5 and `PRIVACY.md` agree
+- [ ] `--report` shows which steps were solved automatically, and at what cost
+
+## Hints
+
+Do not build the solver into the tool process. The extension is the only component that may touch
+the challenge frame, which keeps the token out of the tool's memory and out of its logs.
+
+Two failures in a row almost always mean the challenge changed shape. Stopping there is cheaper than
+burning the budget on a page the solver cannot read.
+
+## #34 — One browser identity per account, beyond Chrome's profile limit
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/browser`, `type/feature`, `milestone/m2`
+
+## Context
+
+Chrome's signed-in profile picker is not a queue manager: it is built for a handful of people sharing
+a laptop, and it does not scale to dozens of accounts. The operator's question was direct — how do we
+run many accounts without hitting that limit, and without touching their real browser?
+
+The answer is not more Chrome profiles. It is one isolated browser context per account, owned by the
+run, disposed of afterwards.
+
+## Task
+
+1. **Persistent context per account.** `playwright.chromium.launch_persistent_context()` with
+   `user_data_dir = .runs/<run_id>/profiles/<account_id>`. Each context has its own cookies,
+   localStorage, cache and service workers.
+
+2. **Egress bound at creation.** The proxy from #32 is set on the context, not the process, so two
+   contexts in one browser cannot leak into each other's route.
+
+3. **Identity registry.** `data/identities.state.json`: account id -> profile dir, proxy label,
+   created_at, last_used. A restart reuses the same profile for the same account; a reset deletes it.
+
+4. **Never the operator's Chrome.** The tool must not read, write or delete anything under the
+   system Chrome or Edge profile directories, and must not terminate a browser process it did not
+   start. This is the defect in `martynasjo/twitter_accounts_creator`
+   (`os.system("taskkill /F /im chrome.exe")`).
+
+5. **Disposal policy.** Profiles are disposable by default: deleted on `reset`, and a hard cap
+   (`max_profiles`, default 50) refuses to start a 51st rather than filling the disk silently.
+
+6. **Debug open.** An explicit `--open-profile <account_id>` that launches that context visibly, for
+   inspection, without starting a run.
+
+## Acceptance criteria
+
+- [ ] 25 sequential accounts each get a distinct profile directory (test)
+- [ ] Cookies set in account A are invisible to account B (test)
+- [ ] No path under the real Chrome/Edge user-data directory is written (test asserts on the resolved paths)
+- [ ] No `taskkill`/`pkill`/`killall` anywhere in the tree (grep test)
+- [ ] `max_profiles` refuses cleanly with a clear code
+- [ ] Reset removes the profile directories and the registry entries (test)
+- [ ] `docs/PRIVACY.md` lists what a profile directory contains and that it is disposable
+- [ ] `docs/ARCHITECTURE.md` (or `SPEC.md`) explains why contexts, not Chrome profiles
+
+## Hints
+
+One context per account is heavier than one browser with many tabs, and correct. The memory cost is
+the price of isolation; cap concurrency at one account at a time (SAFETY) and it stays small.
+
+`launch_persistent_context` writes a `SingletonLock` on some platforms. Removing a profile while a
+context still holds it will fail on Windows — close first, then delete.
 

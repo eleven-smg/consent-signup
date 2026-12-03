@@ -64,20 +64,30 @@ If any condition fails, the assistant pauses. It must not "retry until allowed".
 
 ## 5. CAPTCHA policy
 
-The assistant may:
+Three modes, chosen per run and recorded in the checkpoint. See ADR-0005.
 
-- detect that a challenge is present,
-- scroll it into view,
-- display guidance,
-- wait while the operator solves it,
-- continue when the operator says so.
+| Mode | Requirement |
+| --- | --- |
+| `off` | No solving, no waiting loop. The step stays `waiting` and the operator is told why. |
+| `manual` (default) | Detect, bring into view, explain, wait for the operator, continue on their action. |
+| `auto` | The operator enabled solving for this run; the pinned extension obtains and injects a token. |
 
-The assistant may not:
+In every mode the assistant must:
 
-- call a solving service,
-- inject a solution token,
-- automate challenge interaction,
-- keep retrying page loads to dodge the challenge.
+- detect the challenge and show which step is blocked,
+- keep the browser visible,
+- stop after `max_solves` attempts or `max_consecutive_failures` and hand the step back.
+
+In `auto` mode the assistant must not:
+
+- run without a key in the vault,
+- download an extension at runtime,
+- solve in a hidden or headless browser,
+- solve more than one challenge at a time,
+- write the token, the provider response or the key to any log, checkpoint or export.
+
+`manual` remains the default because it is free, has no key to leak, and cannot fail halfway. `auto`
+is an explicit trade the operator makes for a run.
 
 ## 6. Logging and redaction
 
