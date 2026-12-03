@@ -5,156 +5,340 @@
     {
       "number": 1,
       "title": "Specify the consent gate: what counts as an operator action",
-      "labels": ["area/state", "type/design", "priority/p0", "milestone/m1"],
+      "labels": [
+        "area/state",
+        "type/design",
+        "priority/p0",
+        "milestone/m1"
+      ],
       "milestone": "M1 — specification and safety",
       "body": "## Context\n\n`SPEC.md` §4 says a step may only run when the operator pressed its action in the last 120 seconds, the run is `running`, and the step map shows the step as `active`. That is one sentence covering three separate mechanisms, and nothing yet defines what an \"action\" is.\n\nEvery audited repository fails here. `martynasjo/twitter_accounts_creator` loops forever with no input; `toxtli/twitter-accounts-creator-bot` blocks on `raw_input()` mid-flow; `Hassan-Ahmed-K/X-Account-Creator` runs `headless = True` and still expects a human to clear a captcha.\n\n## Task\n\nWrite `docs/CONSENT.md` and refine §4 of `SPEC.md` so that these are answered precisely:\n\n- What produces an action? Keyboard, pointer, a CLI confirmation, an API call?\n- What identifies one action from another, so a \"Continue\" cannot be replayed for the next step?\n- How long is an action valid, and why 120 seconds rather than 30 or 600?\n- What happens when the window loses focus, or the operator walks away mid-step?\n- How is a refusal recorded, so a later reader can tell \"declined\" from \"timed out\"?\n\n## Acceptance criteria\n\n- [ ] `docs/CONSENT.md` exists and is linked from `SPEC.md` §4\n- [ ] Each rule has a one-line rationale\n- [ ] The document names at least three behaviours the assistant must refuse to do\n- [ ] `tests/test_state.py` gains cases for the refusal paths the document adds\n\n## Hints\n\nStart from the failure list in `docs/FIELD-NOTES.md`; each row there is a consent failure with a real repository behind it."
     },
     {
       "number": 2,
       "title": "Run state machine with guarded transitions and JSON checkpoints",
-      "labels": ["area/state", "type/feature", "milestone/m2", "good first issue"],
+      "labels": [
+        "area/state",
+        "type/feature",
+        "milestone/m2",
+        "good first issue"
+      ],
       "milestone": "M2 — MVP",
       "body": "## Context\n\n`consent_signup.state` exists in the prototype: `RunState`, a transition table, `Run.transition()`, `advance()`, `to_checkpoint()` and `from_checkpoint()`. `tests/test_state.py` covers the happy path and the refusals.\n\nWhat it does not have yet is persistence. A checkpoint can be serialised but nothing writes it, and nothing reads one back into a live run.\n\n## Task\n\nAdd checkpoint persistence with the constraints from `SPEC.md` §7.\n\n1. Write `.runs/<run_id>/checkpoint.json` atomically after **every** transition (temp file + replace, never truncate-then-write).\n2. Load a checkpoint on start, including after a hard kill.\n3. Refuse to load an unknown `schema` value — a hard error, not a migration.\n4. Keep credentials out of the file, and prove it with a test.\n\n## Acceptance criteria\n\n- [ ] `Run.save(path)` and `Run.load(path)` exist and are typed\n- [ ] A test kills the process between transitions and resumes from the last checkpoint\n- [ ] A test asserts no password, OTP, cookie or bearer token can reach the file\n- [ ] File permissions are owner-only on POSIX\n- [ ] `--report` prints the reloaded run unchanged\n\n## Hints\n\n`json.dumps(..., sort_keys=True)` makes the checkpoint diffable, which matters more than it sounds when a contributor is debugging a resume."
     },
     {
       "number": 3,
       "title": "Threat model for credential handling",
-      "labels": ["area/security", "type/design", "priority/p0", "milestone/m1"],
+      "labels": [
+        "area/security",
+        "type/design",
+        "priority/p0",
+        "milestone/m1"
+      ],
       "milestone": "M1 — specification and safety",
       "body": "## Context\n\nFive of the eleven audited repositories ship secrets: a live Twilio SID and auth token, a 2Captcha key in a comment, a 100-entry proxy list, a SOXS5 proxy with inline credentials, and CSV files of real generated accounts with plaintext passwords.\n\nThis project will hold mailbox credentials and, briefly, an OTP. That is a smaller surface than most, and it still needs a written model.\n\n## Task\n\nWrite `docs/THREAT-MODEL.md` using a simple structure: asset, adversary, entry point, existing control, gap, issue number.\n\nAssets to cover at minimum:\n\n- the operator's mailbox password / app password\n- the OTP in transit between inbox and form\n- the new account's password before the operator saves it\n- the checkpoint directory\n- the JSONL log\n- the repository history itself\n\nAdversaries to consider: a malicious dependency, a shared machine, a future contributor pasting a log into an issue, and a supply-chain compromise in CI.\n\n## Acceptance criteria\n\n- [ ] Every asset has a control and a named gap\n- [ ] Every gap links to an issue in this repository\n- [ ] The document states which threats are explicitly accepted\n- [ ] `docs/PRIVACY.md` is updated if the model changes what is stored\n\n## Hints\n\n`SECURITY.md` already lists what is out of scope for reports. Keep the two documents consistent; a threat model that contradicts the reporting policy is worse than none."
     },
     {
       "number": 4,
       "title": "Specify the local credential vault",
-      "labels": ["area/security", "type/design", "priority/p0", "milestone/m1"],
+      "labels": [
+        "area/security",
+        "type/design",
+        "priority/p0",
+        "milestone/m1"
+      ],
       "milestone": "M1 — specification and safety",
       "body": "## Context\n\nThe prototype has no credential storage. `docs/PRIVACY.md` promises the OS keyring, keyed `consent-signup/<address>`, with nothing written outside the run directory.\n\nThat promise needs a design before code, because a vault is the one place where a mistake is unrecoverable.\n\n## Task\n\nWrite `docs/VAULT.md` covering:\n\n- Backends in priority order: OS keyring (`keyring`), then an age/`cryptography`-encrypted file with an operator passphrase, then refuse to run. No fourth option, and never plaintext.\n- What a record holds: mailbox host, port, username, secret reference. Not the secret itself in any config file.\n- How revocation works, and how the operator proves a record is gone.\n- Behaviour when the keyring is locked, missing, or shared with another application.\n- What happens on a machine with no keyring at all (headless Linux, CI): refuse, with a message that says what to install.\n\n## Acceptance criteria\n\n- [ ] `docs/VAULT.md` exists and is referenced from `PRIVACY.md`\n- [ ] An ADR records the backend choice and the rejected alternatives\n- [ ] There is a worked example of adding, using and revoking a record\n- [ ] The design stores no secret in `.runs/`\n\n## Hints\n\n`keyring` silently falls back to a plaintext backend on some systems. The design must detect and reject that, not trust the library's default."
     },
     {
       "number": 5,
       "title": "Human-in-the-loop CAPTCHA policy and detection",
-      "labels": ["area/browser", "type/design", "priority/p0", "milestone/m1"],
+      "labels": [
+        "area/browser",
+        "type/design",
+        "priority/p0",
+        "milestone/m1"
+      ],
       "milestone": "M1 — specification and safety",
       "body": "## Context\n\nADR-0003 fixes the policy: the operator solves, the assistant waits. What is missing is the operational detail — how a challenge is detected without depending on one frame id, and what the operator is shown while waiting.\n\nFour audited repos inject a token produced by a paid service. Two wait for a hardcoded button class for 300 seconds. One has no handling at all.\n\n## Task\n\nExtend ADR-0003 with an implementation contract:\n\n- Detection signals, in order of reliability: a challenge iframe by role/name, a visible challenge container, a page-level indicator, and finally a timeout that the operator can confirm by eye.\n- What the assistant does **not** do: click inside the challenge, scroll it aggressively, reload to dodge it, or retry on the same challenge more than once.\n- The UI: a persistent \"I've solved it — continue\" control, a short explanation, and a link to what the challenge is.\n- The state: `paused` with `step: captcha`, and a reason string that survives a restart.\n\n## Acceptance criteria\n\n- [ ] ADR-0003 gains a \"Detection\" and a \"UI\" section\n- [ ] `docs/SAFETY.md` and the ADR agree word for word on what is forbidden\n- [ ] A fixture test proves detection fails safe (treated as \"challenge present\") when the page is unrecognised\n- [ ] No code path contains a solver client, key or endpoint\n\n## Hints\n\nFalse positives are cheap here: showing \"solve this if you see it\" when there is no challenge wastes a click. A false negative skips a consent gate."
     },
     {
       "number": 6,
       "title": "Step map UI with manual take-over and safe resume",
-      "labels": ["area/ui", "type/feature", "priority/p0", "milestone/m2"],
+      "labels": [
+        "area/ui",
+        "type/feature",
+        "priority/p0",
+        "milestone/m2"
+      ],
       "milestone": "M2 — MVP",
       "body": "## Context\n\nNo audited repository lets the operator pause mid-flow and finish by hand. That absence is visible in their trackers: the most common issue title across all eleven is a variant of \"how do I use this\" or \"is it working\".\n\n## Task\n\nBuild the step map: a small window (or terminal view) showing the six steps, their state, and one action per step.\n\nStates per step: `pending`, `active`, `waiting`, `done`, `skipped`, `failed`.\n\nBehaviour:\n\n- Only the active step has an enabled action.\n- \"Take over\" switches the run to `takeover` and leaves the browser under the operator's control.\n- \"Hand back\" returns to `running` at the same step, never at the next one.\n- A step that times out becomes `waiting`, not `failed`.\n- Closing the window pauses the run; it never kills it silently.\n\n## Acceptance criteria\n\n- [ ] The step map renders all six steps from `STEPS`, not a hardcoded list\n- [ ] Take-over and hand-back are covered by tests at the state-machine level\n- [ ] The active step is reachable by keyboard alone\n- [ ] Closing the window produces `paused` plus a checkpoint, verified by test\n- [ ] A screen recording or transcript is attached to the PR\n\n## Hints\n\nKeep the view dumb: it renders state and emits intents. All rules stay in `state.py` so they remain testable without a display."
     },
     {
       "number": 7,
       "title": "Failure taxonomy and user-facing messages",
-      "labels": ["area/docs", "type/design", "milestone/m1", "good first issue"],
+      "labels": [
+        "area/docs",
+        "type/design",
+        "milestone/m1",
+        "good first issue"
+      ],
       "milestone": "M1 — specification and safety",
       "body": "## Context\n\nThe audited repos surface failure as a stack trace, a silent hang, or a screenshot in an issue. `toxtli` has `time.sleep(9999)` in a live path; `Rasukarusan` returns an undefined variable from `getEmail()`; `Skuxblan` waits 300 seconds on a hardcoded button id.\n\n## Task\n\nWrite `docs/FAILURES.md`: a table of every failure the assistant can produce, each with a stable code, a cause, a user-facing sentence, and the recovery action.\n\nMinimum set:\n\n| Code | Meaning |\n| --- | --- |\n| `E-CONSENT-STALE` | operator action expired |\n| `E-CHALLENGE-PRESENT` | a challenge is blocking the step |\n| `E-SELECTOR-MOVED` | a required field could not be found |\n| `E-MAILBOX-AUTH` | mailbox login rejected |\n| `E-OTP-EXPIRED` | code arrived after its window |\n| `E-OTP-INVALID` | code rejected by the site |\n| `E-SESSION-LOST` | browser or page gone |\n| `E-VAULT-LOCKED` | credential store unavailable |\n\nFor each: what the operator sees, what the log records (redacted), what the run state becomes, and whether retry is ever allowed.\n\n## Acceptance criteria\n\n- [ ] Every code has a message written for a non-technical reader\n- [ ] No message contains a credential, an email address or a code\n- [ ] Each code maps to exactly one run state\n- [ ] The table is the single source for user-facing strings; code imports it, does not retype it\n\n## Hints\n\nWrite the message first and the code second. If the sentence needs a stack trace to make sense, the failure has not been understood yet."
     },
     {
       "number": 8,
       "title": "Decide and record the automation surface (ADR-0004)",
-      "labels": ["area/browser", "type/design", "priority/p0", "milestone/m1"],
+      "labels": [
+        "area/browser",
+        "type/design",
+        "priority/p0",
+        "milestone/m1"
+      ],
       "milestone": "M1 — specification and safety",
       "body": "## Context\n\n`docs/adr/0004-automation-surface.md` is **proposed**, not accepted. It recommends headed Playwright with a persistent context per run, and rejects Selenium, CDP attachment to the operator's own browser, and full API reimplementation.\n\nThis issue is the review that turns it into a decision.\n\n## Task\n\n1. Run a two-hour spike on each candidate that is still viable: Playwright headed, Selenium 4 headed.\n2. Score them on: setup on Windows/macOS/Linux, auto-waiting, ability to keep a window visible, ability to hand control to a human mid-flow, dependency weight, and failure messages.\n3. Update the ADR with the results and set the status to `accepted` or write a superseding ADR.\n\n## Acceptance criteria\n\n- [ ] Results table in the ADR, with the version of each tool tested\n- [ ] Status line changed, with the date\n- [ ] `pyproject.toml` extra matches the decision\n- [ ] `docs/TESTING.md` is updated if the choice adds a test dependency\n\n## Hints\n\n\"Hand control to a human\" is the deciding requirement, not raw speed. A tool that cannot yield the page cleanly fails the consent gate by construction."
     },
     {
       "number": 9,
       "title": "Locale-independent field and state handling",
-      "labels": ["area/browser", "type/bug", "milestone/m3", "help wanted"],
+      "labels": [
+        "area/browser",
+        "type/bug",
+        "milestone/m3",
+        "help wanted"
+      ],
       "milestone": "M3 — hardening and community",
       "body": "## Context\n\n`Rasukarusan/twitter-account-generator` matches Japanese visible text (`かわりにメールアドレスを登録する`, `次へ`). `MatrixTM/OutlookGen` hardcodes `Turkey` as the country. `Helios-Archives/Twitch-Account-Creator` clicks \"Sign Up\" by screen coordinates.\n\nAll three break on the first locale change or layout A/B test.\n\n## Task\n\nDefine how the assistant identifies a field without reading its label:\n\n1. Preferred: stable attributes (`autocomplete`, `name`, `type`, `data-testid`, ARIA role + accessible name).\n2. Fallback: position relative to a landmark that is stable.\n3. Last resort: visible text, matched against a small table keyed by locale, and only for a locale the project has tested.\n\nAlso specify how the assistant reports \"I do not recognise this page\" — it must stop, not guess.\n\n## Acceptance criteria\n\n- [ ] A selector registry exists with one entry per field, each with its confidence level\n- [ ] Fixture tests cover at least two locales for the signup page\n- [ ] An unknown page produces `E-SELECTOR-MOVED`, never a blind click\n- [ ] The registry is the only place a selector string appears\n\n## Hints\n\nDepends on #14. If a selector appears twice in the tree, the registry is not doing its job."
     },
     {
       "number": 10,
       "title": "Redacting logger for every sink",
-      "labels": ["area/security", "type/feature", "milestone/m2", "good first issue"],
+      "labels": [
+        "area/security",
+        "type/feature",
+        "milestone/m2",
+        "good first issue"
+      ],
       "milestone": "M2 — MVP",
       "body": "## Context\n\n`consent_signup.redact` exists: patterns for OTPs, emails, bearer tokens, `auth_token`/`ct0` cookies, key-shaped strings, plus `RedactingFilter`, `redact_mapping()` and `install()`. `tests/test_redact.py` covers each class, idempotence and the filter.\n\nWhat is missing is wiring: nothing in the prototype writes a log file, and there is no test that a checkpoint or an export goes through redaction automatically.\n\n## Task\n\n1. Add a JSONL event log at `.runs/<run_id>/events.jsonl`, every line redacted before write.\n2. Make `--report` redact on read as well, not only the log on write (defence in depth).\n3. Add a `SensitiveStr` helper that marks a value at construction so a future contributor cannot pass a secret to `print` by accident.\n4. Prove it: a test that pipes a real credential shape through every sink and asserts the value is absent from disk.\n\n## Acceptance criteria\n\n- [ ] No handler writes without `RedactingFilter`, enforced by a test that inspects the logger\n- [ ] `events.jsonl` is valid JSONL and contains no email, code or token\n- [ ] Redaction remains idempotent (existing test must keep passing)\n- [ ] A new pattern added for a leak class brings its own test first\n\n## Hints\n\nThe current patterns are deliberately blunt. Resist tightening them to avoid false positives; a confusing log line costs minutes, a leaked OTP costs an account."
     },
     {
       "number": 11,
       "title": "Platform compliance checklist and scope statement",
-      "labels": ["area/docs", "type/design", "milestone/m1"],
+      "labels": [
+        "area/docs",
+        "type/design",
+        "milestone/m1"
+      ],
       "milestone": "M1 — specification and safety",
       "body": "## Context\n\n`docs/SAFETY.md` states the position: one consenting adult, their own account, visible browser, no bypass. What it does not do is give a contributor a way to check a proposed change against a platform's actual rules, or a reviewer a checklist to apply.\n\n## Task\n\nWrite `docs/COMPLIANCE.md`:\n\n- A per-platform row (X, Microsoft, Google, Twitch) with: what the automated signup policy says, what is explicitly not allowed, and what this project does about it.\n- A \"stop\" list: rate limits, device checks, phone verification, identity verification. Each maps to \"the assistant pauses and tells the operator\", never \"the assistant works around it\".\n- A reviewer checklist: four yes/no questions for any PR that touches the browser layer.\n\n## Acceptance criteria\n\n- [ ] Every claim links to the platform's own page, with the date it was read\n- [ ] The checklist is short enough to paste into a PR review\n- [ ] `CONTRIBUTING.md` links here from the ground rules\n- [ ] No statement claims the project is \"compliant\" or \"approved\" by any platform\n\n## Hints\n\nPolicies change. Date every quote, and note the review cadence — quarterly is honest."
     },
     {
       "number": 12,
       "title": "Fixture-based test harness with no live signups",
-      "labels": ["area/testing", "type/feature", "milestone/m3", "help wanted"],
+      "labels": [
+        "area/testing",
+        "type/feature",
+        "milestone/m3",
+        "help wanted"
+      ],
       "milestone": "M3 — hardening and community",
       "body": "## Context\n\n`docs/TESTING.md` sets the policy: fixtures under `tests/fixtures/<page>/<case>.html`, no live signups in CI, a `FakePage` implementing the same interface as the browser layer, and a `FakeClock` for bounded-wait tests. None of it exists yet.\n\n## Task\n\n1. Create the fixture tree with one real, hand-trimmed page per step — no cookies, no tokens, no session storage.\n2. Implement `FakePage` (read, type, click, wait_for, current_url) and make the step logic accept it.\n3. Implement `FakeClock` so timeout tests run instantly.\n4. Add a `live` pytest marker, excluded by default, gated on two environment variables on purpose.\n\n## Acceptance criteria\n\n- [ ] Steps can be exercised end to end against `FakePage` with no browser installed\n- [ ] A bounded-wait test asserts the timeout without sleeping\n- [ ] `pytest -m live` is the only way to reach a real page\n- [ ] Every fixture is smaller than 200 KB and contains no personal data\n- [ ] A fixture-review note in `tests/fixtures/README.md` explains how to sanitise one\n\n## Hints\n\nTrim with the browser devtools \"copy outerHTML\" on the container element, then delete attributes that identify a session. Check with `grep -i token tests/fixtures` before committing."
     },
     {
       "number": 13,
       "title": "CI pipeline: lint, types, tests, secret scan, dependency audit",
-      "labels": ["area/ci", "type/chore", "milestone/m3", "good first issue"],
+      "labels": [
+        "area/ci",
+        "type/chore",
+        "milestone/m3",
+        "good first issue"
+      ],
       "milestone": "M3 — hardening and community",
       "body": "## Context\n\n`.github/workflows/ci.yml` runs `ruff check`, `ruff format --check`, `mypy`, `pytest` on 3.10–3.12, a dry-run smoke test and `gitleaks`. It has not been exercised on a real runner yet, and the dependency audit is missing.\n\n## Task\n\n1. Get the first green run on a pull request — fix whatever the workflow gets wrong.\n2. Add `pip-audit` (or `uv audit`) as a separate job with a documented policy for what blocks a merge.\n3. Cache properly and keep the whole pipeline under five minutes.\n4. Add a status badge to `README.md` and a note in `docs/TESTING.md` describing each job.\n\n## Acceptance criteria\n\n- [ ] All jobs green on a clean clone\n- [ ] A deliberately planted fake secret fails the build (then remove it)\n- [ ] A failing test fails the build and is visible in the PR checks\n- [ ] Total runtime documented in the PR description\n- [ ] No third-party action pinned to a floating tag; pin to a commit SHA\n\n## Hints\n\nPinning to a SHA is the one supply-chain control that costs nothing. `gitleaks-action@v2` is a tag; resolve the commit and pin it."
     },
     {
       "number": 14,
       "title": "Single tested source of truth for selectors",
-      "labels": ["area/browser", "type/feature", "milestone/m2"],
+      "labels": [
+        "area/browser",
+        "type/feature",
+        "milestone/m2"
+      ],
       "milestone": "M2 — MVP",
       "body": "## Context\n\nSelector strings are scattered through all eleven audited repos, often duplicated, sometimes wrong (`name=\"verfication_code\"` is X's own historic typo, still copied everywhere). When the page moves, nobody knows how many places to fix.\n\n## Task\n\nCreate `consent_signup/selectors.py`:\n\n- One dataclass per field: `name`, `strategies` (ordered, each with a kind and a value), `confidence`, `page`, `last_verified`.\n- A resolver that tries each strategy in order and reports which one matched.\n- A `strict` mode that raises when a field resolves only by its lowest-confidence strategy, so a PR can be blocked on it.\n- No string literal selectors anywhere outside this module, enforced by a test that greps the tree.\n\n## Acceptance criteria\n\n- [ ] The registry covers every field in the six-step map\n- [ ] Each entry records when it was last verified against a fixture\n- [ ] A test fails if a selector string appears in another module\n- [ ] `strict` mode is on in CI and off only with an explicit flag\n\n## Hints\n\nRecord the fallback that matched in the event log. That single field turns \"it broke\" into \"it fell back to the label, and the label changed\"."
     },
     {
       "number": 15,
       "title": "Replace every unbounded wait with a bounded one",
-      "labels": ["area/browser", "type/bug", "priority/p0", "milestone/m2"],
+      "labels": [
+        "area/browser",
+        "type/bug",
+        "priority/p0",
+        "milestone/m2"
+      ],
       "milestone": "M2 — MVP",
       "body": "## Context\n\nFrom `docs/FIELD-NOTES.md`:\n\n- `toxtli`: `time.sleep(9999)` in a live path, `WebDriverWait(..., 99999)`\n- `Skuxblan`: 300-second blind wait on `ms-Button-label label-117#id__0`\n- `Hassan`: 300-second wait for a URL change that only ends if a captcha is solved by an extension\n- `martynasjo`: `while True` around a signup that no longer exists\n\n## Task\n\n1. Ban bare `sleep()` in `src/` — a test greps for it and fails, with the approved alternative named in the message.\n2. Provide `wait_until(predicate, timeout, poll, on_timeout)` that raises a typed error carrying the failure-taxonomy code.\n3. Every wait declares a timeout and a reason string. No default of \"forever\".\n4. Document the chosen timeouts and why, in `docs/FAILURES.md` under `E-SESSION-LOST`.\n\n## Acceptance criteria\n\n- [ ] No `sleep(` in `src/` outside the wait implementation\n- [ ] A test proves each wait raises within its bound using `FakeClock`\n- [ ] Timeout messages say what was being waited for and what to do next\n- [ ] The grep test is part of CI, not a pre-commit-only hook\n\n## Hints\n\nA wait that cannot fail is a hang with extra steps. If you cannot name the condition that ends it, you do not yet know what the step is waiting for."
     },
     {
       "number": 16,
       "title": "Per-run session isolation and clean teardown",
-      "labels": ["area/browser", "type/feature", "milestone/m2"],
+      "labels": [
+        "area/browser",
+        "type/feature",
+        "milestone/m2"
+      ],
       "milestone": "M2 — MVP",
       "body": "## Context\n\n`martynasjo/twitter_accounts_creator` runs `os.system(\"taskkill /F /im chrome.exe\")` before starting, which terminates the operator's own browser. It then clears browsing data through the settings shadow DOM between accounts. Clever, and destructive.\n\n## Task\n\n1. Each run gets its own browser profile directory under `.runs/<run_id>/profile`, created fresh and removed on reset.\n2. Never touch a process the assistant did not start. Record the PID at launch and stop only that.\n3. Teardown runs on normal exit, on exception, and on Ctrl-C — one code path, tested.\n4. A `--keep-profile` flag for debugging, documented with its privacy consequence.\n\n## Acceptance criteria\n\n- [ ] Two sequential runs cannot see each other's cookies (test)\n- [ ] Killing the run leaves no orphan browser process (test, Windows and POSIX)\n- [ ] No `taskkill`, `pkill` or `killall` anywhere in the tree\n- [ ] Profile directory is removed on reset and its absence is asserted\n- [ ] `PRIVACY.md` describes exactly what a profile directory contains\n\n## Hints\n\n\"Only stop what you started\" is the rule that the audited repo broke. Write it in the module docstring so the next contributor reads it before the code."
     },
     {
       "number": 17,
       "title": "Email adapter interface and IMAP adapter",
-      "labels": ["area/email", "type/feature", "milestone/m2"],
+      "labels": [
+        "area/email",
+        "type/feature",
+        "milestone/m2"
+      ],
       "milestone": "M2 — MVP",
       "body": "## Context\n\n`Rasukarusan` logs into Yahoo Japan with a stored password and scrapes a webmail list. `Hassan` opens `outlook.com` in a second tab and reads the code out of a listbox, assuming the domain is `hotmail.com`. Both couple mailbox reading to browser automation.\n\nIMAP is smaller, testable and does not need a second tab.\n\n## Task\n\n1. Define `Mailbox` as a protocol: `connect()`, `wait_for_code(sender, since, timeout) -> Code | None`, `close()`.\n2. Implement `ImapMailbox` using `imaplib` + `email`, with an app password from the vault (#4).\n3. Extract a code from subject or body using the taxonomy in #7; return a typed result, never a bare string.\n4. Bound the poll: interval, total timeout, and a maximum number of messages inspected.\n5. Refuse to log the message body.\n\n## Acceptance criteria\n\n- [ ] The adapter works against a local `imaplib` fake in tests, no network\n- [ ] A code older than the step's start time is ignored (test)\n- [ ] A message body never reaches a log sink (test)\n- [ ] Auth failure produces `E-MAILBOX-AUTH` with a message a non-technical reader understands\n- [ ] Connecting and closing are covered by a teardown test\n\n## Hints\n\nGmail needs an app password, not the account password. Say that in the error message; it is the single most common support question for tools like this."
     },
     {
       "number": 18,
       "title": "OTP retrieval with expiry and bounded polling",
-      "labels": ["area/email", "type/feature", "milestone/m2"],
+      "labels": [
+        "area/email",
+        "type/feature",
+        "milestone/m2"
+      ],
       "milestone": "M2 — MVP",
       "body": "## Context\n\nEvery audited repo either hardcodes a sleep before reading the inbox or retries forever. None models the code's lifetime, so a stale code produces a confusing failure that looks like a wrong code.\n\n## Task\n\n1. `Code` carries `value`, `received_at`, `expires_at`, `source`, and a `fresh` property.\n2. Polling is bounded in three ways: interval, total duration, and attempts. All three are explicit arguments.\n3. If a code is found but already expired, the result is `E-OTP-EXPIRED`, not `E-OTP-INVALID`. The distinction is the whole point.\n4. `wait_for_code` returns as soon as a fresh code appears; it does not sleep for the full interval first.\n5. The value is masked in every log line and available to the form for exactly one fill.\n\n## Acceptance criteria\n\n- [ ] Expired vs invalid are separate codes with separate messages (test each)\n- [ ] Polling respects all three bounds (test with `FakeClock`)\n- [ ] A second read of the same value is refused, so a retry cannot replay a consumed code\n- [ ] No test sleeps for real time\n\n## Hints\n\nMost sites allow a resend. Model `resend()` as an explicit operator action, not an automatic retry; automatic resends are how a run turns into a rate-limit block."
     },
     {
       "number": 19,
       "title": "Dry-run CLI and redacted checkpoint report",
-      "labels": ["area/cli", "type/feature", "milestone/m2", "good first issue"],
+      "labels": [
+        "area/cli",
+        "type/feature",
+        "milestone/m2",
+        "good first issue"
+      ],
       "milestone": "M2 — MVP",
       "body": "## Context\n\n`consent_signup.cli` exists: `--dry-run` prints the step map and a synthetic walk, `--report` loads a checkpoint and prints a redacted summary, `--version` and `--help` are covered by `tests/test_cli.py`.\n\nIt is a prototype. It has no `--json` output, no exit-code contract documented for scripts, and no `--strict` mode to fail on an unknown checkpoint field.\n\n## Task\n\n1. Define exit codes: `0` success, `1` run failure, `2` usage or bad input, `3` refused by safety policy.\n2. Add `--json` for machine-readable output, redacted like everything else.\n3. Add `--strict` so an unknown checkpoint field is an error, not ignored.\n4. Document the contract in `docs/CLI.md` with one example per code.\n\n## Acceptance criteria\n\n- [ ] Every exit code has a test\n- [ ] `--json` output parses and contains no email, code or token\n- [ ] `--dry-run` still launches no browser (asserted by a test that would fail if it tried)\n- [ ] `docs/CLI.md` is linked from `README.md`\n- [ ] `--help` output fits in 24 lines\n\n## Hints\n\nExit code `3` is the interesting one: it lets a wrapper script tell \"the tool refused\" from \"the tool broke\". That distinction is missing from every audited repo."
     },
     {
       "number": 20,
       "title": "Redacted JSONL export for run review",
-      "labels": ["area/observability", "type/feature", "milestone/m3"],
+      "labels": [
+        "area/observability",
+        "type/feature",
+        "milestone/m3"
+      ],
       "milestone": "M3 — hardening and community",
       "body": "## Context\n\nA contributor debugging a run currently has two options: read a stack trace, or share a screenshot. Both leak. The audited repos chose screenshots, which is how three of them ended up with credentials in their issue trackers.\n\n## Task\n\n1. `consent-signup export <run_id>` writes `export.jsonl`: one event per line, with `at`, `event`, `step`, `state`, `code`, `detail`.\n2. Every string passes `redact_mapping` on the way out **and** the file is re-scanned before the command reports success.\n3. A `--since` and `--step` filter, so an export can be small.\n4. The command prints a reminder that the file is shareable only after the operator reads it.\n\n## Acceptance criteria\n\n- [ ] Export of a synthetic run containing a fake credential contains no trace of it\n- [ ] Re-scan failure aborts with code `3` and names the offending line number\n- [ ] Output validates as JSONL (one test parses every line)\n- [ ] Documented in `docs/CLI.md` and `docs/PRIVACY.md`\n\n## Hints\n\nThe re-scan is not paranoia. It is the only way to catch a new sink added in a future PR that forgot the filter."
     },
     {
       "number": 21,
       "title": "Troubleshooting matrix for setup and first run",
-      "labels": ["area/docs", "type/docs", "milestone/m3", "good first issue"],
+      "labels": [
+        "area/docs",
+        "type/docs",
+        "milestone/m3",
+        "good first issue"
+      ],
       "milestone": "M3 — hardening and community",
       "body": "## Context\n\nThe most common issue title across the eleven audited repositories is \"how do I use this\" or \"not working\". One repo answers it by selling the working version privately. `Krulled/Twitter-Account-Creator` is an empty repository whose description promises a full UI Automator app.\n\nA first contributor should not need to open an issue to install the project.\n\n## Task\n\nWrite `docs/TROUBLESHOOTING.md` as a matrix: symptom, likely cause, exact command, expected output.\n\nCover at minimum:\n\n- `playwright install` missing or the wrong browser build\n- keyring locked, missing, or falling back to plaintext\n- mailbox auth rejected (app password vs account password)\n- a step stuck in `waiting` with no challenge visible\n- checkpoint schema mismatch after an upgrade\n- proxy set by the environment breaking a local connection\n\n## Acceptance criteria\n\n- [ ] Every row was executed by the author and pasted output matches\n- [ ] No row says \"reinstall everything\"\n- [ ] Each row links to the failure code it produces\n- [ ] `README.md` links here from setup\n\n## Hints\n\nWrite this by breaking your own setup on purpose, one way at a time. A troubleshooting doc written from memory is a guess."
     },
     {
       "number": 22,
       "title": "Dev container and reproducible contributor environment",
-      "labels": ["area/ci", "type/chore", "milestone/m3", "good first issue"],
+      "labels": [
+        "area/ci",
+        "type/chore",
+        "milestone/m3",
+        "good first issue"
+      ],
       "milestone": "M3 — hardening and community",
       "body": "## Context\n\nContributors arrive on Windows, macOS and Linux. The audited repos assume one: a bundled `chromedriver.exe`, a Linux-only `instrumentation.so`, a Selenium standalone JAR at `localhost:4444`, a Tor process on `9150`.\n\n## Task\n\n1. Add `.devcontainer/devcontainer.json` on a Python image with `ruff`, `mypy`, `pytest`, `gh` and Playwright's system dependencies.\n2. A `postCreateCommand` that installs the package in editable mode with the dev extra.\n3. Document the Codespaces path in `README.md` (two clicks) and the local Docker path.\n4. Make sure `pytest -q` and `python -m consent_signup --dry-run` pass inside the container with no host dependencies.\n\n## Acceptance criteria\n\n- [ ] A fresh container runs the test suite green with no manual steps\n- [ ] The dry run works inside the container\n- [ ] `README.md` has a \"Try it without installing anything\" section\n- [ ] Container image is pinned by digest in the devcontainer file where possible\n- [ ] `docs/TESTING.md` notes that CI and the container use the same base image\n\n## Hints\n\nPlaywright's browser download is the slow part. Cache it in the image layer, not in `postCreateCommand`, or every rebuild costs four minutes."
+    },
+    {
+      "number": 24,
+      "title": "Prelim scope: visible assistant, per-account egress, email and username vaults",
+      "labels": [
+        "area/state",
+        "type/design",
+        "priority/p0",
+        "milestone/m2"
+      ],
+      "milestone": "M2 — MVP",
+      "body": "## Context\n\nThe preliminary submission needs one demonstrable flow, end to end:\n\n> a visible run that pauses for the operator, creates one account at a time using an address from\n> a vault (or a Gmail alias), picks a username from a vault (or generates one from a base name),\n> and exits through the egress the operator chose.\n\nThis issue is the map. Each row below is a separate issue; this one closes when all of them do.\n\n| Feature | Issue |\n| --- | --- |\n| Operator watches, can take over at any step | #6 (and the consent gate, #1) |\n| Proxy or VPN chosen per account, with a health check | #25 |\n| Email vault: pre-provisioned addresses consumed in order | #26 |\n| One Gmail inbox, alias-aware OTP reader, no re-login | #27 |\n| Plus-alias / dot-streak generation when the vault is empty | #28 |\n| Username vault: taken names are skipped, cursor resumes | #29 |\n| Username generation from a base name when the vault is empty | #30 |\n\n## Definition of done\n\n- [ ] All seven issues above closed\n- [ ] A recorded run: vault file -> address chosen -> code read from one Gmail inbox -> username\n      chosen -> account row written\n- [ ] No step runs without a fresh operator action (#1)\n- [ ] One account at a time; the queue is explicit and inspectable (#26)\n- [ ] The egress used is recorded per run and never changed mid-run (#25)\n- [ ] Exhausting either vault degrades to generation, never to a crash (#28, #30)\n\n## Scope note\n\nEvery feature here assumes the operator owns the mailbox, the addresses and the accounts, and is\nwatching the run. The vaults are an explicit queue, not a bulk farm: `docs/SAFETY.md` still rules\nout headless operation, CAPTCHA solvers, and rotating proxy pools for ban evasion.\n\n## Hints\n\n`SPEC.md` §2 gains a sentence per vault when #26 and #29 land. Keep the step map unchanged: a vault\nonly changes *where a value comes from*, never *whether the operator consented*.\n"
+    },
+    {
+      "number": 25,
+      "title": "Per-account egress: proxy or VPN with a health check",
+      "labels": [
+        "area/network",
+        "type/feature",
+        "milestone/m2"
+      ],
+      "milestone": "M2 — MVP",
+      "body": "## Context\n\nThe audited repositories handle proxies badly in four different ways: a committed 100-entry proxy\nlist (`Hassan-Ahmed-K/X-Account-Creator`), a SOCKS5 URL with the password inline\n(`ai-to-ai/Auto-Gmail-Creator`), a pool that deletes entries on failure with no report\n(`MatrixTM/OutlookGen`), and a `--proxy-server` flag with no verification at all.\n\nThe requirement is simpler: the operator chooses the egress for a run, the tool proves it works\nbefore typing anything, and the run records which egress it used.\n\n## Task\n\n1. Config shape:\n\n   ```json\n   { \"egress\": { \"mode\": \"direct\" } }\n   { \"egress\": { \"mode\": \"proxy\", \"proxy\": \"http://user:pass@host:port\" } }\n   { \"egress\": { \"mode\": \"vpn\" } }\n   ```\n\n   Proxy credentials come from the vault (#4) and are never written to `config.json`, a checkpoint\n   or a log.\n\n2. Health check before the first step: request a neutral endpoint through the chosen egress,\n   record the observed exit IP and country, and refuse with `E-EGRESS-DOWN` if the request fails or\n   the IP is the same as the direct route while a proxy was requested.\n\n3. Playwright gets the proxy at context level. The tool never changes system proxy settings, never\n   edits `netsh`/`iptables`, and never starts, stops or reconfigures a VPN service.\n\n4. `vpn` mode only *detects* an active tunnel (a route check, not a service call). If none is up,\n   refuse with `E-NETWORK-NO-TUNNEL` and say which interface it expected. It does not offer to\n   start one.\n\n5. Checkpoint records `egress.mode` and a redacted endpoint label; it never records credentials.\n\n## Acceptance criteria\n\n- [ ] A dead proxy fails before any page is opened (test with a closed port)\n- [ ] A proxy that silently falls back to the direct route is detected and refused\n- [ ] No proxy credential appears in a log, checkpoint or event (test)\n- [ ] VPN mode never shells out to start or stop anything (test greps the module)\n- [ ] Switching egress mid-run is impossible; the value is fixed at run start (test)\n- [ ] `docs/SAFETY.md` and `docs/PRIVACY.md` describe what the health check observes\n\n## Hints\n\nProxy auth in a URL is the single most common way a credential reaches a log line. Store host,\nport and username in config; keep the password reference in the vault.\n\nA rotating pool is explicitly out of scope (`docs/SAFETY.md`). This issue is one egress per run,\nchosen by a human.\n"
+    },
+    {
+      "number": 26,
+      "title": "Email vault: consume pre-provisioned addresses in order, with durable state",
+      "labels": [
+        "area/vault",
+        "area/email",
+        "type/feature",
+        "milestone/m2"
+      ],
+      "milestone": "M2 — MVP",
+      "body": "## Context\n\nThe operator already has a set of addresses ready: plus-aliases and dot-streaks that all deliver\nto one Gmail inbox. Today there is no queue — every audited tool either hardcodes one address or\nlogs into a fresh mailbox per account.\n\n## Task\n\n1. Source file `data/emails.txt`, read-only, one address per line, `#` comments and blank lines\n   ignored. The operator edits this file; the tool never rewrites it.\n\n2. State sidecar `data/emails.state.json`:\n\n   ```json\n   { \"devine+x01@gmail.com\": { \"status\": \"used\", \"account\": \"x02\", \"at\": \"2026-12-03T10:00:00Z\" } }\n   ```\n\n   `status` is one of `available`, `reserved`, `used`, `failed`. `reserved` carries an expiry\n   (10 minutes) so a crashed run does not burn an address forever.\n\n3. Selection: first `available` (or expired `reserved`) entry in file order. Reserve it before the\n   signup step, mark `used` only after the account exists.\n\n4. Normalisation: lowercase, trim, validate syntax, and dedupe **by mailbox**, not by string —\n   `a.b+c@googlemail.com` and `ab+c@gmail.com` are the same inbox and must not both enter the\n   queue.\n\n5. Exhaustion is not an error: emit `E-VAULT-EMAIL-EMPTY` as an event and hand off to #28.\n\n## Acceptance criteria\n\n- [ ] The source file is byte-identical after a run (test)\n- [ ] Two concurrent runs cannot reserve the same address (test with a lock file)\n- [ ] A crash during `reserved` returns the address to the pool after the expiry (test with a fake clock)\n- [ ] Dot/plus equivalents are deduped, with the normalisation rule documented\n- [ ] No password or credential is stored in either file\n- [ ] `--report` shows which address a run used, redacted per `SPEC.md` §6\n\n## Hints\n\nKeep the queue dumb and the state explicit. A JSON sidecar that a human can read and edit beats a\nSQLite file nobody opens, at this size.\n\nGmail's own rules are the reference for #28: dots are ignored entirely; everything after `+` is a\ntag. Write that down once, in `docs/VAULTS.md`, and link both issues to it.\n"
+    },
+    {
+      "number": 27,
+      "title": "Read OTP from one Gmail inbox for plus-alias and dot-streak addresses",
+      "labels": [
+        "area/email",
+        "type/feature",
+        "milestone/m2"
+      ],
+      "milestone": "M2 — MVP",
+      "body": "## Context\n\nThe requirement: **one** Gmail account, connected once, and every alias on it delivers to that one\ninbox. No logout, no per-account login, no browser tab reading webmail.\n\n`Rasukarusan/twitter-account-generator` logs into Yahoo Japan in a second tab and scrapes\n`.list-view-item` rows. `Hassan-Ahmed-K/X-Account-Creator` opens `outlook.com` and reads a\n`div[role=\"listbox\"]`. Both break when the mailbox UI changes. IMAP does not.\n\n## Task\n\nImplement the Gmail implementation of the `Mailbox` protocol from #17:\n\n1. Connect to `imap.gmail.com:993` with TLS and a Gmail **app password** from the vault (#4).\n   One connection per run, reused across accounts. Never the account password.\n\n2. Search `[Gmail]/All Mail` — not just INBOX — so a message filed by a filter or moved to Spam is\n   still found.\n\n3. Match by the address that was used, exactly: check `Delivered-To` and `To` for the full address\n   (`devine+x01@gmail.com`), not a substring and not the bare local part. A code sent to a\n   different alias must never be accepted.\n\n4. Fetch with `BODY.PEEK[]` so the operator's inbox is not marked read.\n\n5. Extract a 6–8 digit code from subject or body, preferring the newest message received after the\n   step started. Return the typed `Code` from #18 with `expires_at`.\n\n6. After a successful fill, mark the address `used` in the email vault (#26).\n\n## Acceptance criteria\n\n- [ ] Fake-IMAP tests cover: alias mismatch, code too old, no code yet, two messages for two aliases\n      in the same poll\n- [ ] A message for `devine+x02@` is never returned while verifying `devine+x01@` (test)\n- [ ] Messages are not marked read (assert `PEEK` is used)\n- [ ] Auth failure yields `E-MAILBOX-AUTH` with a message mentioning app passwords\n- [ ] Poll is bounded per #18; no test sleeps for real time\n- [ ] The message body never reaches a log sink (test)\n\n## Hints\n\nGmail keeps the alias in `Delivered-To` even when a filter rewrites `To`. Check both headers; accept\nif either matches.\n\nOne connection, many aliases, is the whole point. Do not open a second connection per account.\n"
+    },
+    {
+      "number": 28,
+      "title": "Generate Gmail plus-aliases and dot-streaks when the email vault runs out",
+      "labels": [
+        "area/email",
+        "type/feature",
+        "milestone/m2"
+      ],
+      "milestone": "M2 — MVP",
+      "body": "## Context\n\nWhen `data/emails.txt` is empty or exhausted (#26), the tool must keep working without a second\nmailbox. Gmail gives two levers on one address:\n\n- **plus tag** — `devine+x01@gmail.com` (everything after `+` is ignored for delivery)\n- **dot streak** — `de.vine@gmail.com`, `d.e.v.i.n.e@gmail.com` (dots are ignored entirely)\n\nBoth deliver to the same inbox, which is why #27 can read every code from one connection.\n\n## Task\n\n1. Config: `email_base` — the connected Gmail address. Refuse to generate if it is not the address\n   connected in #27; a generated alias for a mailbox we cannot read is a dead end.\n\n2. Strategy order, deterministic before random:\n   - `base + \"+\" + tag`, where `tag` is a short, collision-free token (run counter plus base36\n     time slice)\n   - dot insertions in the local part, generated by walking positions, never leading, trailing or\n     doubled\n   - both together, only after the first two are exhausted\n\n3. Validate every candidate against Gmail's rules: local part ≤ 64 chars, no leading/trailing dot,\n   no `..`, tag characters limited to `[a-z0-9]`.\n\n4. Reject a candidate whose normalised form already appears in the vault state (#26). Bounded\n   attempts (default 50), then stop with `E-VAULT-EMAIL-EXHAUSTED` and a message that says how many\n   were tried.\n\n5. Record generated addresses in the same state file, with `\"source\": \"generated\"`, so a later run\n   does not repeat them.\n\n## Acceptance criteria\n\n- [ ] Deterministic tag generation is reproducible in a test (same inputs, same tag)\n- [ ] Dot variants never produce an invalid address (property test over 1,000 candidates)\n- [ ] No candidate duplicates an existing or used address after normalisation (test)\n- [ ] Generation stops at the attempt bound with a clear code and count\n- [ ] Generated addresses are readable by the reader in #27 (integration test with fake IMAP)\n- [ ] `docs/VAULTS.md` explains both levers with examples\n\n## Hints\n\nDo not use random hex for the tag: a collision across runs is invisible until an account exists and\nits code cannot be told apart from the previous one's. Counter plus time is boring and safe.\n"
+    },
+    {
+      "number": 29,
+      "title": "Username vault with taken-name skipping and a resumable cursor",
+      "labels": [
+        "area/vault",
+        "area/identity",
+        "type/feature",
+        "milestone/m2"
+      ],
+      "milestone": "M2 — MVP",
+      "body": "## Context\n\nThe requirement: a text file of usernames, used in order. If a name is taken, skip it and move to\nthe next — without restarting the run, and without losing the position if the tool is closed.\n\n## Task\n\n1. Source file `data/usernames.txt`, read-only, one candidate per line, `#` comments allowed.\n\n2. State sidecar `data/usernames.state.json`:\n\n   ```json\n   { \"devine\": { \"status\": \"taken\", \"at\": \"...\" },\n     \"devine_x\": { \"status\": \"used\", \"account\": \"x02\", \"at\": \"...\" } }\n   ```\n\n   Statuses: `available`, `taken`, `used`, `failed`, `invalid`.\n\n3. A cursor, so a restart continues after the last attempted candidate. The cursor is a name, not\n   an index — editing the file must not silently shift every status onto the wrong entry.\n\n4. When availability says taken, record `taken`, emit an event, and try the next candidate in the\n   same step. No run restart, no page reload loop.\n\n5. Validate before checking availability: length limit, allowed characters, no leading/trailing\n   underscore, not purely numeric. Invalid entries are marked `invalid`, not retried.\n\n6. Exhaustion emits `E-VAULT-USERNAME-EMPTY` and hands off to #30.\n\n## Acceptance criteria\n\n- [ ] A taken name is skipped and the next is tried, in one step (test with a fake availability check)\n- [ ] The cursor survives a restart (test: save, reload, next candidate is correct)\n- [ ] Editing the source file does not reassign a status to the wrong name (test)\n- [ ] Source file is never rewritten (test)\n- [ ] Duplicate lines are collapsed on load, with a warning event\n- [ ] `docs/VAULTS.md` documents the format and the statuses\n\n## Hints\n\nIndex-based cursors look simpler and are wrong the first time someone deletes a line. Store the last\nattempted name and search forward from it.\n"
+    },
+    {
+      "number": 30,
+      "title": "Generate a username from a base name when the vault is empty",
+      "labels": [
+        "area/identity",
+        "type/feature",
+        "milestone/m2"
+      ],
+      "milestone": "M2 — MVP",
+      "body": "## Context\n\nIf the username vault (#29) is empty or exhausted, the tool still needs a name. The operator\nprovides a **base name** and the tool builds candidates from it, checking availability before use.\n\n## Task\n\n1. Config: `username_base` (for example `devine`). Validate once at startup.\n\n2. Candidate shape: `base + suffix`, where the suffix comes from a small alphabet\n   (`[a-z0-9_]`) and fits the platform limit (X: 15 characters total). Try, in order: base alone,\n   base plus a 2–4 character token, then base plus a longer token. No leading digit, no trailing\n   underscore.\n\n3. Check availability before typing. If taken, generate the next candidate; bound the attempts\n   (default 25) and then stop with `E-VAULT-USERNAME-EXHAUSTED`.\n\n4. Never propose a candidate already marked `taken` or `used` in #29's state file, even across runs.\n\n5. Record the chosen name with `\"source\": \"generated\"` so a future run does not repeat it.\n\n## Acceptance criteria\n\n- [ ] Generated candidates respect the length and character rules (property test)\n- [ ] A seeded RNG makes the sequence reproducible in tests\n- [ ] No generated candidate repeats a known `taken`/`used` name (test)\n- [ ] Attempt bound produces a clear failure code and the number of tries\n- [ ] The chosen name is written to the same state file as the vault, with `source`\n- [ ] `docs/VAULTS.md` shows three example candidates for one base\n\n## Hints\n\nA visible pattern (`devine`, `devine7`, `devine_x`) is easier for the operator to recognise later\nthan random noise, and it makes a support question (\"which one is mine?\") answerable.\n"
     }
   ]
 }
