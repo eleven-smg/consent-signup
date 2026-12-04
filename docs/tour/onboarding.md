@@ -325,7 +325,7 @@ The sample below is fictional and lives in `docs/tour/sample.json`. Nothing is f
 
 ```console
 $ xray sample --from docs/tour/sample.json
-saved @tourdemo  posts 4  data/research\tourdemo
+saved @tourdemo  posts 4  data\research\tourdemo
 
 $ xray report tourdemo
 @tourdemo
