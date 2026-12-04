@@ -1,6 +1,6 @@
 # Command line
 
-Seven commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
+Eight commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
 refused" from "the tool broke", this page is the answer.
 
 ```console
@@ -11,6 +11,7 @@ $ consent-signup --usernames data/usernames.txt
 $ consent-signup --accounts [data/accounts.jsonl]
 $ consent-signup --accounts --export accounts.csv [--with-secrets]
 $ consent-signup --reveal <account_id>
+$ consent-signup --profile-preview <seed> [--data-dir data] [--json]
 $ python -m consent_signup --dry-run
 ```
 
@@ -137,6 +138,23 @@ Type the username for 3f2b1a2c-... to reveal its password: devine_x
 The typed username must match the account. A mismatch is exit code `3`; an unknown id is exit code
 `2`. It prints exactly one password and writes nothing. A missing keyring backend is exit code `3`
 with `E-VAULT-NO-KEYRING`.
+
+## `--profile-preview SEED` — a local profile, written nowhere
+
+```console
+$ consent-signup --profile-preview account-1 --data-dir data
+seed        9f1f3ad68a46400487ccc38709dbd978
+display     Example Person
+birthdate   1999-04-12  (age 27)
+bio         Hiking most days. Learning in public.
+avatar      data/avatars/me.png
+skipped     -
+```
+
+`SEED` is normally the `account_id`. The same seed always produces the same profile. `--json` emits
+the same object plus `age`. Missing source files fall back to small built-in lists; an invalid avatar
+is exit code `3` with `E-PROFILE-AVATAR-INVALID`, and a missing Pillow install is `E-PROFILE-NO-PILLOW`.
+See `docs/PROFILES.md`.
 
 ## Exit codes
 

@@ -37,7 +37,16 @@ STATUSES: frozenset[str] = frozenset(
 
 #: Fields an update record may carry.
 UPDATE_FIELDS: frozenset[str] = frozenset(
-    {"status", "health", "warmup_stage", "twofa", "proxy_label", "profile_dir"}
+    {
+        "status",
+        "health",
+        "warmup_stage",
+        "twofa",
+        "proxy_label",
+        "profile_dir",
+        "bio",
+        "avatar",
+    }
 )
 
 E_ACCOUNT_CORRUPT = "E-ACCOUNT-CORRUPT"
@@ -51,6 +60,8 @@ CSV_FIELDS: tuple[str, ...] = (
     "username",
     "display_name",
     "birthdate",
+    "bio",
+    "avatar",
     "email",
     "alias_used",
     "email_identity",
@@ -95,6 +106,8 @@ class Account:
     username: str
     display_name: str = ""
     birthdate: str = ""
+    bio: str = ""
+    avatar: str = ""
     email: str = ""
     alias_used: str = ""
     email_identity: str = ""
@@ -115,6 +128,8 @@ class Account:
             "username": self.username,
             "display_name": self.display_name,
             "birthdate": self.birthdate,
+            "bio": self.bio,
+            "avatar": self.avatar,
             "email": self.email,
             "alias_used": self.alias_used,
             "email_identity": self.email_identity,
@@ -148,6 +163,8 @@ class Account:
             username=_text(str(record.get("username", "")), "username"),
             display_name=str(record.get("display_name", "")),
             birthdate=str(record.get("birthdate", "")),
+            bio=str(record.get("bio", "")),
+            avatar=str(record.get("avatar", "")),
             email=str(record.get("email", "")),
             alias_used=str(record.get("alias_used", "")),
             email_identity=str(record.get("email_identity", "")),
@@ -243,6 +260,8 @@ class AccountStore:
         email_identity: str = "",
         display_name: str = "",
         birthdate: str = "",
+        bio: str = "",
+        avatar: str = "",
         password_ref: str = "",
         password_source: str = "",
         proxy_label: str = "",
@@ -294,6 +313,8 @@ class AccountStore:
             username=username,
             display_name=display_name.strip(),
             birthdate=birthdate.strip(),
+            bio=bio.strip(),
+            avatar=avatar.strip(),
             email=email,
             alias_used=alias_used.lower(),
             email_identity=email_identity.strip().lower(),
@@ -392,6 +413,8 @@ class AccountStore:
                     "username": record["username"],
                     "display_name": record["display_name"],
                     "birthdate": record["birthdate"],
+                    "bio": record["bio"],
+                    "avatar": record["avatar"],
                     "email": record["email"],
                     "alias_used": record["alias_used"],
                     "email_identity": record["email_identity"],

@@ -56,8 +56,9 @@ transitions: idle -> running
 - `consent_signup.events` — an append-only, redacted `events.jsonl` log and a `Sensitive` wrapper
   that masks itself in `str()` and `repr()`.
 - `consent_signup.cli` — `--dry-run`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
-  `--usernames <usernames.txt>`, `--accounts [path]`, `--export`, `--reveal`, `--json`, `--strict`,
-  and a documented exit-code contract ([docs/CLI.md](docs/CLI.md)).
+  `--usernames <usernames.txt>`, `--accounts [path]`, `--export`, `--reveal`,
+  `--profile-preview <seed>`, `--json`, `--strict`, and a documented exit-code contract
+  ([docs/CLI.md](docs/CLI.md)).
 - `consent_signup.vault` — a file-backed email queue with an atomic sidecar, expiring reservations, a
   lock file and bounded alias generation ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.aliases` — Gmail validation, delivery identity, dot streaks and seeded plus tags.
@@ -67,8 +68,10 @@ transitions: idle -> running
   reuse on by default, values in the OS keyring ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.usernames` — a resumable name queue with a cursor by name, taken-name skipping and
   a seeded generator for when the list runs out ([docs/VAULTS.md](docs/VAULTS.md)).
+- `consent_signup.profiles` — deterministic display name, birthdate, bio and avatar from local files,
+  with skip and regenerate per field ([docs/PROFILES.md](docs/PROFILES.md)).
 
-165 tests, no network, no browser: `pytest -q`.
+185 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

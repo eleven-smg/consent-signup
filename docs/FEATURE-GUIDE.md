@@ -279,11 +279,28 @@ See `docs/ACCOUNTS.md`.
 
 See `docs/VAULTS.md`.
 
+## Profiles
+
+`consent_signup.profiles` builds display name, birthdate, bio and avatar from local files under
+`data/`, never from a real person, a search engine or an image API.
+
+- **Deterministic:** the same `account_id` regenerates the same profile and returns its seed.
+- **Sources:** `data/names.txt`, `data/bios.txt`, `data/hobbies.txt`, `data/avatars/`; missing files
+  fall back to small built-in lists.
+- **Age:** between `age_min` and `age_max` (default 21–35), never in the future.
+- **Bio:** capped by `bio_max` (default 160); links stripped unless `bio_links` is true.
+- **Avatar:** local PNG/JPEG/WebP/GIF, not SVG, at most 5 MB, decodable, at least 200×200. Pillow is
+  the optional `[profiles]` extra; without it avatar work refuses with `E-PROFILE-NO-PILLOW`.
+- **Skip or regenerate:** any field can be left at the platform default or rebuilt alone.
+- **Preview:** `consent-signup --profile-preview <seed> [--data-dir data] [--json]` writes nothing.
+
+See `docs/PROFILES.md`.
+
 ## Repository plumbing
 
-- **Tests:** 167 collected, 165 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 187 collected, 185 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 11 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 12 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 44 issues generated from `issues/backlog.json` with
@@ -291,7 +308,7 @@ See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-165 passed, 2 skipped
+185 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -309,7 +326,6 @@ page never claims more than the repository can do.
 | Proxy or VPN egress and pool allocation | #25, #32 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
-| Profile fields | #39 |
 | Onboarding, optional TOTP, email-in-use rotation | #40, #41, #42 |
 | Unattended mode, workers, diagnostics, notifications | #43, #44, #45, #46 |
 | Account visibility check and warm-up | #47, #48 |

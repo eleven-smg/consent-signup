@@ -33,11 +33,16 @@ versions follow [SemVer](https://semver.org/).
   `password_ref`, and `--reveal` after a typed confirmation (#38).
 - `consent_signup.usernames`: a username queue with a cursor by name, taken/invalid skipping and a
   seeded generator bounded by `max_attempts` (#29, #30).
+- `consent_signup.profiles`: deterministic display name, birthdate, bio and avatar from local files,
+  with age range, bio cap, link stripping, avatar format/size checks and skip/regenerate per field
+  (#39).
 - `--vault` CLI command: masked summary of an email vault (counts plus `d*********@gmail.com` rows).
 - `--usernames` CLI command: cursor plus one row per candidate.
 - `--accounts`, `--export` and `--reveal` CLI commands, documented in `docs/CLI.md`.
+- `--profile-preview` CLI command: print a deterministic local profile without writing anything.
 - `docs/ACCOUNTS.md`: the account-record schema, folding rule, export flags and deletion steps.
 - `docs/VAULTS.md`: password pool, the three modes, round shuffle, reuse trade-off and keyring keys.
+- `docs/PROFILES.md`: local profile sources, field rules, Seed, preview, recording and error codes.
 - `docs/FEATURE-GUIDE.md`: everything that runs today, with real command output, and an explicit
   "not built yet" table that links every plan back to its issue.
 - `docs/tour/onboarding.md`: a five-minute CLI walkthrough with expected output at each step.
