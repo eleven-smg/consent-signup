@@ -40,6 +40,8 @@ review path that a first-time contributor can follow. It is not affiliated with 
 ```console
 $ python -m pip install -e ".[dev]"
 $ python -m consent_signup --dry-run
+$ consent-warmup plan --days 14 --accounts 5
+$ xray list
 ```
 
 Optional extras: `.[secrets]` for the OS keyring, `.[profiles]` for avatar checks, `.[browser]` for
@@ -91,8 +93,13 @@ transitions: idle -> running
   with a health filter ([docs/EGRESS.md](docs/EGRESS.md)).
 - `consent_signup.export` — a redacted `export.jsonl` per run whose lines are re-scanned before
   anything is written ([docs/CLI.md](docs/CLI.md)).
+- `consent_signup.lab` — `xray`, a read-only research tool for one public account at a time:
+  sample, growth report and a redacted brief for a model you choose. No media is ever downloaded
+  ([docs/XRAY.md](docs/XRAY.md)).
+- `consent_signup.warmup` — `consent-warmup`, a deterministic day-by-day follow/like budget with
+  hard session ceilings, rest days and per-account jitter ([docs/WARMUP.md](docs/WARMUP.md)).
 
-281 tests, no network, no browser: `pytest -q`.
+321 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

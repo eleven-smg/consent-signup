@@ -1,0 +1,41 @@
+{
+  "captured_at": "2026-12-04T10:00:00Z",
+  "profile": {
+    "handle": "tourdemo",
+    "display_name": "Tour Demo",
+    "bio": "A fictional account used by the tour.",
+    "location": "Lagos, Nigeria",
+    "followers": 1200,
+    "following": 150,
+    "posts": 80,
+    "based_in": "Nigeria",
+    "based_in_source": "about-panel"
+  },
+  "posts": [
+    {
+      "id": "1",
+      "posted_at": "2026-11-02T23:40:00Z",
+      "caption": "How I got 10,000 views from one post",
+      "counts": {"like": 120, "reply": 10, "repost": 6, "quote": 2, "view": 5000}
+    },
+    {
+      "id": "2",
+      "posted_at": "2026-11-04T09:10:00Z",
+      "caption": "Three things nobody tells you about hooks",
+      "counts": {"like": 48, "reply": 4, "repost": 2, "quote": 1},
+      "media": [{"kind": "image", "width": 1080, "height": 1350, "aspect_source": "natural"}]
+    },
+    {
+      "id": "3",
+      "posted_at": "2026-11-06T21:05:00Z",
+      "caption": "Why does this work?",
+      "counts": {"like": 200, "reply": 25, "repost": 11, "quote": 4, "view": 9000}
+    },
+    {
+      "id": "4",
+      "posted_at": "2026-11-09T08:30:00Z",
+      "caption": "Stop posting without a first line",
+      "counts": {"like": 30, "reply": 2, "repost": 1, "quote": 1}
+    }
+  ]
+}

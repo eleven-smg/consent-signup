@@ -52,6 +52,11 @@ already taken, the title is matched instead, so a re-run never duplicates an iss
 | #46 | Optional Telegram or Discord notifications for run events | M3 — hardening and community | `area/observability` `type/feature` `milestone/m3` |
 | #47 | Account visibility check: search ban, suggestion ban, ghost ban, reply deboosting, with a score | M3 — hardening and community | `area/accounts` `area/observability` `type/feature` `milestone/m3` |
 | #48 | Warm-up plan after creation: optional, session-wide, operator-sourced follows and likes, range/choices/fixed counts and daily caps | M3 — hardening and community | `area/accounts` `area/identity` `type/feature` `milestone/m3` |
+| #61 | xray: read-only account sampler and local store | M2 — MVP | `area/browser` `area/cli` `type/feature` `milestone/m2` |
+| #62 | xray: growth report from a saved sample | M2 — MVP | `area/observability` `area/cli` `type/feature` `milestone/m2` |
+| #63 | xray: redacted AI brief for virality analysis | M2 — MVP | `area/observability` `area/cli` `type/feature` `milestone/m2` |
+| #64 | warm-up planner: a readable day-by-day budget | M2 — MVP | `area/state` `area/cli` `type/feature` `milestone/m2` |
+| #65 | warm-up runner: spend the plan, one account at a time | M3 — hardening and community | `area/browser` `area/state` `type/feature` `milestone/m3` |
 
 ---
 
@@ -2219,4 +2224,271 @@ A missing source is not an error. Skip it, say so, and continue with the sources
 Warm-up is a session policy, not an account setting. Store it once in the session config, show it
 once, and apply it to every account; do not grow a per-account override that makes two accounts in
 the same session behave differently.
+
+## #61 — xray: read-only account sampler and local store
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/browser`, `area/cli`, `type/feature`, `milestone/m2`
+
+## Context
+
+The prelim needs a second, read-only tool: given a public account that is growing, explain what it
+is doing. The operator points at one account, the tool records the public facts, and everything
+after that is local analysis. It is the mirror image of the signup assistant: it never posts,
+follows, likes or messages.
+
+The audited repositories in this project scrape aggressively, download media and republish it. This
+issue draws the line: public facts, one account per operator action, no media files.
+
+## Task
+
+1. **Package and command.** `consent_signup.lab` with a separate console script `xray`. Same
+   distribution and CI, but its own command, data directory (`data/research/`) and docs. It imports
+   `consent_signup.redact` and nothing from the browser or signup code.
+
+2. **Sample model.** Dataclasses: `Profile`, `Post`, `Media`, `Sample`.
+   - `Profile`: handle, display name, bio, location text, website, joined date, followers,
+     following, post count, verified, avatar/banner present, `based_in`
+     (continent/country/region) and `based_in_source` (`about-panel`, `profile-field`, `unknown`).
+   - `Post`: id, url, kind (`post` | `reply` | `repost` | `quote`), caption, `posted_at` (UTC),
+     counts (reply/repost/like/quote/view, each `int | None`), media, hashtags, mentions, links,
+     `is_pinned`.
+   - `Media`: position (1-based), type (`image` | `video` | `gif`), width, height, aspect ratio
+     (`4:5`), `aspect_source` (`natural` | `rendered` | `unknown`), duration, alt text.
+   - Every field that can be absent is `None`, never a guessed zero.
+
+3. **Store.** `data/research/<handle>/profile.json`, `posts.jsonl`, `samples/<timestamp>.json`.
+   Captions and public counts only. **No media bytes, no avatars, no cookies, no HTML.** A sample
+   is additive: re-sampling appends a snapshot so growth can be measured later.
+
+4. **Offline parse.** `parse_profile(payload)` and `parse_posts(payloads)` accept the JSON-ish
+   structure the browser layer will hand over, so the whole pipeline is testable from a fixture
+   with no network. An unknown handle shape is `E-LAB-INVALID`.
+
+5. **CLI.** `xray sample --from fixture.json [--out data/research]`, `xray show HANDLE [--json]`,
+   `xray list`. A live `xray sample HANDLE` is wired when the browser layer lands (#6/#14) and
+   stays one account per invocation.
+
+6. **About panel honesty.** X shows "About this account" only for some accounts. `based_in_source`
+   records whether the value came from the panel, a profile location field, or nowhere. Never infer
+   a country from a language or a name.
+
+## Acceptance criteria
+
+- [ ] A fixture sample round-trips through the store unchanged
+- [ ] Re-sampling appends a snapshot and does not overwrite the first
+- [ ] No media file is written, ever (test)
+- [ ] A missing count stays `None`, not `0` (test)
+- [ ] `based_in_source` is `unknown` when the panel is absent (test)
+- [ ] `xray show` redacts emails and tokens but does not alter public captions
+- [ ] `docs/XRAY.md` explains the read-only boundary
+
+## Hints
+
+The interesting data is the timestamp, the format and the hook, not the media file. Refusing to
+download media is what keeps this tool defensible.
+
+## #62 — xray: growth report from a saved sample
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/observability`, `area/cli`, `type/feature`, `milestone/m2`
+
+## Context
+
+A sample is a pile of posts. The value is in the pattern: when the account posts in its own
+timezone, which formats travel, how long the hook is, and what the outliers share.
+
+This issue is the analysis half: deterministic arithmetic over a saved sample, no network and no
+model.
+
+## Task
+
+1. **Time zones.** Every post stores UTC. The report also shows the account's local time, derived
+   from `based_in` through a small fixed country -> IANA zone table (fallback `unknown`, never a
+   guess), and West Africa Time (UTC+1). A 23:40 UTC post is 00:40 WAT the next day and, for an
+   account based in Australia/Sydney, 10:40 the next day; the report says which day.
+
+2. **Engagement.** Per post: `(likes + replies + reposts + quotes) / followers`, and
+   `views / followers` when views exist. Report median, p10/p90 and the number of posts with
+   missing metrics. Never treat a missing metric as zero.
+
+3. **Cadence.** Posts per week, median gap, longest gap, weekday x hour histogram in both zones,
+   and a "top slot" list: the three local hours with the highest median engagement, with `n` behind
+   each.
+
+4. **Format mix.** text only / single image / carousel / video / quote / repost. For each: share of
+   posts, median engagement and median caption length. Carousel length distribution.
+
+5. **Hooks.** The first line of the caption, bucketed by a small transparent taxonomy: question,
+   number, bold claim, story, list, how-to, CTA, other. Record the rule that fired. No model.
+
+6. **Outliers.** The top decile by engagement against the account median; list shared properties
+   (format, hook, hour, caption length) as counts, not adjectives.
+
+7. **Growth.** With two or more samples, followers/day and posts/day between first and last; with
+   one sample, print `single sample: no growth signal` instead of inventing one.
+
+8. **CLI.** `xray report HANDLE [--json] [--zone Africa/Lagos]`, and `xray compare A B` reusing the
+   same rows.
+
+## Acceptance criteria
+
+- [ ] A fixture with known counts produces hand-checked medians and percentiles
+- [ ] A 23:40 UTC post shows the correct next-day local and WAT time
+- [ ] An unknown country leaves local time as `unknown`, not UTC
+- [ ] Missing metrics are excluded and counted, not zeroed
+- [ ] A single sample prints the no-growth line
+- [ ] `docs/XRAY.md` shows one real report
+
+## Hints
+
+Percentiles on ten posts are noise. Print `n` next to every number so the reader can see when a
+claim is thin.
+
+## #63 — xray: redacted AI brief for virality analysis
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/observability`, `area/cli`, `type/feature`, `milestone/m2`
+
+## Context
+
+The last button in the operator's flow: send the account to a model and ask what is working. The
+tool should not call a model by itself — provider choice, cost and key handling belong to the
+operator — but it should produce the exact, compact, redacted brief that makes the answer useful.
+
+## Task
+
+1. **Brief builder.** `build_brief(sample, report)` returns a `Brief` with `system`, `prompt`,
+   `schema` and `facts`. `facts` is the computed numbers, not the raw sample. At most 30
+   representative captions, truncated to 200 characters, with handles and links removed.
+
+2. **Questions.** The prompt asks for content pillars, hook patterns, posting cadence in the
+   account's local time, format mix to keep or drop, three things not to copy, and a seven-day plan
+   for a new account in the same niche. It must say "do not copy the posts; describe the pattern".
+
+3. **Redaction.** The brief passes through `redact()`; emails, tokens and OTP-shaped strings never
+   reach the model. A test asserts it.
+
+4. **Provider injection.** `analyse(brief, provider)` takes `Callable[[str], str]`. No provider is
+   bundled. `xray brief HANDLE --out brief.md` writes the prompt and stops.
+
+5. **Output.** `xray brief HANDLE [--out PATH] [--json]` prints or writes plain Markdown/JSON; the
+   file is never uploaded.
+
+## Acceptance criteria
+
+- [ ] The brief contains the computed facts, not the raw sample
+- [ ] No email, token or OTP appears in the brief
+- [ ] At most 30 captions, each at most 200 characters (test)
+- [ ] `xray brief` never calls a provider (test with one that fails if called)
+- [ ] `docs/XRAY.md` shows one complete brief
+
+## Hints
+
+A model given 500 posts will summarise; a model given the medians, the top decile and 30 hooks will
+explain. Send the second thing.
+
+## #64 — warm-up planner: a readable day-by-day budget
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/state`, `area/cli`, `type/feature`, `milestone/m2`
+
+## Context
+
+#48 defines warm-up as a session policy: one plan, no per-account override. What is missing is the
+thing that turns "14 days, gentle" into a concrete schedule the operator can read before anything
+runs.
+
+This issue is the planner only. It is deterministic, offline and safe to run today; the runner is
+#65.
+
+## Task
+
+1. **Inputs.** `WarmupRequest(days, accounts, timezone, active_hours=(9, 22), curve, seed,
+   follows_per_day=20, likes_per_day=50, actions_per_day=75, rest_days=())`.
+   - Defaults come from #48 and are hard ceilings: no plan may exceed them, whatever the curve says.
+   - `days=0` means skip warm-up entirely and returns an empty plan, not an error.
+
+2. **Ramp.** Day 1 starts at 20% of the ceiling and rises linearly to 100% by day
+   `min(7, days)`, then holds. `gentle` halves the first three days; `assertive` reaches 100% on day
+   3. Rest days carry zero actions and are marked, not removed.
+
+3. **Schedule.** For each day: follow count, like count, browse minutes and local time slots inside
+   `active_hours`, jittered from `seed`. Follow and like budgets are separate; total actions never
+   exceed `actions_per_day`.
+
+4. **Per account.** The plan is identical for every account except the time jitter, derived from
+   `seed + account_index`, so two accounts do not act in lockstep. There is no per-account override,
+   by design (#48).
+
+5. **Output.** `consent-signup warmup plan --days 14 --accounts 5 [--json]` prints a table;
+   `--out plan.json` saves it; `warmup show plan.json` reprints it. No browser, no state, no
+   progress.
+
+6. **Validation.** `days < 0`, `active_hours` outside 0-24, `follows_per_day > 20`,
+   `likes_per_day > 50`, `actions_per_day > 75` are `E-WARMUP-LIMIT` with the ceiling named. A plan
+   that would exceed the daily total is refused, not silently clipped.
+
+## Acceptance criteria
+
+- [ ] `days=0` returns an empty plan and exit `0`
+- [ ] No day exceeds 20 follows, 50 likes or 75 actions (property test over seeds and curves)
+- [ ] Day 1 is at most 20% of the ceiling on `steady`
+- [ ] Two accounts get different jitter but identical counts
+- [ ] Rest days have zero actions
+- [ ] A ceiling above #48's limit is refused with the limit in the message
+- [ ] `docs/WARMUP.md` shows one 14-day table
+
+## Hints
+
+A warm-up plan is a budget, not a script. If the operator cannot read the whole plan on one screen,
+it is too complicated.
+
+## #65 — warm-up runner: spend the plan, one account at a time
+
+**Milestone:** M3 — hardening and community  
+**Labels:** `area/browser`, `area/state`, `type/feature`, `milestone/m3`
+
+## Context
+
+#64 produces the plan. This issue spends it: one account at a time, through the same step engine
+and browser layer as signup, with the same take-over rules. It is deliberately last, because a
+runner without the browser layer is a fiction.
+
+## Task
+
+1. **Execution.** `consent-signup warmup run --plan plan.json --account <id>` walks the day's slots
+   in order, follows from the operator-approved target sources (#48), likes from the chosen
+   surfaces, and stops at the day's budget.
+
+2. **State.** `data/warmup/<account_id>.json` records the plan hash, day index, actions done today
+   and the last completed slot. A restart resumes. A changed plan hash is
+   `E-WARMUP-PLAN-CHANGED` instead of mixing two schedules.
+
+3. **Take-over.** A challenge, checkpoint, CAPTCHA or rate-limit notice pauses the run and hands the
+   page to the operator. The runner never retries through a challenge and never solves one.
+
+4. **Caps are enforced twice.** The planner refuses an over-limit plan; the runner also refuses to
+   spend past the ceiling if the state file says the budget is gone. A corrupt state file is
+   `E-WARMUP-STATE`, not a fresh start.
+
+5. **No content.** Warm-up follows and likes only. Posting, replying and messaging are out of scope;
+   first posts would be a separate, explicit feature.
+
+6. **Dry run.** `--dry-run` prints the next slot and the remaining budget without opening a browser.
+
+## Acceptance criteria
+
+- [ ] A plan with three slots runs three slots and stops (fake browser)
+- [ ] A restart resumes at the next slot and does not repeat one
+- [ ] A changed plan hash is refused
+- [ ] A challenge pauses and does not retry
+- [ ] The runner refuses to exceed the daily budget even with a tampered state file
+- [ ] `--dry-run` opens no browser
+- [ ] `docs/WARMUP.md` explains the resume and pause rules
+
+## Hints
+
+The runner is where warm-up becomes automation. Keep the operator's hands on the wheel: one account,
+visible browser, stop on anything unexpected.
 

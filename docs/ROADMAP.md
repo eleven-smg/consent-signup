@@ -46,6 +46,10 @@ typing and the operator making every decision.
 - [ ] Profile fields from local sources — #39
 - [ ] Onboarding sub-steps, each skippable — #40
 - [ ] Already-registered address detection and rotation — #42
+- [ ] xray: read-only account sampler and local store — #61
+- [ ] xray: growth report from a saved sample — #62
+- [ ] xray: redacted AI brief for virality analysis — #63
+- [ ] Warm-up planner: a readable day-by-day budget — #64
 
 **Exit criteria:** a recorded, scripted demo run; no unbounded waits in the tree; redaction covered by
 tests for every log sink.
@@ -63,10 +67,11 @@ Goal: the project is safe to accept pull requests into.
 - [x] Optional TOTP enrolment, skippable — #41
 - [ ] Unattended headed mode with a live view — #43
 - [ ] Parallel workers, off by default, bounded by proxies and RAM — #44
-- [ ] Failure diagnostics bundle — #45
+- [x] Failure diagnostics bundle — #45
 - [x] Telegram or Discord notifications — #46
 - [ ] Account visibility check: search, suggestion, ghost and deboosting — #47
 - [ ] Session-wide warm-up plan with operator-sourced targets and caps — #48
+- [ ] Warm-up runner: spend the plan, one account at a time — #65
 
 **Exit criteria:** green CI on a fresh clone; three outside contributors merged; no `p0` open.
 

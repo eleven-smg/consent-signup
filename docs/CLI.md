@@ -18,6 +18,11 @@ $ consent-signup --diagnose RUN_ID
 $ python -m consent_signup --dry-run
 ```
 
+Two more commands ship in the same package, with their own pages:
+
+- `consent-warmup` - print or save a warm-up budget: [WARMUP.md](WARMUP.md).
+- `xray` - sample one public account, report on it, write a brief: [XRAY.md](XRAY.md).
+
 ## `--dry-run`
 
 Prints the six-step map and walks a synthetic run through every transition. It never launches a

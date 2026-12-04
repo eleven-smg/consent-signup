@@ -297,13 +297,96 @@ exits `3` with `E-EXPORT-RESCAN` and writes no file. `--since` and `--step` filt
 
 ---
 
-## 15. Run the suite
+## 15. Plan a warm-up budget
+
+Warm-up is a budget, not a script. This command opens no browser:
+
+```console
+$ consent-warmup plan --days 3 --seed 2
+warm-up plan: 3 day(s), 1 account(s), steady
+timezone Africa/Lagos  active 09:00-22:00  seed 2
+ceilings: 20 follows, 50 likes, 75 actions/day
+
+day  follows  likes  total  browse  slots
+  1        4     10     14    21m  09:13, 15:15
+  2       12     30     42    60m  09:15, 11:33, 14:20, 16:29, 19:26
+  3       20     50     70    60m  09:48, 11:23, 13:48, 15:12, 17:47, 19:20
+```
+
+Day 1 is 20% of the ceiling and no day goes above 20 follows, 50 likes or 75 actions. Ask for 21
+follows and it refuses with `E-WARMUP-LIMIT` instead of clipping the plan. Save it with
+`--out plan.json`, reprint it with `consent-warmup show plan.json`. See `docs/WARMUP.md`.
+
+---
+
+## 16. Sample a public account and read the brief
+
+The sample below is fictional and lives in `docs/tour/sample.json`. Nothing is fetched from X.
+
+```console
+$ xray sample --from docs/tour/sample.json
+saved @tourdemo  posts 4  data/research\tourdemo
+
+$ xray report tourdemo
+@tourdemo
+followers  1200   posts sampled  4
+zone       Africa/Lagos  (source: about-panel)
+window     2026-11-02T23:40:00Z .. 2026-11-09T08:30:00Z
+
+engagement (per follower)
+  median 0.0804  p10 0.0283  p90 0.2  n 4  missing 0
+  views median 5.8333  n 2
+
+cadence
+  posts/week 4.3969  median gap h 59.4167  longest gap h 59.9167
+  top local slots: none (need at least two posts per hour)
+
+formats
+  image    n 1   share 0.25  median eng 0.0458  median caption 41
+  text     n 3   share 0.75  median eng 0.115  median caption 33
+
+hooks
+  question    1
+  number      0
+  list        0
+  how-to      1
+  cta         0
+  bold-claim  2
+  story       0
+  other       0
+
+outliers (top decile)
+  n 1  threshold 0.2
+  formats: text=1
+  hooks: question=1
+  caption_buckets: 1-80=1
+  local_hours: 22=1
+
+growth
+  single sample: no growth signal
+```
+
+The `23:40Z` post is `00:40` the next day in West Africa Time, and the same in Lagos because the
+About panel said Nigeria. An unknown country would print `unknown`, not UTC.
+
+```console
+$ xray brief tourdemo --out brief.md
+wrote brief.md  (4 caption(s), 2824 bytes)
+review before sending: redaction is defence in depth, not a guarantee
+```
+
+The brief is the computed facts plus at most 30 short captions, with handles and links replaced. It
+does not call a model. See `docs/XRAY.md`.
+
+---
+
+## 17. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `281 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `321 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -311,15 +394,15 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `61 files already formatted`, `Success: no issues found in 17 source
+Expected: `All checks passed!`, `75 files already formatted`, `Success: no issues found in 27 source
 files`.
 
 ---
 
-## 16. Clean up
+## 18. Clean up
 
 ```console
-$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True)"
+$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True)"
 ```
 
 The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/usernames.txt`, `data/proxies.txt` and
@@ -339,6 +422,8 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a sticky proxy plan that survives a restart,
 - optional 2FA and notifications that stay off until asked,
 - a redacted run export that re-scans itself,
+- a warm-up budget that cannot exceed its ceilings,
+- a read-only account report and a brief that never calls a model,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,
 - a green suite on your machine.

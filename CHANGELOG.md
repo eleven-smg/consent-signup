@@ -56,6 +56,15 @@ versions follow [SemVer](https://semver.org/).
 - `consent_signup.export`: a redacted `export.jsonl` per run, with `--since`/`--step` filters
   and a mandatory re-scan that aborts instead of writing a line that still looks like a secret
   (#20).
+- `consent_signup.lab`: a separate `xray` command for read-only research on one public account:
+  typed samples, a local store with no media bytes, UTC plus account-local and WAT times, a
+  deterministic growth report (engagement, cadence, formats, hooks, outliers) and a redacted,
+  provider-agnostic brief (#61, #62, #63).
+- `consent_signup.warmup`: a separate `consent-warmup` command that turns a curve and a day count
+  into a readable follow/like budget, with hard 20/50/75 ceilings, rest days, `days=0` to skip, and
+  per-account jitter over identical counts (#64).
+- `docs/XRAY.md`: the read-only boundary, the store layout, a real report and the brief rules.
+- `docs/WARMUP.md`: the ceilings, curves, flags, a real seven-day table and the runner split (#65).
 - `docs/ACCOUNTS.md`: the account-record schema, folding rule, export flags and deletion steps.
 - `docs/VAULTS.md`: password pool, the three modes, round shuffle, reuse trade-off and keyring keys.
 - `docs/PROFILES.md`: local profile sources, field rules, Seed, preview, recording and error codes.
@@ -67,10 +76,11 @@ versions follow [SemVer](https://semver.org/).
 - `docs/FEATURE-GUIDE.md`: everything that runs today, with real command output, and an explicit
   "not built yet" table that links every plan back to its issue.
 - `docs/tour/onboarding.md`: a five-minute CLI walkthrough with expected output at each step.
-- Backlog expanded to 44 issues: account record (#37), password pool (#38), profile fields (#39),
+- Backlog expanded to 49 issues: account record (#37), password pool (#38), profile fields (#39),
   onboarding (#40), optional TOTP (#41), email-in-use rotation (#42), unattended headed mode (#43),
   parallel workers (#44), diagnostics (#45), notifications (#46), visibility check (#47),
-  warm-up (#48).
+  warm-up policy (#48), xray sampler/report/brief (#61, #62, #63), warm-up planner/runner
+  (#64, #65).
 
 ### Changed
 
