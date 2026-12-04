@@ -64,6 +64,8 @@ versions follow [SemVer](https://semver.org/).
 ### Security
 
 - Secret scanning (gitleaks) and `detect-private-key` run before every commit and in CI.
+- The gitleaks allowlist pins the fixed fake values used by older revisions of `tests/test_redact.py`,
+  so a full-history scan passes. The pins are exact strings; a real key still fails.
 
 ### Fixed
 

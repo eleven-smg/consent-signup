@@ -9,7 +9,19 @@ useDefault = true
 
 [allowlist]
 description = "Synthetic placeholders used only to exercise the redactor"
-regexes = ['''EXAMPLE-ONLY''', '''EXAMPLEONLY''']
+regexes = [
+  '''EXAMPLE-ONLY''',
+  '''EXAMPLEONLY''',
+  # Older revisions of tests/test_redact.py used these fixed fake values without the marker.
+  # They are not credentials; they exist to prove the redactor removes them. Pinned exactly so a
+  # real key still fails the scan.
+  '''8f3ac1d29b7e4f0a''',
+  '''deadbeefcafe1234''',
+  '''9f8e7d6c5b4a''',
+  '''36c969a1b2c3d4e5''',
+  '''ghp_1234567890abcdefghijklmnopqrstuvwx''',
+  '''sk-live-abcdefghijklmnop''',
+]
 
 # Fixtures are hand-trimmed pages with no session data; see docs/TESTING.md.
 paths = ['''tests/fixtures/.*''']
