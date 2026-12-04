@@ -296,6 +296,23 @@ See `docs/VAULTS.md`.
 
 See `docs/PROFILES.md`.
 
+## TOTP enrolment (optional 2FA)
+
+`consent_signup.totp` handles the secret for optional 2FA; `twofa.mode` is `off` by default.
+
+- `ask` pauses with a take-over and allows a skip; `on` enrols after a confirmation; `off` never
+  begins. A forced 2FA step turns `off` into `ask` for that step only.
+- The secret is generated locally, shown once as an `otpauth://` URI, and verified with one code
+  before it is saved. The URI is not written to disk; the QR is rendered in memory with the optional
+  `[totp]` extra (`E-TOTP-NO-QR` without it).
+- Three wrong codes raise `E-TOTP-PAUSED`; there is no retry loop.
+- The secret and recovery codes go to the OS keyring at
+  `consent-signup/accounts/<id>/totp` and `.../recovery`. The account record keeps only `totp_ref`
+  and `twofa`.
+- No keyring is `E-TOTP-NO-KEYRING`; there is no plaintext fallback.
+
+See `docs/VAULTS.md`.
+
 ## Proxy pool allocation
 
 `consent_signup.egress` pins each account to one proxy for the whole account.
@@ -327,9 +344,9 @@ See `docs/CLI.md`.
 
 ## Repository plumbing
 
-- **Tests:** 224 collected, 222 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 249 collected, 247 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 14 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 15 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 44 issues generated from `issues/backlog.json` with
@@ -337,7 +354,7 @@ See `docs/CLI.md`.
 
 ```console
 $ pytest -q
-222 passed, 2 skipped
+247 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -355,7 +372,7 @@ page never claims more than the repository can do.
 | Proxy or VPN egress per account | #25 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
-| Onboarding, optional TOTP, email-in-use rotation | #40, #41, #42 |
+| Onboarding and email-in-use rotation | #40, #42 |
 | Unattended mode, workers, diagnostics, notifications | #43, #44, #45, #46 |
 | Account visibility check and warm-up | #47, #48 |
 

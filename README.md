@@ -81,12 +81,14 @@ transitions: idle -> running
   a seeded generator for when the list runs out ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.profiles` — deterministic display name, birthdate, bio and avatar from local files,
   with skip and regenerate per field ([docs/PROFILES.md](docs/PROFILES.md)).
+- `consent_signup.totp` — optional 2FA, off by default, with a locally generated secret,
+  RFC 6238 codes and keyring-only storage ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.egress` — a direct/proxy switch and a sticky, saveable account-to-proxy plan
   with a health filter ([docs/EGRESS.md](docs/EGRESS.md)).
 - `consent_signup.export` — a redacted `export.jsonl` per run whose lines are re-scanned before
   anything is written ([docs/CLI.md](docs/CLI.md)).
 
-222 tests, no network, no browser: `pytest -q`.
+247 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

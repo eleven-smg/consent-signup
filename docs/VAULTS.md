@@ -174,6 +174,42 @@ stores only the reference and the source (`generated`, `pool:<index>`, `pool-reu
 No keyring backend means the tool refuses to start with `E-VAULT-NO-KEYRING`. There is no
 unencrypted fallback file.
 
+## TOTP vault (optional 2FA)
+
+`twofa.mode` is `off` by default. `ask` pauses at the enrolment step with a take-over and lets the
+operator skip; `on` enrols after a confirmation. Skipping leaves the account created with
+`twofa: "skipped"` — it is not a failure. If the platform forces 2FA, `off` becomes `ask` for that
+step only and says so; it never enrols silently.
+
+The secret is generated locally with `secrets.token_bytes`, shown once as an `otpauth://` URI in the
+local UI, and verified with one code before it is saved. Three wrong codes pause the step
+(`E-TOTP-PAUSED`); there is no retry loop.
+
+Storage keys:
+
+| Value | Key |
+| --- | --- |
+| TOTP secret | `consent-signup/accounts/<account_id>/totp` |
+| recovery codes | `consent-signup/accounts/<account_id>/recovery` |
+
+The account record stores only `totp_ref` and `twofa`. The secret never goes to a CSV, a log, an
+event, a checkpoint or the clipboard. The QR is rendered in memory from the URI and is not written to
+disk unless the operator calls `export_qr` explicitly; rendering needs the optional `[totp]` extra
+(`segno`), otherwise it refuses with `E-TOTP-NO-QR`.
+
+To revoke: delete both keyring entries and set `twofa: "off"` on the account. Without the keyring the
+module refuses with `E-TOTP-NO-KEYRING`; there is no plaintext fallback.
+
+```python
+from consent_signup.totp import Enroller, TwoFactorConfig
+
+enroller = Enroller("3f2b1a2c-...", config=TwoFactorConfig("ask"), store=keyring_store)
+enrolment = enroller.begin()  # None in "off" mode
+if enrolment:
+    print(enrolment.uri)  # render this as a QR, do not save it
+    enroller.submit(input("code: "))  # three wrong codes -> E-TOTP-PAUSED
+```
+
 ```console
 $ consent-signup --reveal <account_id>
 Type the username for <account_id> to reveal its password: devine_x
