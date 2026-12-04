@@ -120,6 +120,26 @@ The browser rows are listed with the issue that makes them runnable. Until then 
 "not built yet", and the [feature guide](FEATURE-GUIDE.md#not-built-yet) is the source of truth.
 When #17, #18, #6 or #14 land, replace the pending row with the real command and paste its output.
 
+## What to attach to a bug report
+
+Run `consent-signup --diagnose <run_id>`. It prints the newest archive under
+`.runs/<run_id>/diagnostics/`. Attach the **zip**, and read every file first: the screenshot and the
+DOM can still contain personal data even after redaction.
+
+The bundle holds:
+
+| File | What it answers |
+| --- | --- |
+| `screen.png` | what the page looked like, at most 1600 px wide |
+| `dom.html` | which fields and labels existed, with every value blanked |
+| `console.txt` | the last 200 console lines, redacted |
+| `meta.json` | URL without its query string, step, state, versions, viewport, last 20 events |
+| `README.txt` | the same reminder, for whoever opens the zip |
+
+Do not paste a screenshot into a public issue without checking it. Do not attach `data/` or a
+vault; the bundle never includes either. If the archive is refused as too large, the message names
+the byte count and nothing is written — send the step and the error code instead.
+
 ## Error code index
 
 | Code | Page |
@@ -129,3 +149,4 @@ When #17, #18, #6 or #14 land, replace the pending row with the real command and
 | `E-EXPORT-*` | [CLI.md](CLI.md) |
 | `E-EGRESS-*` | [EGRESS.md](EGRESS.md) |
 | `E-PROFILE-*` | [PROFILES.md](PROFILES.md) |
+| `E-DIAGNOSTICS-*` | this page |
