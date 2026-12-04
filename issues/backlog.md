@@ -2479,13 +2479,13 @@ runner without the browser layer is a fiction.
 
 ## Acceptance criteria
 
-- [ ] A plan with three slots runs three slots and stops (fake browser)
-- [ ] A restart resumes at the next slot and does not repeat one
-- [ ] A changed plan hash is refused
-- [ ] A challenge pauses and does not retry
-- [ ] The runner refuses to exceed the daily budget even with a tampered state file
-- [ ] `--dry-run` opens no browser
-- [ ] `docs/WARMUP.md` explains the resume and pause rules
+- [x] A plan with three slots runs three slots and stops (fake browser)
+- [x] A restart resumes at the next slot and does not repeat one
+- [x] A changed plan hash is refused
+- [x] A challenge pauses and does not retry
+- [x] The runner refuses to exceed the daily budget even with a tampered state file
+- [x] `--dry-run` opens no browser
+- [x] `docs/WARMUP.md` explains the resume and pause rules
 
 ## Hints
 
