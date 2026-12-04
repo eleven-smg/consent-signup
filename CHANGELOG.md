@@ -63,6 +63,10 @@ versions follow [SemVer](https://semver.org/).
 - `consent_signup.warmup`: a separate `consent-warmup` command that turns a curve and a day count
   into a readable follow/like budget, with hard 20/50/75 ceilings, rest days, `days=0` to skip, and
   per-account jitter over identical counts (#64).
+- `consent_signup.warmup` runner core: a per-account state file with a plan fingerprint, resume at
+  the next slot, `status` and `resume` commands, a side-effect-free `--dry-run`, and budget checks
+  that refuse a tampered state or an over-spending adapter; a live run refuses until the browser
+  layer lands (#65).
 - `docs/XRAY.md`: the read-only boundary, the store layout, a real report and the brief rules.
 - `docs/WARMUP.md`: the ceilings, curves, flags, a real seven-day table and the runner split (#65).
 - `docs/ACCOUNTS.md`: the account-record schema, folding rule, export flags and deletion steps.

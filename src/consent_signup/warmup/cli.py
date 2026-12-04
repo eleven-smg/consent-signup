@@ -1,4 +1,8 @@
-"""``consent-warmup``: print or save a warm-up budget (#64). No browser, no account."""
+"""``consent-warmup``: plan a budget, inspect a run, resume a paused one (#64, #65).
+
+No browser lives here. ``run --dry-run`` shows the next slot and the remaining budget; a live
+run refuses until the visible browser layer (#6/#14) is wired.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +11,8 @@ import json
 import sys
 from pathlib import Path
 
-from .planner import WarmupError, WarmupRequest, plan, render_plan
+from .planner import WarmupError, WarmupPlan, WarmupRequest, plan, render_plan
+from .runner import RunnerError, peek, resume, status
 
 EXIT_OK = 0
 EXIT_USAGE = 2
@@ -47,6 +52,28 @@ def _parser() -> argparse.ArgumentParser:
     build.add_argument("--rest-days", default="", metavar="1,7")
     build.add_argument("--out", metavar="PATH")
     build.add_argument("--json", action="store_true")
+
+    run = sub.add_parser("run", help="show the next slot, or refuse a live run")
+    run.add_argument("--plan", required=True)
+    run.add_argument("--account", required=True)
+    run.add_argument("--account-index", type=int, default=0)
+    run.add_argument("--data-dir", default="data/warmup")
+    run.add_argument("--dry-run", action="store_true")
+    run.add_argument("--json", action="store_true")
+
+    state = sub.add_parser("status", help="show the saved state for one account")
+    state.add_argument("--plan", required=True)
+    state.add_argument("--account", required=True)
+    state.add_argument("--account-index", type=int, default=0)
+    state.add_argument("--data-dir", default="data/warmup")
+    state.add_argument("--json", action="store_true")
+
+    clear = sub.add_parser("resume", help="clear a pause after the operator handled the page")
+    clear.add_argument("--plan", required=True)
+    clear.add_argument("--account", required=True)
+    clear.add_argument("--account-index", type=int, default=0)
+    clear.add_argument("--data-dir", default="data/warmup")
+
     return parser
 
 
@@ -56,6 +83,19 @@ def _active_hours(value: str) -> tuple[int, int]:
         return int(start), int(end)
     except ValueError as exc:
         raise WarmupError("active hours must look like 9-22") from exc
+
+
+def _read_plan(value: str) -> WarmupPlan:
+    path = Path(value)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"no such plan: {path}") from exc
+    except json.JSONDecodeError as exc:
+        raise WarmupError(f"plan is not JSON: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise WarmupError("plan must be an object")
+    return WarmupPlan.from_dict(payload)
 
 
 def _plan(args: argparse.Namespace) -> int:
@@ -95,45 +135,150 @@ def _plan(args: argparse.Namespace) -> int:
 
 
 def _show(args: argparse.Namespace) -> int:
-    path = Path(args.path)
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        print(f"no such plan: {path}", file=sys.stderr)
+        loaded = _read_plan(args.path)
+    except FileNotFoundError as exc:
+        print(exc, file=sys.stderr)
         return EXIT_USAGE
-    except json.JSONDecodeError as exc:
-        print(f"plan is not JSON: {exc}", file=sys.stderr)
-        return EXIT_USAGE
-
-    if args.json:
-        print(json.dumps(payload, sort_keys=True))
-        return EXIT_OK
-
-    request_payload = payload.get("request", {})
-    try:
-        request = WarmupRequest(
-            days=request_payload.get("days", 14),
-            accounts=request_payload.get("accounts", 1),
-            timezone=request_payload.get("timezone", "Africa/Lagos"),
-            active_hours=tuple(request_payload.get("active_hours", [9, 22])),
-            curve=request_payload.get("curve", "steady"),
-            seed=request_payload.get("seed", 0),
-            follows_per_day=request_payload.get("follows_per_day", 20),
-            likes_per_day=request_payload.get("likes_per_day", 50),
-            actions_per_day=request_payload.get("actions_per_day", 75),
-            rest_days=tuple(request_payload.get("rest_days", [])),
-        )
-        rebuilt = plan(request)
     except WarmupError as exc:
         print(f"{exc.code}: {exc}", file=sys.stderr)
         return EXIT_REFUSED
-    print(render_plan(rebuilt), end="")
+
+    if args.json:
+        print(json.dumps(loaded.to_dict(), sort_keys=True))
+        return EXIT_OK
+    print(render_plan(loaded), end="")
+    return EXIT_OK
+
+
+def _print_peek(view: dict[str, object]) -> None:
+    if view.get("paused"):
+        print(f"account {view['account']}  paused  {view.get('pause_reason') or 'blocked'}")
+        return
+    if view.get("done"):
+        print(f"account {view['account']}  done  plan complete")
+        return
+    print(
+        f"account {view['account']}  day {view['day']}/{view['days']}  "
+        f"next slot {view['next_slot']}"
+    )
+    print(
+        f"remaining follows {view['follows_left']}  likes {view['likes_left']}  "
+        f"actions {view['actions_left']}"
+    )
+
+
+def _run(args: argparse.Namespace) -> int:
+    try:
+        loaded = _read_plan(args.plan)
+    except FileNotFoundError as exc:
+        print(exc, file=sys.stderr)
+        return EXIT_USAGE
+    except WarmupError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    try:
+        view = peek(
+            loaded,
+            args.account,
+            data_dir=args.data_dir,
+            account_index=args.account_index,
+        )
+    except RunnerError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    if not args.dry_run:
+        print(
+            "the warm-up runner needs the visible browser layer (#6/#14); "
+            "use --dry-run to inspect the next slot and the remaining budget",
+            file=sys.stderr,
+        )
+        return EXIT_REFUSED
+
+    if args.json:
+        print(json.dumps(view, sort_keys=True))
+    else:
+        _print_peek(view)
+    return EXIT_OK
+
+
+def _status(args: argparse.Namespace) -> int:
+    try:
+        loaded = _read_plan(args.plan)
+    except FileNotFoundError as exc:
+        print(exc, file=sys.stderr)
+        return EXIT_USAGE
+    except WarmupError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    try:
+        state = status(
+            loaded,
+            args.account,
+            data_dir=args.data_dir,
+            account_index=args.account_index,
+        )
+    except RunnerError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    if state is None:
+        print(f"no warm-up state for {args.account} yet")
+        return EXIT_OK
+
+    if args.json:
+        print(json.dumps(state.to_dict(), sort_keys=True))
+        return EXIT_OK
+    print(f"account {state.account}  day {state.day}/{len(loaded.days)}")
+    print(
+        f"today follows {state.follows_today}  likes {state.likes_today}  "
+        f"actions {state.actions_today}"
+    )
+    if state.paused:
+        print(f"paused  {state.pause_reason or 'blocked'}")
+    else:
+        print("paused  no")
+    return EXIT_OK
+
+
+def _resume(args: argparse.Namespace) -> int:
+    try:
+        loaded = _read_plan(args.plan)
+    except FileNotFoundError as exc:
+        print(exc, file=sys.stderr)
+        return EXIT_USAGE
+    except WarmupError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    try:
+        state = resume(
+            loaded,
+            args.account,
+            data_dir=args.data_dir,
+            account_index=args.account_index,
+        )
+    except RunnerError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    print(f"resumed {state.account} at day {state.day}, next slot {state.slot_index + 1}")
     return EXIT_OK
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    return _plan(args) if args.command == "plan" else _show(args)
+    dispatch = {
+        "plan": _plan,
+        "show": _show,
+        "run": _run,
+        "status": _status,
+        "resume": _resume,
+    }
+    return dispatch[args.command](args)
 
 
 if __name__ == "__main__":  # pragma: no cover

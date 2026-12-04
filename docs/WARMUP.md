@@ -5,9 +5,9 @@ people, like a few posts, read for a while. It is a session policy, not a per-ac
 (#48): one plan, the same counts for every account, different jitter so two accounts do not act in
 lockstep.
 
-This module is the **planner**. It is deterministic, offline and safe to run today. It never opens a
-browser and never touches an account. The runner that spends the plan is #65 and is deliberately
-blocked on the browser layer.
+The package has two halves. The **planner** is deterministic, offline and safe to run today. The
+**runner core** owns the state file, the resume rule and the budget arithmetic; its browser
+adapter is not wired yet (#6/#14), so a live run refuses and `--dry-run` is the safe path.
 
 ## The ceilings
 
@@ -76,20 +76,86 @@ $ consent-warmup show plan.json [--json]
   `seed + account_index`.
 - A plan is deterministic for a given seed. The same command twice gives the same table.
 
+## The runner core (#65)
+
+`consent-warmup run` owns the state file, the resume rule and the budget arithmetic. It does not own
+a browser: a live run refuses with the browser issue, and `--dry-run` works today.
+
+### State
+
+`data/warmup/<account>.json` holds the plan fingerprint, the day, the next slot, the actions spent
+today and whether the run is paused.
+
+| Situation | Result |
+| --- | --- |
+| restart after a completed slot | resumes at the next slot, never repeats one |
+| plan edited after the account started | `E-WARMUP-PLAN-CHANGED`, the state file is named |
+| corrupt or hand-edited state | `E-WARMUP-STATE`, never a fresh start |
+| state claims more than the day allows | `E-WARMUP-BUDGET`, refuses to continue |
+| challenge or checkpoint | pauses with a reason; never retries through it |
+
+### Inspect the next slot
+
+```console
+$ consent-warmup plan --days 3 --seed 2 --out plan.json
+wrote plan.json
+
+$ consent-warmup run --plan plan.json --account demo --dry-run
+account demo  day 1/3  next slot 09:13
+remaining follows 4  likes 10  actions 14
+```
+
+`--dry-run` writes nothing and opens nothing. A live `run` refuses:
+
+```console
+$ consent-warmup run --plan plan.json --account demo
+the warm-up runner needs the visible browser layer (#6/#14); use --dry-run to inspect the next
+slot and the remaining budget
+```
+
+### Pause and resume
+
+A challenge, checkpoint, CAPTCHA or rate-limit notice pauses the account. After the operator handles
+the page:
+
+```console
+$ consent-warmup status --plan plan.json --account demo
+account demo  day 1/3
+today follows 1  likes 1  actions 2
+paused  challenge
+
+$ consent-warmup resume --plan plan.json --account demo
+resumed demo at day 1, next slot 2
+```
+
+`status` prints the day, today's counts and the pause reason. `resume` clears the pause; the next run
+continues at the slot after the one that blocked.
+
+### Budget, twice
+
+The planner refuses an over-limit plan. The runner also refuses to spend past the day's budget if
+the state file was edited, and refuses an adapter result that asks for more follows, likes or
+actions than remain.
+
 ## What it does not do
 
-- No browser, no login, no state file, no progress.
+- No browser adapter yet; a live run refuses and `--dry-run` is the safe path.
 - No posting, replying or messaging. Warm-up is follows and likes only.
 - No per-account override. That is the point of #48.
-- No automatic continuation into the runner. `consent-warmup` only prints or saves the budget.
+- No automatic retry through a challenge.
 
 ## Tests
 
 ```console
-$ pytest tests/test_warmup.py -q
-15 passed
+$ pytest tests/test_warmup.py tests/test_runner.py -q
+30 passed
 ```
 
-The suite covers `days=0`, the day-one 20% rule, every ceiling across 25 seeds and three curves,
-assertive vs gentle, rest days, identical counts with different jitter, typed refusals, monotonic
-ramp, the table, JSON save/reload and the CLI exit codes.
+The planner suite covers `days=0`, the day-one 20% rule, every ceiling across 25 seeds and three
+curves, assertive vs gentle, rest days, identical counts with different jitter, typed refusals,
+monotonic ramp, the table, JSON save/reload and the CLI exit codes.
+
+The runner suite covers three slots running and stopping, a restart resuming without a repeat, a
+changed plan hash, a challenge pausing without a retry, a tampered state refusing to overspend, an
+adapter result over the remaining budget, a corrupt state, a bad account id, a side-effect-free
+dry run, rest-day skipping, plan round-tripping and the CLI status/resume paths.

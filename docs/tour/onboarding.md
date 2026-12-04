@@ -315,7 +315,21 @@ day  follows  likes  total  browse  slots
 
 Day 1 is 20% of the ceiling and no day goes above 20 follows, 50 likes or 75 actions. Ask for 21
 follows and it refuses with `E-WARMUP-LIMIT` instead of clipping the plan. Save it with
-`--out plan.json`, reprint it with `consent-warmup show plan.json`. See `docs/WARMUP.md`.
+`--out plan.json`, reprint it with `consent-warmup show plan.json`.
+
+The runner core can show the next slot and the remaining budget without touching an account:
+
+```console
+$ consent-warmup plan --days 3 --seed 2 --out plan.json
+wrote plan.json
+
+$ consent-warmup run --plan plan.json --account demo --dry-run
+account demo  day 1/3  next slot 09:13
+remaining follows 4  likes 10  actions 14
+```
+
+`--dry-run` writes no state and opens no browser. A live `run` refuses until the visible browser
+layer lands (#6/#14); `consent-warmup status` and `resume` manage a pause. See `docs/WARMUP.md`.
 
 ---
 
@@ -386,7 +400,7 @@ does not call a model. See `docs/XRAY.md`.
 $ pytest -q
 ```
 
-Expected: `321 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `336 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -394,7 +408,7 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `75 files already formatted`, `Success: no issues found in 27 source
+Expected: `All checks passed!`, `77 files already formatted`, `Success: no issues found in 28 source
 files`.
 
 ---
@@ -402,7 +416,7 @@ files`.
 ## 18. Clean up
 
 ```console
-$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True)"
+$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
 ```
 
 The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/usernames.txt`, `data/proxies.txt` and
@@ -423,6 +437,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - optional 2FA and notifications that stay off until asked,
 - a redacted run export that re-scans itself,
 - a warm-up budget that cannot exceed its ceilings,
+- a warm-up runner core that resumes without repeating a slot and refuses to overspend,
 - a read-only account report and a brief that never calls a model,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,

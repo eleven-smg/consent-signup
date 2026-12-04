@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -128,6 +129,80 @@ class WarmupPlan:
             "days": [day.to_dict() for day in self.days],
             "accounts": [account.to_dict() for account in self.accounts],
         }
+
+    @classmethod
+    def from_dict(cls, payload: Mapping[str, Any]) -> WarmupPlan:
+        """Rebuild a saved plan exactly, including the per-account slots.
+
+        A malformed plan is refused rather than half-read; the caller turns the error into a
+        usage message.
+        """
+        request_payload = payload.get("request")
+        if not isinstance(request_payload, Mapping):
+            raise WarmupError("a saved plan needs a request object")
+        raw_hours = request_payload.get("active_hours", (9, 22))
+        if not isinstance(raw_hours, (list, tuple)) or len(raw_hours) != 2:
+            raise WarmupError("saved plan active_hours must have two values")
+        try:
+            request = WarmupRequest(
+                days=int(request_payload.get("days", 14)),
+                accounts=int(request_payload.get("accounts", 1)),
+                timezone=str(request_payload.get("timezone", "Africa/Lagos")),
+                active_hours=(int(raw_hours[0]), int(raw_hours[1])),
+                curve=str(request_payload.get("curve", "steady")),
+                seed=int(request_payload.get("seed", 0)),
+                follows_per_day=int(request_payload.get("follows_per_day", FOLLOW_CEILING)),
+                likes_per_day=int(request_payload.get("likes_per_day", LIKE_CEILING)),
+                actions_per_day=int(request_payload.get("actions_per_day", ACTION_CEILING)),
+                rest_days=tuple(int(value) for value in request_payload.get("rest_days", ())),
+            )
+        except (TypeError, ValueError) as exc:
+            raise WarmupError(f"saved plan request is invalid: {exc}") from exc
+
+        days_payload = payload.get("days", [])
+        if not isinstance(days_payload, list):
+            raise WarmupError("saved plan days must be a list")
+        days: list[DayPlan] = []
+        for item in days_payload:
+            if not isinstance(item, Mapping):
+                raise WarmupError("each saved day must be an object")
+            try:
+                day = DayPlan(
+                    day=int(item.get("day", 0)),
+                    follows=int(item.get("follows", 0)),
+                    likes=int(item.get("likes", 0)),
+                    actions=int(item.get("actions", 0)),
+                    browse_minutes=int(item.get("browse_minutes", 0)),
+                    rest=bool(item.get("rest", False)),
+                    slots=tuple(str(slot) for slot in (item.get("slots") or [])),
+                )
+            except (TypeError, ValueError) as exc:
+                raise WarmupError(f"saved day is invalid: {exc}") from exc
+            if day.day < 1 or min(day.follows, day.likes, day.actions, day.browse_minutes) < 0:
+                raise WarmupError("saved day has a negative or zero field")
+            days.append(day)
+
+        accounts_payload = payload.get("accounts", [])
+        if not isinstance(accounts_payload, list):
+            raise WarmupError("saved plan accounts must be a list")
+        accounts: list[AccountPlan] = []
+        for position, item in enumerate(accounts_payload):
+            if not isinstance(item, Mapping):
+                raise WarmupError("each saved account row must be an object")
+            slots_payload = item.get("slots") or []
+            if not isinstance(slots_payload, list):
+                raise WarmupError("a saved account row needs a slots list")
+            try:
+                accounts.append(
+                    AccountPlan(
+                        index=int(item.get("index", position)),
+                        slots=tuple(tuple(str(slot) for slot in day) for day in slots_payload),
+                    )
+                )
+            except (TypeError, ValueError) as exc:
+                raise WarmupError(f"saved account row is invalid: {exc}") from exc
+
+        return cls(request=request, days=tuple(days), accounts=tuple(accounts))
 
 
 def ratio_for(day: int, days: int, curve: str) -> float:

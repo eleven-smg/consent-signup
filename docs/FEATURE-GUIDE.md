@@ -433,15 +433,17 @@ day  follows  likes  total  browse  slots
   `assertive` reaches 100% on day 3).
 - `days=0` skips warm-up and returns an empty plan. Rest days stay in the calendar with zero actions.
 - `--out plan.json` saves it; `consent-warmup show plan.json` reprints it. No browser, no state.
-- The runner that spends the plan is #65 and needs the browser layer.
+- `consent-warmup run --plan plan.json --account demo --dry-run` prints the next slot and the
+  remaining budget without writing state or opening a browser. A live run refuses until the
+  browser layer lands; `status` and `resume` manage a pause.
 
 See `docs/WARMUP.md`.
 
 ## Repository plumbing
 
-- **Tests:** 323 collected, 321 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 338 collected, 336 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 27 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 28 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -449,7 +451,7 @@ See `docs/WARMUP.md`.
 
 ```console
 $ pytest -q
-321 passed, 2 skipped
+336 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -471,7 +473,7 @@ page never claims more than the repository can do.
 | Unattended mode, workers | #43, #44 |
 | Account visibility check and the warm-up policy | #47, #48 |
 | Live `xray sample HANDLE` (fixture import works) | #6, #14 |
-| Warm-up runner that spends a saved plan | #65 |
+| Live warm-up run (state, budget and dry-run work) | #65 |
 
 ## Where to look next
 
