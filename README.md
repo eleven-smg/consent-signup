@@ -56,8 +56,8 @@ transitions: idle -> running
 - `consent_signup.events` — an append-only, redacted `events.jsonl` log and a `Sensitive` wrapper
   that masks itself in `str()` and `repr()`.
 - `consent_signup.cli` — `--dry-run`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
-  `--accounts [path]`, `--export`, `--reveal`, `--json`, `--strict`, and a documented exit-code
-  contract ([docs/CLI.md](docs/CLI.md)).
+  `--usernames <usernames.txt>`, `--accounts [path]`, `--export`, `--reveal`, `--json`, `--strict`,
+  and a documented exit-code contract ([docs/CLI.md](docs/CLI.md)).
 - `consent_signup.vault` — a file-backed email queue with an atomic sidecar, expiring reservations, a
   lock file and bounded alias generation ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.aliases` — Gmail validation, delivery identity, dot streaks and seeded plus tags.
@@ -65,8 +65,10 @@ transitions: idle -> running
   password, and folds to the latest state per account ([docs/ACCOUNTS.md](docs/ACCOUNTS.md)).
 - `consent_signup.passwords` — generated passwords or a supplied pool assigned in shuffled rounds,
   reuse on by default, values in the OS keyring ([docs/VAULTS.md](docs/VAULTS.md)).
+- `consent_signup.usernames` — a resumable name queue with a cursor by name, taken-name skipping and
+  a seeded generator for when the list runs out ([docs/VAULTS.md](docs/VAULTS.md)).
 
-136 tests, no network, no browser: `pytest -q`.
+164 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

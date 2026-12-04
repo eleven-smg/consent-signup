@@ -107,15 +107,42 @@ vault.reserve(address, account="x07")
 
 ## Username vault
 
-Not implemented yet — see #29 and #30. The shape is fixed now so the two modules agree:
+Two files, same shape as the email queue:
 
 ```text
 data/usernames.txt          # one candidate per line, # comments
-data/usernames.state.json   # { "name": { "status": "taken|used|invalid", "at": "..." } }
+data/usernames.state.json   # cursor plus { "name": { "status": ..., "at": ..., "account": ... } }
 ```
 
-The cursor is a **name**, not a line number, so deleting a line does not shift every status onto the
-wrong entry.
+Statuses: `available`, `taken`, `used`, `failed`, `invalid`. `taken`, `used` and `invalid` are never
+proposed again; `failed` is retryable.
+
+The cursor is the **last attempted name**, not a line number. If you delete an earlier line, every
+status stays attached to its name and the next candidate is still the one after the cursor.
+
+Validation happens before anything is typed: 1–15 characters, letters, digits and underscore only,
+no leading or trailing underscore, not purely numeric, and the first character must be a letter.
+An invalid line is marked `invalid` and skipped, not retried.
+
+`next_username()` returns the next free candidate or `None`; exhaustion hands off to
+`UsernameGenerator`:
+
+```python
+from consent_signup.usernames import UsernameGenerator, UsernameVault
+
+vault = UsernameVault("data/usernames.txt")
+name = vault.next_username()
+if name is None:
+    name = UsernameGenerator("devine", exclude=vault.known, rng=seeded).generate()
+    vault.add_generated(name, source="generated")
+```
+
+The generator tries the base alone, then short tokens (`devine7`, `devine_x`), then longer tokens,
+staying inside 15 characters. A seeded RNG makes the sequence reproducible; `max_attempts` (default
+25) then raises `E-VAULT-USERNAME-EXHAUSTED` with the number of tries. Generated names are written to
+the same state file with `"source": "generated"`, so a later run does not repeat them.
+
+Three examples for base `devine`: `devine`, `devine7`, `devine_x`.
 
 ## Password vault
 

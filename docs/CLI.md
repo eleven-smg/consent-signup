@@ -1,12 +1,13 @@
 # Command line
 
-Six commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
+Seven commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
 refused" from "the tool broke", this page is the answer.
 
 ```console
 $ consent-signup --dry-run
 $ consent-signup --report .runs/<run_id>/checkpoint.json
 $ consent-signup --vault data/emails.txt
+$ consent-signup --usernames data/usernames.txt
 $ consent-signup --accounts [data/accounts.jsonl]
 $ consent-signup --accounts --export accounts.csv [--with-secrets]
 $ consent-signup --reveal <account_id>
@@ -81,6 +82,24 @@ failed     0
 The mask keeps the first character and the domain so an operator can recognise a row, and destroys
 the rest so a screenshot or a pasted report does not leak an address. `--json` emits the same rows
 as an object. The source file and the state sidecar are only read.
+
+## `--usernames PATH` — the username queue
+
+```console
+$ consent-signup --usernames data/usernames.txt
+vault      data/usernames.txt
+cursor     devine
+available  1
+taken      1
+used       0
+failed     0
+invalid    0
+  taken     devine
+  available devine_x
+```
+
+Shows the cursor (the last attempted name) and one row per candidate. `--json` emits the same data.
+The source file and the state sidecar are only read; a missing file is exit code `2`.
 
 ## `--accounts [PATH]` — the account record, masked
 

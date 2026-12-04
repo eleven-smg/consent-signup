@@ -42,6 +42,7 @@ from .accounts import (
 from .passwords import KeyringStore, PasswordError
 from .redact import redact_mapping
 from .state import STEPS, Run, TransitionError
+from .usernames import AVAILABLE, UsernameError, UsernameVault
 from .vault import EmailVault
 
 EXIT_OK = 0
@@ -81,6 +82,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--vault",
         metavar="EMAILS",
         help="print a masked summary of an email vault (data/emails.txt)",
+    )
+    parser.add_argument(
+        "--usernames",
+        metavar="PATH",
+        help="print a username vault (data/usernames.txt)",
     )
     parser.add_argument(
         "--accounts",
@@ -234,6 +240,60 @@ def vault_report(path: Path, *, as_json: bool = False) -> int:
     return EXIT_OK
 
 
+def usernames_report(path: Path, *, as_json: bool = False) -> int:
+    if not path.exists():
+        print(f"no such username vault: {path}", file=sys.stderr)
+        return EXIT_USAGE
+
+    try:
+        vault = UsernameVault(path)
+    except UsernameError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    counts = vault.summary()
+    rows = []
+    for name in vault.names:
+        entry = vault.entries.get(name)
+        rows.append(
+            {
+                "username": name,
+                "status": entry.status if entry else AVAILABLE,
+                "account": entry.account if entry else "",
+                "source": entry.source if entry else "",
+            }
+        )
+    for name, entry in vault.entries.items():
+        if name not in vault.names:
+            rows.append(
+                {
+                    "username": name,
+                    "status": entry.status,
+                    "account": entry.account,
+                    "source": entry.source,
+                }
+            )
+
+    if as_json:
+        print(
+            json.dumps(
+                {"vault": path.name, "cursor": vault.cursor, "counts": counts, "usernames": rows},
+                sort_keys=True,
+            )
+        )
+        return EXIT_OK
+
+    print(f"vault      {path}")
+    print(f"cursor     {vault.cursor or '-'}")
+    for status in ("available", "taken", "used", "failed", "invalid"):
+        print(f"{status:<10} {counts.get(status, 0)}")
+    for row in rows:
+        account = f"  {row['account']}" if row["account"] else ""
+        source = f"  {row['source']}" if row["source"] else ""
+        print(f"  {row['status']:<9} {row['username']}{account}{source}")
+    return EXIT_OK
+
+
 def accounts_report(path: Path, *, as_json: bool = False) -> int:
     store = AccountStore(path)
     try:
@@ -352,6 +412,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.vault:
         return vault_report(Path(args.vault), as_json=args.json)
+
+    if args.usernames:
+        return usernames_report(Path(args.usernames), as_json=args.json)
 
     accounts_path = Path(args.accounts or DEFAULT_ACCOUNTS)
 

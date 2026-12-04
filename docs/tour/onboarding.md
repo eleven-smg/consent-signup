@@ -185,13 +185,41 @@ keyring refuses with `E-VAULT-NO-KEYRING`, as specified in `docs/VAULTS.md`.
 
 ---
 
-## 10. Run the suite
+## 10. Build a username queue
+
+```console
+$ python -c "from pathlib import Path; Path('data/usernames.txt').write_text('devine\ndevine_x\n', encoding='utf-8')"
+$ python -c "from consent_signup.usernames import UsernameVault; v=UsernameVault('data/usernames.txt'); print(v.next_username()); v.mark_taken('devine'); print(v.next_username())"
+```
+
+Expected: `devine`, then `devine_x`. Look at the queue:
+
+```console
+$ consent-signup --usernames data/usernames.txt
+vault      data/usernames.txt
+cursor     devine
+available  1
+taken      1
+used       0
+failed     0
+invalid    0
+  taken     devine
+  available devine_x
+```
+
+The cursor is the last attempted **name**, not a line number, so deleting a line cannot shift a
+status onto the wrong entry. When the list is empty, `UsernameGenerator('devine')` builds candidates
+in order and raises `E-VAULT-USERNAME-EXHAUSTED` after its attempt bound.
+
+---
+
+## 11. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `136 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `164 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -199,19 +227,19 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `43 files already formatted`, `Success: no issues found in 10 source
+Expected: `All checks passed!`, `45 files already formatted`, `Success: no issues found in 11 source
 files`.
 
 ---
 
-## 11. Clean up
+## 12. Clean up
 
 ```console
-$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True)"
+$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True)"
 ```
 
-The demo state is disposable. `data/emails.txt`, `data/passwords.txt` and `data/accounts.jsonl` are
-yours and were never modified.
+The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/usernames.txt` and
+`data/accounts.jsonl` are yours and were never modified.
 
 ---
 
@@ -222,6 +250,7 @@ yours and were never modified.
 - expiring reservations and generated aliases,
 - an append-only account record with masked output and a safe export,
 - a password pool assigned in rounds, with values kept out of every file,
+- a username queue with a resumable cursor and a seeded generator,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,
 - a green suite on your machine.

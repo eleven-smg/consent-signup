@@ -82,6 +82,24 @@ Keeps the first character and the domain so a row is recognisable, destroys the 
 cannot be replayed. `--json` emits the same rows. The source file and the state sidecar are only
 read.
 
+### `--usernames PATH` — the username queue
+
+```console
+$ consent-signup --usernames data/usernames.txt
+vault      data/usernames.txt
+cursor     devine
+available  1
+taken      1
+used       0
+failed     0
+invalid    0
+  taken     devine
+  available devine_x
+```
+
+Shows the cursor and one row per candidate. `--json` emits the same data. Source and state are only
+read; a missing file is exit code `2`.
+
 ### `--accounts [PATH]` — the account record, masked
 
 ```console
@@ -212,6 +230,21 @@ vault.add_generated(alias)  # recorded with source="generated"
 `EmailVault.next_address_or_generate()` does the queue-then-generate hand-off in one call and raises
 `VaultExhausted` with the number of candidates tried.
 
+## Username vault and generator
+
+`data/usernames.txt` is the operator's list, read only; `data/usernames.state.json` records the
+status and the **cursor by name**, so editing the file cannot shift a status onto the wrong entry.
+
+- Statuses: `available`, `taken`, `used`, `failed`, `invalid`; settled names are never proposed again.
+- Validation: 1–15 characters, letters/digits/underscore, no leading or trailing underscore, not
+  purely numeric, first character a letter.
+- `UsernameGenerator` tries the base alone, then short tokens, then longer ones, bounded by
+  `max_attempts` (default 25) with `E-VAULT-USERNAME-EXHAUSTED`.
+- Seeded RNG makes the sequence reproducible; generated names are recorded with `source: generated`.
+- `--usernames PATH` prints the cursor and one row per candidate; `--json` emits the same data.
+
+See `docs/VAULTS.md`.
+
 ## Account record
 
 `consent_signup.accounts.AccountStore` writes `data/accounts.jsonl`: append-only, owner-only, one
@@ -248,9 +281,9 @@ See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 138 collected, 136 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 166 collected, 164 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 10 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 11 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 44 issues generated from `issues/backlog.json` with
@@ -258,7 +291,7 @@ See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-136 passed, 2 skipped
+164 passed, 2 skipped
 
 $ ruff check .
 All checks passed!

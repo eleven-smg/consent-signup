@@ -244,5 +244,40 @@ def test_with_secrets_requires_export(tmp_path, capsys: pytest.CaptureFixture[st
 def test_help_lists_the_new_commands(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([]) == EXIT_OK
     out = capsys.readouterr().out
-    for flag in ("--accounts", "--export", "--with-secrets", "--reveal"):
+    for flag in ("--accounts", "--export", "--with-secrets", "--reveal", "--usernames"):
         assert flag in out
+
+
+# ---------------------------------------------------------------------- usernames
+
+
+def test_usernames_report_lists_statuses(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    from consent_signup.usernames import UsernameVault
+
+    source = tmp_path / "usernames.txt"
+    source.write_text("devine\ndevine_x\n", encoding="utf-8")
+    vault = UsernameVault(source, tmp_path / "state.json")
+    vault.next_username()
+    vault.mark_taken("devine")
+
+    assert main(["--usernames", str(source)]) == EXIT_OK
+    out = capsys.readouterr().out
+    assert "devine_x" in out
+    assert "taken" in out
+    assert "cursor" in out
+
+
+def test_usernames_json_is_parseable(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    source = tmp_path / "usernames.txt"
+    source.write_text("devine\n", encoding="utf-8")
+
+    assert main(["--usernames", str(source), "--json"]) == EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["usernames"][0]["username"] == "devine"
+
+
+def test_usernames_missing_file_is_usage_error(
+    tmp_path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--usernames", str(tmp_path / "none.txt")]) == EXIT_USAGE
+    assert "no such username vault" in capsys.readouterr().err

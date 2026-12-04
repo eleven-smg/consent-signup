@@ -36,8 +36,8 @@ typing and the operator making every decision.
 - [x] Email vault: pre-provisioned addresses consumed in order — #26
 - [ ] Gmail alias-aware OTP reader on one inbox — #27
 - [ ] Plus-alias / dot-streak generation wired into a run — #28 (generator and vault hand-off landed)
-- [ ] Username vault with taken-name skipping — #29
-- [ ] Username generation from a base name — #30
+- [x] Username vault with taken-name skipping — #29
+- [x] Username generation from a base name — #30
 - [ ] Single tested source of truth for selectors — #14
 - [ ] Bounded waits replace every sleep — #15
 - [ ] Per-run session isolation — #16
@@ -66,7 +66,7 @@ Goal: the project is safe to accept pull requests into.
 - [ ] Failure diagnostics bundle — #45
 - [ ] Telegram or Discord notifications — #46
 - [ ] Account visibility check: search, suggestion, ghost and deboosting — #47
-- [ ] Warm-up plan with operator-sourced targets and caps — #48
+- [ ] Session-wide warm-up plan with operator-sourced targets and caps — #48
 
 **Exit criteria:** green CI on a fresh clone; three outside contributors merged; no `p0` open.
 
