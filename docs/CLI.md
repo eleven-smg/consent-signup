@@ -1,12 +1,16 @@
 # Command line
 
-Three commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
+Seven commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
 refused" from "the tool broke", this page is the answer.
 
 ```console
 $ consent-signup --dry-run
 $ consent-signup --report .runs/<run_id>/checkpoint.json
 $ consent-signup --vault data/emails.txt
+$ consent-signup --usernames data/usernames.txt
+$ consent-signup --accounts [data/accounts.jsonl]
+$ consent-signup --accounts --export accounts.csv [--with-secrets]
+$ consent-signup --reveal <account_id>
 $ python -m consent_signup --dry-run
 ```
 
@@ -79,6 +83,61 @@ The mask keeps the first character and the domain so an operator can recognise a
 the rest so a screenshot or a pasted report does not leak an address. `--json` emits the same rows
 as an object. The source file and the state sidecar are only read.
 
+## `--usernames PATH` — the username queue
+
+```console
+$ consent-signup --usernames data/usernames.txt
+vault      data/usernames.txt
+cursor     devine
+available  1
+taken      1
+used       0
+failed     0
+invalid    0
+  taken     devine
+  available devine_x
+```
+
+Shows the cursor (the last attempted name) and one row per candidate. `--json` emits the same data.
+The source file and the state sidecar are only read; a missing file is exit code `2`.
+
+## `--accounts [PATH]` — the account record, masked
+
+Reads `data/accounts.jsonl` (or `PATH`), folds the create/update records, and prints one row per
+account. The address is masked to its first character and domain; no password is printed.
+
+```console
+$ consent-signup --accounts
+accounts   data/accounts.jsonl
+count      1
+  3f2b1a2c  x        devine_x             d*********@gmail.com           confirmed  health - stage 0
+```
+
+`--json` emits the same rows as `{"path": ..., "accounts": [...]}`. A missing file is an empty
+record, not an error.
+
+## `--export PATH` — CSV without secrets
+
+```console
+$ consent-signup --accounts --export accounts.csv
+exported 1 account(s) to accounts.csv
+```
+
+The default export contains every field except secrets. `--with-secrets` adds a `password` column and
+is refused with exit code `3` if the destination is inside the repository
+(`E-ACCOUNT-EXPORT-INSIDE-REPO`). It needs a working keyring. See `docs/ACCOUNTS.md`.
+
+## `--reveal ACCOUNT_ID` — one password, after confirmation
+
+```console
+$ consent-signup --reveal 3f2b1a2c-...
+Type the username for 3f2b1a2c-... to reveal its password: devine_x
+```
+
+The typed username must match the account. A mismatch is exit code `3`; an unknown id is exit code
+`2`. It prints exactly one password and writes nothing. A missing keyring backend is exit code `3`
+with `E-VAULT-NO-KEYRING`.
+
 ## Exit codes
 
 | Code | Name | When |
@@ -95,7 +154,7 @@ retrying, and the message says what to look at.
 
 - Launch a browser without being asked.
 - Print an email address, code, cookie or token. Everything goes through
-  `consent_signup.redact`.
-- Write outside the paths you name. `--report` is read-only.
+  `consent_signup.redact`. `--reveal` prints one password only, after a typed confirmation.
+- Write outside the paths you name. `--report` and `--accounts` are read-only.
 
 Tests for every code and both output modes live in `tests/test_cli.py`.

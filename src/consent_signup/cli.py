@@ -1,12 +1,15 @@
 """Command line entry point.
 
-Two commands exist in v0.1:
+The pre-alpha surface is deliberately read-only except for the account export:
 
 * ``--dry-run`` prints the step map and the state transitions of a synthetic run.
 * ``--report PATH`` loads a checkpoint and prints a redacted summary.
+* ``--vault EMAILS`` prints the email queue, masked.
+* ``--accounts [PATH]`` prints the account record, masked.
+* ``--export PATH`` writes the account record as CSV, without secrets by default.
+* ``--reveal ACCOUNT_ID`` prints one password after a typed confirmation.
 
-Neither touches a browser, a network service or the filesystem beyond reading the given
-checkpoint. That is the point: the CLI is testable before any automation exists.
+None of these launches a browser. The CLI is testable before any automation exists.
 
 Exit codes are part of the contract; see ``docs/CLI.md``.
 
@@ -25,17 +28,29 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from . import __version__
+from .accounts import (
+    E_ACCOUNT_EXPORT_INSIDE_REPO,
+    Account,
+    AccountError,
+    AccountStore,
+    masked_rows,
+)
+from .passwords import KeyringStore, PasswordError
 from .redact import redact_mapping
 from .state import STEPS, Run, TransitionError
+from .usernames import AVAILABLE, UsernameError, UsernameVault
 from .vault import EmailVault
 
 EXIT_OK = 0
 EXIT_FAILED = 1
 EXIT_USAGE = 2
 EXIT_REFUSED = 3
+
+DEFAULT_ACCOUNTS = "data/accounts.jsonl"
 
 STEP_PROMPTS = {
     "email": "collect an address the user controls",
@@ -67,6 +82,33 @@ def build_parser() -> argparse.ArgumentParser:
         "--vault",
         metavar="EMAILS",
         help="print a masked summary of an email vault (data/emails.txt)",
+    )
+    parser.add_argument(
+        "--usernames",
+        metavar="PATH",
+        help="print a username vault (data/usernames.txt)",
+    )
+    parser.add_argument(
+        "--accounts",
+        nargs="?",
+        const=DEFAULT_ACCOUNTS,
+        metavar="PATH",
+        help=f"print the account record, masked (default: {DEFAULT_ACCOUNTS})",
+    )
+    parser.add_argument(
+        "--export",
+        metavar="PATH",
+        help="write the account record as CSV, without secrets by default",
+    )
+    parser.add_argument(
+        "--with-secrets",
+        action="store_true",
+        help="with --export, include passwords; refuses to write inside the repository",
+    )
+    parser.add_argument(
+        "--reveal",
+        metavar="ACCOUNT_ID",
+        help="print one account password after a typed confirmation",
     )
     parser.add_argument(
         "--json",
@@ -198,15 +240,192 @@ def vault_report(path: Path, *, as_json: bool = False) -> int:
     return EXIT_OK
 
 
+def usernames_report(path: Path, *, as_json: bool = False) -> int:
+    if not path.exists():
+        print(f"no such username vault: {path}", file=sys.stderr)
+        return EXIT_USAGE
+
+    try:
+        vault = UsernameVault(path)
+    except UsernameError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    counts = vault.summary()
+    rows = []
+    for name in vault.names:
+        entry = vault.entries.get(name)
+        rows.append(
+            {
+                "username": name,
+                "status": entry.status if entry else AVAILABLE,
+                "account": entry.account if entry else "",
+                "source": entry.source if entry else "",
+            }
+        )
+    for name, entry in vault.entries.items():
+        if name not in vault.names:
+            rows.append(
+                {
+                    "username": name,
+                    "status": entry.status,
+                    "account": entry.account,
+                    "source": entry.source,
+                }
+            )
+
+    if as_json:
+        print(
+            json.dumps(
+                {"vault": path.name, "cursor": vault.cursor, "counts": counts, "usernames": rows},
+                sort_keys=True,
+            )
+        )
+        return EXIT_OK
+
+    print(f"vault      {path}")
+    print(f"cursor     {vault.cursor or '-'}")
+    for status in ("available", "taken", "used", "failed", "invalid"):
+        print(f"{status:<10} {counts.get(status, 0)}")
+    for row in rows:
+        account = f"  {row['account']}" if row["account"] else ""
+        source = f"  {row['source']}" if row["source"] else ""
+        print(f"  {row['status']:<9} {row['username']}{account}{source}")
+    return EXIT_OK
+
+
+def accounts_report(path: Path, *, as_json: bool = False) -> int:
+    store = AccountStore(path)
+    try:
+        accounts = store.accounts()
+    except AccountError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    rows = masked_rows(accounts.values(), mask_address)
+    if as_json:
+        print(
+            json.dumps(
+                {"path": str(path), "accounts": rows},
+                sort_keys=True,
+            )
+        )
+        return EXIT_OK
+
+    print(f"accounts   {path}")
+    print(f"count      {len(rows)}")
+    for row in rows:
+        health = "-" if row["health"] is None else row["health"]
+        print(
+            f"  {str(row['account_id'])[:8]}  {row['platform']:<8} {row['username']:<20} "
+            f"{row['address']:<30} {row['status']:<10} health {health} stage {row['warmup_stage']}"
+        )
+    return EXIT_OK
+
+
+def _repo_root() -> Path | None:
+    """The nearest directory that looks like this checkout, if any."""
+    for candidate in (Path.cwd(), *Path.cwd().parents):
+        if (candidate / ".git").exists() or (candidate / "pyproject.toml").exists():
+            return candidate
+    return None
+
+
+def _keyring_provider(store: KeyringStore) -> Callable[[Account], str]:
+    return lambda account: store.get_password(account.account_id)
+
+
+def export_accounts(path: Path, destination: Path, *, with_secrets: bool) -> int:
+    store = AccountStore(path)
+    try:
+        count = len(store.accounts())
+    except AccountError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    provider: Callable[[Account], str] | None = None
+    if with_secrets:
+        try:
+            provider = _keyring_provider(KeyringStore())
+        except PasswordError as exc:
+            print(f"{exc.code}: {exc}", file=sys.stderr)
+            return EXIT_REFUSED
+
+    try:
+        store.export_csv(
+            destination,
+            include_secrets=with_secrets,
+            secrets_provider=provider,
+            forbid_root=_repo_root() if with_secrets else None,
+        )
+    except AccountError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED if exc.code == E_ACCOUNT_EXPORT_INSIDE_REPO else EXIT_FAILED
+
+    suffix = " (secrets included)" if with_secrets else ""
+    print(f"exported {count} account(s) to {destination}{suffix}")
+    return EXIT_OK
+
+
+def reveal_account(account_id: str, path: Path) -> int:
+    store = AccountStore(path)
+    try:
+        accounts = store.accounts()
+    except AccountError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    account = accounts.get(account_id)
+    if account is None:
+        print(f"no such account: {account_id}", file=sys.stderr)
+        return EXIT_USAGE
+
+    try:
+        answer = input(f"Type the username for {account_id} to reveal its password: ")
+    except EOFError:
+        print("no confirmation entered", file=sys.stderr)
+        return EXIT_REFUSED
+    if answer.strip().casefold() != account.username.casefold():
+        print("confirmation did not match; refusing", file=sys.stderr)
+        return EXIT_REFUSED
+
+    try:
+        password = KeyringStore().get_password(account_id)
+    except PasswordError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    print(password)
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.with_secrets and not args.export:
+        print("--with-secrets only applies to --export", file=sys.stderr)
+        return EXIT_USAGE
 
     if args.report:
         return report(Path(args.report), as_json=args.json, strict=args.strict)
 
     if args.vault:
         return vault_report(Path(args.vault), as_json=args.json)
+
+    if args.usernames:
+        return usernames_report(Path(args.usernames), as_json=args.json)
+
+    accounts_path = Path(args.accounts or DEFAULT_ACCOUNTS)
+
+    if args.reveal:
+        return reveal_account(args.reveal, accounts_path)
+
+    if args.export:
+        return export_accounts(accounts_path, Path(args.export), with_secrets=args.with_secrets)
+
+    if args.accounts:
+        return accounts_report(accounts_path, as_json=args.json)
 
     if args.dry_run:
         try:

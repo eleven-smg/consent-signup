@@ -33,6 +33,10 @@ browser = [
   # added in #8 / #16; kept optional so the prototype installs anywhere
   "playwright>=1.44",
 ]
+secrets = [
+  # OS credential store for account passwords (#38); optional so CI and dry runs stay light
+  "keyring>=24",
+]
 
 [project.scripts]
 consent-signup = "consent_signup.cli:main"
@@ -48,6 +52,10 @@ packages = ["src/consent_signup"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = [
+  # covered by test_reuse_warns_exactly_once_per_run; other tests use reuse on purpose
+  "ignore:a password from the pool is being reused",
+]
 
 [tool.ruff]
 line-length = 100
@@ -60,6 +68,7 @@ ignore = ["S101"]  # asserts are for tests and internal invariants
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
+"src/consent_signup/passwords.py" = ["S105"]  # error-code names such as E-PASSWORD-POLICY
 "tools/*" = ["S603", "S607"]  # subprocess is the point of a publishing script
 
 [tool.mypy]

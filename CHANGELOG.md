@@ -25,8 +25,19 @@ versions follow [SemVer](https://semver.org/).
 - `consent_signup.vault`: file-backed email queue with a JSON sidecar, atomic writes, expiring
   reservations, a lock file so two runs cannot take the same address, and bounded generation when
   the list runs out (#26, #28).
+- `consent_signup.accounts`: append-only `data/accounts.jsonl`, folded on read into the latest state
+  per account, with create/update records, duplicate refusal, a masked `--accounts` view and a CSV
+  export that excludes secrets by default (#37).
+- `consent_signup.passwords`: generated passwords or a supplied pool assigned in shuffled rounds,
+  reuse on by default with one warning per run, OS-keyring storage referenced by
+  `password_ref`, and `--reveal` after a typed confirmation (#38).
+- `consent_signup.usernames`: a username queue with a cursor by name, taken/invalid skipping and a
+  seeded generator bounded by `max_attempts` (#29, #30).
 - `--vault` CLI command: masked summary of an email vault (counts plus `d*********@gmail.com` rows).
-- `docs/VAULTS.md`: file formats, statuses, the deduplication rule and both alias levers.
+- `--usernames` CLI command: cursor plus one row per candidate.
+- `--accounts`, `--export` and `--reveal` CLI commands, documented in `docs/CLI.md`.
+- `docs/ACCOUNTS.md`: the account-record schema, folding rule, export flags and deletion steps.
+- `docs/VAULTS.md`: password pool, the three modes, round shuffle, reuse trade-off and keyring keys.
 - `docs/FEATURE-GUIDE.md`: everything that runs today, with real command output, and an explicit
   "not built yet" table that links every plan back to its issue.
 - `docs/tour/onboarding.md`: a five-minute CLI walkthrough with expected output at each step.
@@ -55,11 +66,12 @@ versions follow [SemVer](https://semver.org/).
 - **"Shadowban" is a colloquial label, not a status.** The check is called a **visibility check** and
   reports `clear`, `restricted` or `unknown` for search, suggestion, ghost and reply-deboosting
   signals, with confirmation before a restriction is published (#47).
-- **Warm-up is in scope as a schedule**, not an engagement bot. The operator enables the sources and
-  sets a min/max count; the tool chooses only inside that pool, within daily caps, and only after an
-  approval record. It never discovers targets on its own. A zero count, an empty pool or
-  `--no-warmup` skips the stage, and skipping is a success (#48). The permanent out-of-scope list in
-  `docs/ROADMAP.md` was rewritten to match.
+- **Warm-up is in scope as a session policy**, not an engagement bot. The operator enables the
+  sources and sets the counts and caps **once for the whole session**; every account uses that same
+  plan and there is no per-account override. The tool chooses only inside that pool, within daily
+  caps, and only after an approval record. It never discovers targets on its own. A zero count, an
+  empty pool or `--no-warmup` skips the phase, and skipping is a success (#48). The permanent
+  out-of-scope list in `docs/ROADMAP.md` was rewritten to match.
 
 ### Security
 

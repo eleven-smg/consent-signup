@@ -23,6 +23,16 @@ runs/
 logs/
 *.log
 
+# Operator vaults and records (docs/VAULTS.md, docs/ACCOUNTS.md)
+data/emails.txt
+data/emails.state.json
+data/passwords.txt
+data/passwords.state.json
+data/accounts.jsonl
+data/accounts.csv
+data/usernames.txt
+data/usernames.state.json
+
 # Secrets and machine-local config
 .env
 .env.*

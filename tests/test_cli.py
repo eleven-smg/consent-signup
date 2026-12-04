@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -136,3 +137,147 @@ def test_vault_json_is_masked(tmp_path, capsys: pytest.CaptureFixture[str]) -> N
 def test_vault_missing_file_is_usage_error(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--vault", str(tmp_path / "nope.txt")]) == EXIT_USAGE
     assert "no such vault" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------- accounts and passwords
+
+
+def make_accounts(tmp_path: Path) -> Path:
+    from consent_signup.accounts import AccountStore
+
+    store = AccountStore(tmp_path / "accounts.jsonl")
+    store.append_create(
+        platform="x",
+        username="devine_x",
+        email="devine@gmail.com",
+        alias_used="devine+x01@gmail.com",
+        email_identity="devine@gmail.com",
+        password_ref="consent-signup/accounts/demo/password",
+        password_source="generated",
+    )
+    return tmp_path / "accounts.jsonl"
+
+
+def test_accounts_report_masks_addresses(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = make_accounts(tmp_path)
+
+    assert main(["--accounts", str(path)]) == EXIT_OK
+    out = capsys.readouterr().out
+    assert "devine_x" in out
+    assert "d*********@gmail.com" in out
+    assert "devine+x01" not in out
+
+
+def test_accounts_json_is_masked(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = make_accounts(tmp_path)
+
+    assert main(["--accounts", str(path), "--json"]) == EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["accounts"][0]["username"] == "devine_x"
+    assert "devine+x01" not in json.dumps(payload)
+
+
+def test_accounts_missing_file_is_empty_not_an_error(
+    tmp_path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--accounts", str(tmp_path / "none.jsonl")]) == EXIT_OK
+    assert "count      0" in capsys.readouterr().out
+
+
+def test_default_export_has_no_password_column(
+    tmp_path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = make_accounts(tmp_path)
+    destination = tmp_path / "accounts.csv"
+
+    assert main(["--export", str(destination), "--accounts", str(path)]) == EXIT_OK
+    import csv
+
+    with destination.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["username"] == "devine_x"
+    assert "password" not in rows[0]
+
+
+def test_export_with_secrets_refuses_inside_the_repository(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from consent_signup import cli
+
+    path = make_accounts(tmp_path)
+    monkeypatch.setattr(cli, "_repo_root", lambda: tmp_path)
+    monkeypatch.setattr(
+        cli,
+        "KeyringStore",
+        lambda: type("_Store", (), {"get_password": lambda self, _id: "EXAMPLE-ONLY"})(),
+    )
+
+    code = main(
+        ["--export", str(tmp_path / "inside.csv"), "--accounts", str(path), "--with-secrets"]
+    )
+    assert code == EXIT_REFUSED
+    assert "refusing to write secrets inside the repository" in capsys.readouterr().err
+
+
+def test_reveal_needs_a_matching_confirmation(
+    tmp_path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from consent_signup import cli
+
+    path = make_accounts(tmp_path)
+    monkeypatch.setattr(cli, "KeyringStore", lambda: object())
+    monkeypatch.setattr("builtins.input", lambda _prompt: "wrong")
+
+    assert main(["--reveal", "demo", "--accounts", str(path)]) == EXIT_USAGE
+    assert "no such account" in capsys.readouterr().err
+
+    account_id = json.loads(path.read_text(encoding="utf-8").splitlines()[0])["account_id"]
+    assert main(["--reveal", account_id, "--accounts", str(path)]) == EXIT_REFUSED
+    assert "confirmation did not match" in capsys.readouterr().err
+
+
+def test_with_secrets_requires_export(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--with-secrets"]) == EXIT_USAGE
+    assert "only applies to --export" in capsys.readouterr().err
+
+
+def test_help_lists_the_new_commands(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main([]) == EXIT_OK
+    out = capsys.readouterr().out
+    for flag in ("--accounts", "--export", "--with-secrets", "--reveal", "--usernames"):
+        assert flag in out
+
+
+# ---------------------------------------------------------------------- usernames
+
+
+def test_usernames_report_lists_statuses(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    from consent_signup.usernames import UsernameVault
+
+    source = tmp_path / "usernames.txt"
+    source.write_text("devine\ndevine_x\n", encoding="utf-8")
+    vault = UsernameVault(source, tmp_path / "state.json")
+    vault.next_username()
+    vault.mark_taken("devine")
+
+    assert main(["--usernames", str(source)]) == EXIT_OK
+    out = capsys.readouterr().out
+    assert "devine_x" in out
+    assert "taken" in out
+    assert "cursor" in out
+
+
+def test_usernames_json_is_parseable(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    source = tmp_path / "usernames.txt"
+    source.write_text("devine\n", encoding="utf-8")
+
+    assert main(["--usernames", str(source), "--json"]) == EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["usernames"][0]["username"] == "devine"
+
+
+def test_usernames_missing_file_is_usage_error(
+    tmp_path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--usernames", str(tmp_path / "none.txt")]) == EXIT_USAGE
+    assert "no such username vault" in capsys.readouterr().err

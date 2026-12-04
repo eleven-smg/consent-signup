@@ -140,13 +140,86 @@ The same filter is attached to every log sink, not just this call.
 
 ---
 
-## 8. Run the suite
+## 8. Record an account and reveal its password
+
+The account record is append-only. The password itself goes to the OS keyring; the record stores a
+reference.
+
+```console
+$ python -c "from consent_signup.accounts import AccountStore; s=AccountStore('data/accounts.jsonl'); a=s.append_create(platform='x', username='devine_x', email='devine@gmail.com', alias_used='devine+x01@gmail.com', password_ref='consent-signup/accounts/demo/password', password_source='generated'); print(a.account_id)"
+```
+
+Expected: a UUID. Now look at it:
+
+```console
+$ consent-signup --accounts
+accounts   data/accounts.jsonl
+count      1
+  <id>  x        devine_x             d*********@gmail.com           confirmed  health - stage 0
+```
+
+The address is masked and no password is printed. Export without secrets:
+
+```console
+$ consent-signup --accounts --export "$HOME/accounts.csv"
+exported 1 account(s) to /home/you/accounts.csv
+```
+
+`--with-secrets` would refuse to write inside the repository with `E-ACCOUNT-EXPORT-INSIDE-REPO`.
+
+---
+
+## 9. Fill a password pool
+
+```console
+$ python -c "from pathlib import Path; Path('data/passwords.txt').write_text('alpha-example-1\nbravo-example-2\ncharlie-example-3\n', encoding='utf-8')"
+$ python -c "from consent_signup.passwords import PasswordPool; p=PasswordPool('data/passwords.txt'); print([p.next_password()[1] for _ in range(4)])"
+```
+
+Expected: four source labels. The first three are `pool:<index>`; the fourth starts a new round and
+may be `pool:<index>` or `pool-reused:<index>`. The pool file is byte-identical afterwards; the state
+file records indices and counts, never the passwords.
+
+`--reveal <account_id>` prints one password only after you type the account's username. A missing
+keyring refuses with `E-VAULT-NO-KEYRING`, as specified in `docs/VAULTS.md`.
+
+---
+
+## 10. Build a username queue
+
+```console
+$ python -c "from pathlib import Path; Path('data/usernames.txt').write_text('devine\ndevine_x\n', encoding='utf-8')"
+$ python -c "from consent_signup.usernames import UsernameVault; v=UsernameVault('data/usernames.txt'); print(v.next_username()); v.mark_taken('devine'); print(v.next_username())"
+```
+
+Expected: `devine`, then `devine_x`. Look at the queue:
+
+```console
+$ consent-signup --usernames data/usernames.txt
+vault      data/usernames.txt
+cursor     devine
+available  1
+taken      1
+used       0
+failed     0
+invalid    0
+  taken     devine
+  available devine_x
+```
+
+The cursor is the last attempted **name**, not a line number, so deleting a line cannot shift a
+status onto the wrong entry. When the list is empty, `UsernameGenerator('devine')` builds candidates
+in order and raises `E-VAULT-USERNAME-EXHAUSTED` after its attempt bound.
+
+---
+
+## 11. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `97 passed, 1 skipped`. The skip is a POSIX permission test that cannot run on Windows.
+Expected: `165 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -154,18 +227,19 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `36 files already formatted`, `Success: no issues found in 8 source
+Expected: `All checks passed!`, `45 files already formatted`, `Success: no issues found in 11 source
 files`.
 
 ---
 
-## 9. Clean up
+## 12. Clean up
 
 ```console
-$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True)"
+$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True)"
 ```
 
-The demo state is disposable. `data/emails.txt` is yours and was never modified.
+The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/usernames.txt` and
+`data/accounts.jsonl` are yours and were never modified.
 
 ---
 
@@ -174,6 +248,9 @@ The demo state is disposable. `data/emails.txt` is yours and was never modified.
 - the step map and its exit codes,
 - an email queue that masks output and never rewrites your list,
 - expiring reservations and generated aliases,
+- an append-only account record with masked output and a safe export,
+- a password pool assigned in rounds, with values kept out of every file,
+- a username queue with a resumable cursor and a seeded generator,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,
 - a green suite on your machine.

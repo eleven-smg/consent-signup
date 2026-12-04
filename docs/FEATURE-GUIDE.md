@@ -5,7 +5,7 @@ command below was run against `main` before this page was written; the outputs a
 
 The project is pre-alpha. There is no browser automation yet, so nothing here creates an account.
 What exists is the part that must be right before any page is touched: state, checkpoints, redaction,
-events, the email queue and the alias generator.
+events, the email queue, the alias generator, the account record and the password vault.
 
 ## Command line
 
@@ -81,6 +81,52 @@ failed     0
 Keeps the first character and the domain so a row is recognisable, destroys the rest so a screenshot
 cannot be replayed. `--json` emits the same rows. The source file and the state sidecar are only
 read.
+
+### `--usernames PATH` — the username queue
+
+```console
+$ consent-signup --usernames data/usernames.txt
+vault      data/usernames.txt
+cursor     devine
+available  1
+taken      1
+used       0
+failed     0
+invalid    0
+  taken     devine
+  available devine_x
+```
+
+Shows the cursor and one row per candidate. `--json` emits the same data. Source and state are only
+read; a missing file is exit code `2`.
+
+### `--accounts [PATH]` — the account record, masked
+
+```console
+$ consent-signup --accounts
+accounts   data/accounts.jsonl
+count      1
+  3f2b1a2c  x        devine_x             d*********@gmail.com           confirmed  health - stage 0
+```
+
+Folds `data/accounts.jsonl` (or `PATH`) and masks each address to its first character and domain.
+`--json` emits the same rows. A missing file is an empty record, not an error. No password or TOTP
+secret is ever printed.
+
+### `--export PATH` — CSV without secrets
+
+```console
+$ consent-signup --accounts --export accounts.csv
+exported 1 account(s) to accounts.csv
+```
+
+Safe by default. `--with-secrets` adds a password column, requires a working keyring, and refuses to
+write inside the repository with `E-ACCOUNT-EXPORT-INSIDE-REPO`.
+
+### `--reveal ACCOUNT_ID` — one password, after confirmation
+
+Typing the account's username prints exactly one password. A mismatch is exit code `3`, an unknown
+id is exit code `2`, and nothing is written to a file. A missing keyring is `E-VAULT-NO-KEYRING`.
 
 ### Exit codes
 
@@ -184,11 +230,60 @@ vault.add_generated(alias)  # recorded with source="generated"
 `EmailVault.next_address_or_generate()` does the queue-then-generate hand-off in one call and raises
 `VaultExhausted` with the number of candidates tried.
 
+## Username vault and generator
+
+`data/usernames.txt` is the operator's list, read only; `data/usernames.state.json` records the
+status and the **cursor by name**, so editing the file cannot shift a status onto the wrong entry.
+
+- Statuses: `available`, `taken`, `used`, `failed`, `invalid`; settled names are never proposed again.
+- Validation: 1–15 characters, letters/digits/underscore, no leading or trailing underscore, not
+  purely numeric, first character a letter.
+- `UsernameGenerator` tries the base alone, then short tokens, then longer ones, bounded by
+  `max_attempts` (default 25) with `E-VAULT-USERNAME-EXHAUSTED`.
+- Seeded RNG makes the sequence reproducible; generated names are recorded with `source: generated`.
+- `--usernames PATH` prints the cursor and one row per candidate; `--json` emits the same data.
+
+See `docs/VAULTS.md`.
+
+## Account record
+
+`consent_signup.accounts.AccountStore` writes `data/accounts.jsonl`: append-only, owner-only, one
+JSON object per line. A `create` is written **after** the account is confirmed, never when the form
+submits. An `update` records a later status, health result or warm-up stage; reading folds the
+records and keeps the latest state per `account_id`.
+
+- The file stores a `password_ref`, never a password or TOTP secret.
+- Duplicate `platform` + `username` and duplicate `alias_used` are refused with
+  `E-ACCOUNT-DUPLICATE`.
+- A partial final line is skipped with a warning; earlier rows survive. A corrupt middle line is a
+  hard error.
+- `--accounts` prints a masked table; `--export` writes CSV without secrets; `--with-secrets` refuses
+  inside the repository.
+
+See `docs/ACCOUNTS.md`.
+
+## Password vault
+
+`consent_signup.passwords` assigns passwords from a supplied pool, generated locally, or both.
+
+- **Modes:** `generated`, `pool`, `pool-then-generate`.
+- **Rounds:** every pool entry is used once before any entry is repeated. Ten entries across fifty
+  accounts means each entry exactly five times.
+- **Reuse on by default:** `allow_reuse` defaults to `true`; the first reuse warns once per run that
+  shared passwords link accounts. Set it to `false` for single use.
+- **Exhaustion:** `on_empty` is `generate` or `stop` (`E-PASSWORD-POOL-EMPTY`).
+- **Storage:** the OS keyring key is `consent-signup/accounts/<account_id>/password`; the state file
+  holds only indices and counts. No keyring backend refuses to start with `E-VAULT-NO-KEYRING`.
+- **Generated policy:** at least 16 characters with letters, digits and symbols, excluding ambiguous
+  look-alikes, quotes and whitespace.
+
+See `docs/VAULTS.md`.
+
 ## Repository plumbing
 
-- **Tests:** 98 collected, 97 pass, 1 POSIX-only skip (`chmod` test on Windows). No test touches a
-  live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 8 source modules.
+- **Tests:** 167 collected, 165 pass, 2 platform skips (POSIX permission bits on Windows, and one
+  browser-only placeholder). No test touches a live page, a real mailbox or a network service.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 11 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 44 issues generated from `issues/backlog.json` with
@@ -196,7 +291,7 @@ vault.add_generated(alias)  # recorded with source="generated"
 
 ```console
 $ pytest -q
-97 passed, 1 skipped
+165 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -214,7 +309,7 @@ page never claims more than the repository can do.
 | Proxy or VPN egress and pool allocation | #25, #32 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
-| Account record, password vault, profile fields | #37, #38, #39 |
+| Profile fields | #39 |
 | Onboarding, optional TOTP, email-in-use rotation | #40, #41, #42 |
 | Unattended mode, workers, diagnostics, notifications | #43, #44, #45, #46 |
 | Account visibility check and warm-up | #47, #48 |
@@ -223,6 +318,7 @@ page never claims more than the repository can do.
 
 - `SPEC.md` — the step map, consent gates, CAPTCHA policy, checkpoints.
 - `docs/SAFETY.md` — the hard limits and what is permanently out of scope.
-- `docs/VAULTS.md` — the email queue and both alias levers.
+- `docs/VAULTS.md` — the email queue, the password pool and both alias levers.
+- `docs/ACCOUNTS.md` — the account record, its schema and the export flags.
 - `docs/CLI.md` — the exit-code contract.
 - `docs/tour/onboarding.md` — a five-minute CLI walkthrough.
