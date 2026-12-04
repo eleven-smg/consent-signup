@@ -509,7 +509,7 @@
     },
     {
       "number": 48,
-      "title": "Warm-up plan after creation: optional, operator-sourced follows and likes, min/max counts and daily caps",
+      "title": "Warm-up plan after creation: optional, session-wide, operator-sourced follows and likes, range/choices/fixed counts and daily caps",
       "labels": [
         "area/accounts",
         "area/identity",
