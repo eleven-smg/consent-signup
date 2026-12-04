@@ -51,6 +51,8 @@ versions follow [SemVer](https://semver.org/).
 - `docs/VAULTS.md`: password pool, the three modes, round shuffle, reuse trade-off and keyring keys.
 - `docs/PROFILES.md`: local profile sources, field rules, Seed, preview, recording and error codes.
 - `docs/EGRESS.md`: the direct/proxy switch, formula, file format, stickiness and state file.
+- `docs/TROUBLESHOOTING.md`: a symptom matrix with the exact command and pasted output for every
+  row that runs today, and explicitly pending rows for the browser and mailbox work (#21).
 - `docs/FEATURE-GUIDE.md`: everything that runs today, with real command output, and an explicit
   "not built yet" table that links every plan back to its issue.
 - `docs/tour/onboarding.md`: a five-minute CLI walkthrough with expected output at each step.

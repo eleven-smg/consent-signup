@@ -1,0 +1,131 @@
+# Troubleshooting
+
+Every row below says whether it was run on the author's machine or is **pending**, with the issue
+that will make it runnable. Nothing here is written from memory: the verified rows paste the output
+they actually produced. If a row says pending, the feature it debugs does not exist yet, and the
+command is the check to run once it does.
+
+The one rule: do not "reinstall everything". Change one thing, run the check, and read the code the
+tool prints. Exit code `3` means the tool refused on purpose; it is not a crash.
+
+## Matrix
+
+| Symptom | Likely cause | Command | Expected | Status |
+| --- | --- | --- | --- | --- |
+| `E-VAULT-NO-KEYRING` | `keyring` extra not installed, or no OS backend | `python -c "from consent_signup.passwords import KeyringStore; KeyringStore()"` | the typed error, not a traceback in a report | verified |
+| `refusing this checkpoint: unexpected checkpoint field(s)` | checkpoint from a newer version, or a hand-edited field | `consent-signup --report <file> --strict` | exit `3`, field named | verified |
+| `E-ACCOUNT-EXPORT-INSIDE-REPO` | exporting secrets inside the checkout | `consent-signup --accounts --export accounts.csv --with-secrets` | exit `3`, path refused | verified |
+| `E-EXPORT-RESCAN` | an event line still looked like a secret after redaction | `consent-signup export <run_id>` | exit `3`, line number, no file written | verified |
+| `E-EGRESS-STATE` | no plan yet, or a hand-edited state file | `consent-signup --egress` | exit `2`, path named | verified |
+| `E-PROFILE-NO-PILLOW` | avatar work without the `[profiles]` extra | `consent-signup --profile-preview <seed>` with `data/avatars/` | exit `3`, install hint | verified |
+| `pip install` or `git` hangs with the tunnel on | `HTTP(S)_PROXY` points at a local port that is not listening | print the proxy variables (below) | the local port, then `NO_PROXY` for the host | verified |
+| `playwright install` missing or the wrong browser build | browser extra not installed | `python -m playwright install --dry-run` | the browser list, no download | pending #17 |
+| Mailbox auth rejected | an account password was used instead of an app password | adapter check from #18 | `AUTHENTICATIONFAILED`, not a timeout | pending #18 |
+| A step sits in `waiting` with no challenge visible | no live page yet, or a selector drift | step map from #6 | the step, its state and the last event | pending #6, #14 |
+
+## Details
+
+### `E-VAULT-NO-KEYRING`
+
+```console
+$ python -c "from consent_signup.passwords import KeyringStore; KeyringStore()"
+consent_signup.passwords.VaultUnavailable: no keyring backend; install it with:
+pip install -e '.[secrets]' (see docs/VAULTS.md)
+```
+
+The password itself is never written to a JSON file. Install the extra, then run the same line
+again; it should print nothing and exit `0`. On a headless Linux box you may also need a backend
+such as `keyrings.alt`, but check `keyring.get_keyring()` first rather than installing packages at
+random.
+
+### Checkpoint schema mismatch
+
+```console
+$ consent-signup --report checkpoint.json --strict
+refusing this checkpoint: unexpected checkpoint field(s): surprise
+$ echo $LASTEXITCODE
+3
+```
+
+Without `--strict` the unknown field is ignored and the summary prints. `--strict` is the upgrade
+check: it tells you the file was written by a different schema instead of silently dropping a field.
+Do not edit the checkpoint to make it pass; move it aside and start the run.
+
+### Account export inside the checkout
+
+```console
+$ consent-signup --accounts --export accounts.csv --with-secrets
+E-ACCOUNT-EXPORT-INSIDE-REPO: refusing to write secrets inside the repository: accounts.csv
+```
+
+A plain `--export` (no secrets) is allowed inside the checkout. The refusal is only for the bulk
+password dump. Export to your home directory or another folder outside the clone. The CLI checks the
+repository root before it reads any password, so a missing keyring will not mask this message.
+
+### `E-EXPORT-RESCAN`
+
+```console
+$ consent-signup export run-1
+E-EXPORT-RESCAN (line 7): export line 7 still contains a credential-shaped value; refusing to write the file
+```
+
+The export re-scans its own output after redaction. A hit means an event carried something the
+filter did not recognise, not that the export is broken. Send the line number, not the line, and do
+not paste the event. The partial export is deleted, so there is nothing to clean up.
+
+### `E-EGRESS-STATE`
+
+```console
+$ consent-signup --egress
+E-EGRESS-STATE: no egress state at data\egress.state.json
+```
+
+The separator follows your OS; on macOS and Linux it is `data/egress.state.json`.
+
+A plan is written the first time `consent_signup.egress.plan(...)` runs in `proxy` mode. In `direct`
+mode there is deliberately no state file. If the file exists but does not parse, move it aside and
+re-plan; the queue is not lost.
+
+### `E-PROFILE-NO-PILLOW`
+
+```console
+$ consent-signup --profile-preview account-1
+E-PROFILE-NO-PILLOW: avatar validation needs Pillow; install consent-signup[profiles]
+```
+
+Text fields still work without Pillow. Install `python -m pip install -e ".[profiles]"` only if you
+want local avatar checks and the square crop.
+
+### Proxy variables set by the environment
+
+```console
+$ python -c "import os; print({k: v for k, v in os.environ.items() if k.lower().endswith('_proxy')})"
+{'ALL_PROXY': 'http://127.0.0.1:47831', 'HTTPS_PROXY': 'http://127.0.0.1:47831', 'HTTP_PROXY': 'http://127.0.0.1:47831', 'NO_PROXY': 'localhost,127.0.0.1,::1'}
+```
+
+If a tunnel or VPN sets those ports and is not running, `pip` and `git` wait on a dead socket while
+the CLI itself keeps working, because it makes no network call. Fix the one command you are running,
+not the machine:
+
+```console
+$ $env:HTTPS_PROXY = ""        # PowerShell, this shell only
+$ export HTTPS_PROXY=          # bash, this shell only
+```
+
+Or add the host to `NO_PROXY`. Never uninstall the tunnel to fix one command.
+
+### Pending rows
+
+The browser rows are listed with the issue that makes them runnable. Until then the honest answer is
+"not built yet", and the [feature guide](FEATURE-GUIDE.md#not-built-yet) is the source of truth.
+When #17, #18, #6 or #14 land, replace the pending row with the real command and paste its output.
+
+## Error code index
+
+| Code | Page |
+| --- | --- |
+| `E-VAULT-NO-KEYRING` | [VAULTS.md](VAULTS.md) |
+| `E-ACCOUNT-*` | [ACCOUNTS.md](ACCOUNTS.md) |
+| `E-EXPORT-*` | [CLI.md](CLI.md) |
+| `E-EGRESS-*` | [EGRESS.md](EGRESS.md) |
+| `E-PROFILE-*` | [PROFILES.md](PROFILES.md) |
