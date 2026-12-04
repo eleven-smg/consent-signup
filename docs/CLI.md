@@ -14,6 +14,7 @@ $ consent-signup --reveal <account_id>
 $ consent-signup --profile-preview <seed> [--data-dir data] [--json]
 $ consent-signup export <run_id> [--out PATH] [--since T] [--step STEP]
 $ consent-signup --egress [data/egress.state.json]
+$ consent-signup --diagnose RUN_ID
 $ python -m consent_signup --dry-run
 ```
 
@@ -189,6 +190,19 @@ dropped    0
 Reads a plan written by `consent_signup.egress`; it never touches the proxy file and never prints a
 credential. `--json` emits the same object. A missing or corrupt file is exit code `2` with
 `E-EGRESS-STATE`. See `docs/EGRESS.md`.
+
+## `--diagnose RUN_ID` - the newest failure bundle
+
+```console
+$ consent-signup --diagnose run-1
+bundle  .runs/run-1/diagnostics/verify-20261204T103000Z.zip
+folder  .runs/run-1/diagnostics/verify-20261204T103000Z
+review every file before sharing: redaction is defence in depth, not a guarantee
+```
+
+Prints the newest archive for the run under `--runs-dir` (default `.runs`). It does not capture
+anything; the bundle is written when a step fails. A missing bundle is exit code `2` with
+`E-DIAGNOSTICS-NOT-FOUND`. See `docs/TROUBLESHOOTING.md`.
 
 ## Exit codes
 

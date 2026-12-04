@@ -406,3 +406,33 @@ def test_egress_json_is_parseable(tmp_path, capsys: pytest.CaptureFixture[str]) 
 def test_egress_missing_state_is_usage_error(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--egress", str(tmp_path / "none.json")]) == EXIT_USAGE
     assert "E-EGRESS-STATE" in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------- diagnostics
+
+
+def test_diagnose_prints_the_newest_bundle(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    from datetime import datetime, timezone
+
+    from consent_signup.diagnostics import Capture, write_bundle
+
+    bundle = write_bundle(
+        Capture(
+            run_id="run-1",
+            step="verify",
+            at=datetime(2026, 12, 4, 10, 0, tzinfo=timezone.utc),
+        ),
+        tmp_path,
+    )
+
+    assert main(["--diagnose", "run-1", "--runs-dir", str(tmp_path)]) == EXIT_OK
+    out = capsys.readouterr().out
+    assert str(bundle.archive) in out
+    assert "review every file" in out
+
+
+def test_diagnose_without_a_bundle_is_usage_error(
+    tmp_path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--diagnose", "missing", "--runs-dir", str(tmp_path)]) == EXIT_USAGE
+    assert "E-DIAGNOSTICS-NOT-FOUND" in capsys.readouterr().err

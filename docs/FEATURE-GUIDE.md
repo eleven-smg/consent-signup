@@ -313,6 +313,23 @@ See `docs/PROFILES.md`.
 
 See `docs/VAULTS.md`.
 
+## Failure diagnostics bundle
+
+`consent_signup.diagnostics` writes five files into
+`.runs/<run_id>/diagnostics/<step>-<timestamp>/` and zips them:
+
+- `screen.png` - the viewport, downscaled to at most 1600 px wide when Pillow is available;
+- `dom.html` - every `input`/`textarea` value blanked, the fields kept, text and attributes
+  redacted;
+- `console.txt` - the last 200 console lines, redacted;
+- `meta.json` - URL with the query string stripped, step, state, selector and browser versions,
+  viewport, timestamp and the last 20 events;
+- `README.txt` - what each file is and a review-before-sharing reminder.
+
+A screenshot failure is recorded (`screen: "raw"` or `"unavailable"`) and never turns a run failure
+into a crash. The bundle is refused above 10 MB and is never uploaded. `--diagnose RUN_ID` prints
+the newest archive. See `docs/TROUBLESHOOTING.md`.
+
 ## Notifications (opt-in)
 
 `consent_signup.notify` sends one Telegram or Discord message per run event; `notify.mode` is `off`
@@ -360,9 +377,9 @@ See `docs/CLI.md`.
 
 ## Repository plumbing
 
-- **Tests:** 270 collected, 268 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 283 collected, 281 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 16 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 17 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 44 issues generated from `issues/backlog.json` with
@@ -370,7 +387,7 @@ See `docs/CLI.md`.
 
 ```console
 $ pytest -q
-268 passed, 2 skipped
+281 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -389,7 +406,7 @@ page never claims more than the repository can do.
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
 | Onboarding and email-in-use rotation | #40, #42 |
-| Unattended mode, workers, diagnostics | #43, #44, #45 |
+| Unattended mode, workers | #43, #44 |
 | Account visibility check and warm-up | #47, #48 |
 
 ## Where to look next

@@ -39,6 +39,7 @@ from .accounts import (
     AccountStore,
     masked_rows,
 )
+from .diagnostics import DiagnosticsError, find_bundle
 from .egress import DEFAULT_STATE_FILE, Allocation, EgressError
 from .export import ExportError, export_run
 from .passwords import KeyringStore, PasswordError
@@ -130,6 +131,11 @@ def build_parser() -> argparse.ArgumentParser:
         const=DEFAULT_STATE_FILE,
         metavar="PATH",
         help=f"print the proxy plan, account -> proxy label (default: {DEFAULT_STATE_FILE})",
+    )
+    parser.add_argument(
+        "--diagnose",
+        metavar="RUN_ID",
+        help="print the newest diagnostics bundle for a run and where it lives",
     )
     parser.add_argument(
         "--json",
@@ -345,6 +351,19 @@ def usernames_report(path: Path, *, as_json: bool = False) -> int:
         account = f"  {row['account']}" if row["account"] else ""
         source = f"  {row['source']}" if row["source"] else ""
         print(f"  {row['status']:<9} {row['username']}{account}{source}")
+    return EXIT_OK
+
+
+def diagnose(run_id: str, runs_dir: Path) -> int:
+    try:
+        archive = find_bundle(runs_dir, run_id)
+    except DiagnosticsError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    print(f"bundle  {archive}")
+    print(f"folder  {archive.with_suffix('')}")
+    print("review every file before sharing: redaction is defence in depth, not a guarantee")
     return EXIT_OK
 
 
@@ -567,6 +586,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.egress:
         return egress_report(Path(args.egress), as_json=args.json)
+
+    if args.diagnose:
+        return diagnose(args.diagnose, Path(args.runs_dir))
 
     accounts_path = Path(args.accounts or DEFAULT_ACCOUNTS)
 

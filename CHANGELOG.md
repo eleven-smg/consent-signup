@@ -41,6 +41,9 @@ versions follow [SemVer](https://semver.org/).
 - `--accounts`, `--export` and `--reveal` CLI commands, documented in `docs/CLI.md`.
 - `--profile-preview` CLI command: print a deterministic local profile without writing anything.
 - `--egress` CLI command: masked `account -> proxy label` view of the saved plan.
+- `--diagnose RUN_ID` CLI command: print the newest failure bundle and its folder.
+- `consent_signup.diagnostics`: a five-file failure bundle (screenshot, blanked DOM, redacted
+  console, metadata, README) with a query-stripped URL, a 10 MB cap and no upload (#45).
 - `consent_signup.notify`: opt-in Telegram or Discord messages for started, failed, waiting and
   finished, with keyring-only credentials, a redacted and masked payload, three bounded attempts,
   `retry_after` on a 429, and no inbound path at all (#46).

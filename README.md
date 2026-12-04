@@ -68,7 +68,7 @@ transitions: idle -> running
   that masks itself in `str()` and `repr()`.
 - `consent_signup.cli` — `--dry-run`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
   `--usernames <usernames.txt>`, `--accounts [path]`, `--export`, `--reveal`,
-  `--profile-preview <seed>`, `--egress`, `--json`, `--strict`, and a documented exit-code contract
+  `--profile-preview <seed>`, `--egress`, `--diagnose`, `--json`, `--strict`, and a documented exit-code contract
   ([docs/CLI.md](docs/CLI.md)).
 - `consent_signup.vault` — a file-backed email queue with an atomic sidecar, expiring reservations, a
   lock file and bounded alias generation ([docs/VAULTS.md](docs/VAULTS.md)).
@@ -83,6 +83,8 @@ transitions: idle -> running
   with skip and regenerate per field ([docs/PROFILES.md](docs/PROFILES.md)).
 - `consent_signup.totp` — optional 2FA, off by default, with a locally generated secret,
   RFC 6238 codes and keyring-only storage ([docs/VAULTS.md](docs/VAULTS.md)).
+- `consent_signup.diagnostics` — a local five-file failure bundle with a blanked DOM and a
+  10 MB cap ([docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md)).
 - `consent_signup.notify` — opt-in Telegram or Discord messages for run events, with keyring-only
   credentials and a redacted payload, and no inbound path ([docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md)).
 - `consent_signup.egress` — a direct/proxy switch and a sticky, saveable account-to-proxy plan
@@ -90,7 +92,7 @@ transitions: idle -> running
 - `consent_signup.export` — a redacted `export.jsonl` per run whose lines are re-scanned before
   anything is written ([docs/CLI.md](docs/CLI.md)).
 
-268 tests, no network, no browser: `pytest -q`.
+281 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in
