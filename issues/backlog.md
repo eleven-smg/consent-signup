@@ -51,7 +51,7 @@ already taken, the title is matched instead, so a re-run never duplicates an iss
 | #45 | Failure diagnostics: screenshot, DOM snapshot and a redacted log bundle | M3 — hardening and community | `area/observability` `area/testing` `type/feature` `milestone/m3` |
 | #46 | Optional Telegram or Discord notifications for run events | M3 — hardening and community | `area/observability` `type/feature` `milestone/m3` |
 | #47 | Account visibility check: search ban, suggestion ban, ghost ban, reply deboosting, with a score | M3 — hardening and community | `area/accounts` `area/observability` `type/feature` `milestone/m3` |
-| #48 | Warm-up plan after creation: staged, operator-approved, with daily caps | M3 — hardening and community | `area/accounts` `area/identity` `type/feature` `milestone/m3` |
+| #48 | Warm-up plan after creation: optional, operator-sourced follows and likes, min/max counts and daily caps | M3 — hardening and community | `area/accounts` `area/identity` `type/feature` `milestone/m3` |
 
 ---
 
@@ -852,7 +852,7 @@ Gmail inbox, and the operator takes over exactly one step in the middle without 
 | Failure diagnostics bundle | #45 |
 | Telegram or Discord notifications | #46 |
 | Account visibility check and score | #47 |
-| Warm-up plan with daily caps | #48 |
+| Warm-up plan with operator-sourced targets and caps | #48 |
 
 Definition of done gains: one account created end to end, recorded with a credential reference,
 profile complete, health checked, and a warm-up stage queued — with every optional step either
@@ -2034,69 +2034,172 @@ never "banned", and keep `unknown` distinct from both.
 Search-visible is not the same as reachable: a post can pass search and still be ranked down. That is
 out of scope here, because measuring ranking needs data this tool does not have.
 
-## #48 — Warm-up plan after creation: staged, operator-approved, with daily caps
+## #48 — Warm-up plan after creation: optional, operator-sourced follows and likes, min/max counts and daily caps
 
 **Milestone:** M3 — hardening and community  
 **Labels:** `area/accounts`, `area/identity`, `type/feature`, `milestone/m3`
 
 ## Context
 
-The requirement: after an account is created, a warm-up phase runs for it.
+Warm-up is **optional**. The operator may decide that an account should not follow or like anything,
+and the whole phase can be skipped without marking the account incomplete.
 
-Warm-up is a real practice — a new account that immediately behaves like a bot gets limited. It is
-also the point where an assistant turns into an engagement farm if the tool chooses targets and acts
-on its own. This issue keeps the pacing and drops the farm.
+When it does run, the operator defines both the **source** and the **count**. The tool never discovers
+targets on its own: every follow comes from a pool the operator saved, a list X showed during signup,
+the public following list of a reference account the operator names, or the operator's own earlier
+accounts. Every like comes from a feed surface the operator enabled. Randomness only chooses *within*
+that operator-defined set.
+
+This is the difference between a fenced warm-up and an engagement bot: the fence is the operator's,
+and the tool cannot widen it.
 
 ## Task
 
-1. **Plan file** `data/warmup.plan.json` (shipped default, editable):
+1. **Mode.** `warmup.mode: "off" | "ask" | "auto"`, default `"ask"`.
+   - `off`: never follows, never likes; the account still completes.
+   - `ask`: shows the resolved plan — sources, counts and the exact targets — and waits for approval.
+   - `auto`: uses the saved plan and one approval per day/stage, not per action. A changed source,
+     count or target pool invalidates that approval.
+
+2. **Shared count object** for follows and likes:
 
    ```json
-   { "stages": [
-       {"day": 0, "actions": ["complete-profile"], "max": 1},
-       {"day": 1, "actions": ["browse-feed"], "minutes": 5},
-       {"day": 2, "actions": ["follow-approved"], "max": 3},
-       {"day": 3, "actions": ["like-approved"], "max": 5},
-       {"day": 7, "actions": ["browse-feed"], "minutes": 10}
-   ] }
+   { "count": { "mode": "range", "min": 1, "max": 5 } }
+   { "count": { "mode": "choices", "choices": [1, 3, 5, 7] } }
+   { "count": { "mode": "fixed", "value": 5 } }
    ```
 
-2. **Operator approves targets.** The tool never chooses who to follow or what to like on its own.
-   It reads `data/warmup-targets.txt` (one handle per line) or shows a candidate list drawn from
-   accounts the operator already follows elsewhere; either way it performs the action only after an
-   explicit approval for that batch. If no target list exists, the follow and like stages are
-   **skipped**, not failed, and the run says so.
+   `range` picks a uniform integer between `min` and `max` inclusive. `choices` picks one value from
+   the list. `fixed` uses exactly that number. `0` means the stage is skipped, not failed.
 
-3. **Caps are hard.** Daily follow ≤ 3, like ≤ 5, total actions ≤ 20, no repeats, no DMs, no posts.
-   A cap breach is refused before the action, not after.
+3. **Follow sources.** All optional, all operator-defined:
 
-4. **Gate on health.** Start only if the health score (#47) is `ok` or `good`; `poor` requires an
-   operator override; `suspended` refuses.
+   ```json
+   {
+     "follows": {
+       "enabled": true,
+       "count": {"mode": "range", "min": 1, "max": 5},
+       "total_max": 30,
+       "sources": {
+         "saved_pool": {"enabled": true, "path": "data/warmup-follows.txt"},
+         "signup_suggestions": {"enabled": true},
+         "reference_accounts": {"enabled": false, "handles": ["@model"], "max_per_reference": 50},
+         "previous_accounts": {"enabled": false, "max_accounts": 3},
+         "manual": {"enabled": true}
+       },
+       "mix": "any"
+     }
+   }
+   ```
 
-5. **Stage tracking.** `warmup_stage` and `warmup_history` live in the account record (#37). A
-   restart continues at the next uncompleted action, never replays one.
+   - `saved_pool`: one handle per line, `#` comments, trimmed, deduped.
+   - `signup_suggestions`: handles captured from the recommendation screen during onboarding. If the
+     operator skipped that screen, the source is empty and is skipped with a notice.
+   - `reference_accounts`: read the **public** following list of the named model accounts, sample up
+     to `max_per_reference` from the first few pages, and never follow the reference account itself.
+     A private following list is `E-WARMUP-REFERENCE-PRIVATE`, not a silent empty result.
+   - `previous_accounts`: the following list of accounts already in the account record, only those
+     with a valid saved session, sampled across at most `max_accounts`.
+   - `manual`: the operator pastes or selects handles at approval time.
+   - `mix`: `"any"` unions the enabled sources and shuffles; an object of weights
+     (`{"saved_pool": 2, "reference_accounts": 1}`) biases the draw.
 
-6. **Stop conditions.** Challenge, suspension, rate limit, or an unknown page → pause and notify
-   (#46). No automatic resume after a 24-hour gap without the operator.
+4. **Like sources.** Same rule: only surfaces the operator enabled.
 
-7. **CLI.** `--warmup` shows the next stage and asks for approval; `--warmup --all` lists every
-   account's stage.
+   ```json
+   {
+     "likes": {
+       "enabled": true,
+       "count": {"mode": "choices", "choices": [1, 3, 5, 7]},
+       "total_max": 100,
+       "pick": {"mode": "first_n"},
+       "sources": {
+         "home_first": true,
+         "home_refresh": true,
+         "home_after_follow": true,
+         "search_keywords": {"enabled": false, "keywords": []},
+         "approved_profiles": true,
+         "mix": "any"
+       }
+     }
+   }
+   ```
+
+   - `home_first`: the home timeline as first loaded.
+   - `home_refresh`: after one explicit refresh.
+   - `home_after_follow`: home refreshed after the follow stage; only available when follows ran.
+   - `search_keywords`: one or more operator keywords; only posts returned for those keywords, at most
+     two pages each.
+   - `approved_profiles`: profiles of accounts followed in this plan, or handles listed in
+     `data/warmup-like-profiles.txt`.
+   - `mix`: sample across the enabled sources.
+
+   **Pick modes:** `first_n` takes the first N eligible items in load order; `random_n` takes N
+   distinct items uniformly; `positions` takes only the 1-based positions listed, for example
+   `{"mode": "positions", "positions": [1, 3, 5, 7]}`.
+
+   **Eligibility:** original posts by default; no replies, reposts, quotes, ads, promoted posts, the
+   account's own posts, or anything already liked. Sensitive media is excluded unless
+   `likes.allow_sensitive` is true.
+
+5. **No invented targets.** A follow must appear in at least one enabled source. A like must come from
+   an enabled surface. There is no keyword-to-follow path and no "find similar accounts" path.
+
+6. **Randomness.** Every choice is seeded from `account_id`, day, stage and a recorded nonce. The
+   resolved list, the seed and the source of each target are written to the account record (#37) and
+   the run log. Uniform selection; no weighting by follower count or engagement.
+
+7. **Approval.** `warmup.approval: "batch" | "per_action"`, default `"batch"`. A batch shows the
+   resolved handles/posts, their source and the count, and waits. `per_action` pauses before each
+   follow or like. `auto` still needs one approval per day/stage. There is no `"none"` value: no
+   action without an approval record.
+
+8. **Caps are hard.** Per account per day: follows ≤ 20, likes ≤ 50, total actions ≤ 75. A configured
+   min/max above the ceiling is refused with `E-WARMUP-CAP` before anything runs. Daily counters reset
+   at local midnight, jittered. No background scheduler; `--warmup --due` lists what is ready now.
+
+9. **Skipping is success.** `--no-warmup` skips the account. `enabled: false`, a zero count, or every
+   source empty marks the stage `skipped` with a reason. It never marks the account failed.
+
+10. **Health gate.** Start only if the visibility result (#47) is `good` or `ok`; `poor` requires an
+    operator override; `suspended` or `logged-out` refuses.
+
+11. **Stage tracking.** `warmup_stage`, `warmup_history` and daily counters live in the account record
+    (#37). A restart continues at the next uncompleted action and never replays one.
+
+12. **CLI.** `--warmup` shows due stages and the resolved plan and asks for approval;
+    `--warmup --account <id>` for one account; `--warmup --dry-run` shows counts, sources and targets
+    without acting; `--no-warmup` skips.
 
 ## Acceptance criteria
 
+- [ ] `off` and `--no-warmup` perform no follow or like action (test)
+- [ ] A zero count and an empty source set mark the stage `skipped`, not failed (test)
+- [ ] `range` is uniform inside `min`/`max`; `choices` only returns listed values; `fixed` is exact
+      (property tests)
+- [ ] `first_n`, `random_n` and `positions` select the documented items (fixture tests)
+- [ ] A follow cannot come from outside the enabled sources (test with a decoy handle)
+- [ ] A like cannot come from an unenabled surface (test with a fixture page set)
+- [ ] A private reference following list raises `E-WARMUP-REFERENCE-PRIVATE` (test)
+- [ ] The reference account itself is never followed (test)
+- [ ] Replies, reposts, ads, own posts and already-liked posts are excluded (fixture tests)
+- [ ] Sensitive media is excluded by default (fixture test)
 - [ ] No follow or like happens without an approval record (test)
-- [ ] Daily caps are enforced before the action (test)
-- [ ] A suspended account cannot start warm-up (test)
-- [ ] `poor` requires an override flag (test)
-- [ ] Stage survives a restart and never repeats an action (test)
-- [ ] No post, DM or repost code path exists (grep test)
-- [ ] `docs/WARMUP.md` documents the plan, the caps and the approval model
+- [ ] A changed source or count invalidates the saved `auto` approval (test)
+- [ ] The daily ceiling refuses an oversized plan before acting (test)
+- [ ] The same seed produces the same resolved list (test)
+- [ ] The stage survives a restart and never repeats an action (test)
+- [ ] No post, DM, repost or quote path exists (grep test)
+- [ ] `docs/WARMUP.md` documents every source, pick mode, cap and the approval model
 
 ## Hints
 
-Warm-up is pacing. The moment the tool picks strangers to follow or like without being asked, it
-is an engagement bot with a friendly name, and the repository's own safety page says no. Operator-
-supplied targets keep the decision with the person; a missing list means the step is skipped.
+"Follow a random number between 1 and 5" is a count, not a licence to find strangers. The pool is
+still the operator's: saved handles, signup suggestions, a named model account's public following
+list, or the operator's own earlier accounts.
 
-Keep the default plan boring: profile, browsing, a handful of approved actions. Boring is the point.
+`home_first`, `home_refresh` and `home_after_follow` are three different snapshots of the same feed.
+Record which one was used, because "why did it like that post" should have an answer.
+
+A missing source is not an error. Skip it, say so, and continue with the sources that remain.
 

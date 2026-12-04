@@ -55,13 +55,17 @@ versions follow [SemVer](https://semver.org/).
 - **"Shadowban" is a colloquial label, not a status.** The check is called a **visibility check** and
   reports `clear`, `restricted` or `unknown` for search, suggestion, ghost and reply-deboosting
   signals, with confirmation before a restriction is published (#47).
-- **Warm-up is in scope as a schedule**, not an engagement bot: operator-approved targets, daily
-  caps, no posts. If no target list exists, the follow and like stages are skipped, not failed
-  (#48). The permanent out-of-scope list in `docs/ROADMAP.md` was rewritten to match.
+- **Warm-up is in scope as a schedule**, not an engagement bot. The operator enables the sources and
+  sets a min/max count; the tool chooses only inside that pool, within daily caps, and only after an
+  approval record. It never discovers targets on its own. A zero count, an empty pool or
+  `--no-warmup` skips the stage, and skipping is a success (#48). The permanent out-of-scope list in
+  `docs/ROADMAP.md` was rewritten to match.
 
 ### Security
 
 - Secret scanning (gitleaks) and `detect-private-key` run before every commit and in CI.
+- The gitleaks allowlist pins the fixed fake values used by older revisions of `tests/test_redact.py`,
+  so a full-history scan passes. The pins are exact strings; a real key still fails.
 
 ### Fixed
 

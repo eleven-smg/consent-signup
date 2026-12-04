@@ -66,7 +66,7 @@ Goal: the project is safe to accept pull requests into.
 - [ ] Failure diagnostics bundle — #45
 - [ ] Telegram or Discord notifications — #46
 - [ ] Account visibility check: search, suggestion, ghost and deboosting — #47
-- [ ] Warm-up plan with daily caps — #48
+- [ ] Warm-up plan with operator-sourced targets and caps — #48
 
 **Exit criteria:** green CI on a fresh clone; three outside contributors merged; no `p0` open.
 
