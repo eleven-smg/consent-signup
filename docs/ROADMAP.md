@@ -24,7 +24,8 @@ typing and the operator making every decision.
 
 - [ ] Prelim feature set, tracked in #24
 - [x] Run state machine with checkpoints — #2
-- [ ] Step map with take-over and resume — #6
+- [ ] Step map with take-over and resume — #6 (offline classifier and rehearsal landed; the visible
+  driver waits on #14)
 - [x] Redacting logger — #10
 - [ ] Email adapter interface + IMAP adapter — #17
 - [ ] OTP retrieval with expiry and bounded polling — #18
@@ -38,7 +39,8 @@ typing and the operator making every decision.
 - [ ] Plus-alias / dot-streak generation wired into a run — #28 (generator and vault hand-off landed)
 - [x] Username vault with taken-name skipping — #29
 - [x] Username generation from a base name — #30
-- [ ] Single tested source of truth for selectors — #14
+- [ ] Single tested source of truth for selectors — #14 (one 15-entry checklist landed, all
+  unverified; values are recorded on a live page)
 - [ ] Bounded waits replace every sleep — #15
 - [ ] Per-run session isolation — #16
 - [x] Account record with a credential reference — #37

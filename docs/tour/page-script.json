@@ -1,0 +1,46 @@
+{
+  "observations": [
+    {
+      "step": "email",
+      "url": "https://example.test/",
+      "title": "Example",
+      "text": "Happening now. Sign in or create account."
+    },
+    {
+      "step": "captcha",
+      "url": "https://example.test/",
+      "title": "Example",
+      "text": "Verify you are human to continue."
+    },
+    {
+      "step": "captcha",
+      "url": "https://example.test/",
+      "title": "Example",
+      "text": "Sign in or create account."
+    },
+    {
+      "step": "signup",
+      "url": "https://example.test/i/flow/signup",
+      "title": "Create your account",
+      "text": "Create your account. Phone, email, or username."
+    },
+    {
+      "step": "verify",
+      "url": "https://example.test/verify",
+      "title": "Confirm your email",
+      "text": "Enter the code. Check your email."
+    },
+    {
+      "step": "profile",
+      "url": "https://example.test/settings/profile",
+      "title": "Profile",
+      "text": "Edit profile. Add your bio."
+    },
+    {
+      "step": "review",
+      "url": "https://example.test/home",
+      "title": "Home",
+      "text": "For you."
+    }
+  ]
+}

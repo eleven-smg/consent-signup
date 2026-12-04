@@ -1,0 +1,145 @@
+"""``consent-browser``: name a page state, check the selector list, rehearse the step map.
+
+This tool never opens a browser. It is the offline half of the visible browser layer: the state
+classifier (#6), the selector checklist (#14) and a scripted walk that proves take-over and
+resume. ``drive`` exists only to refuse, so nobody mistakes the rehearsal for a live run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from ..state import STEPS
+from .errors import E_BROWSER_SCRIPT, BrowserError
+from .pages import PageSignal, classify, render_verdict
+from .rehearse import (
+    STEP_ACTIONS,
+    RehearsalScript,
+    refuse_live_drive,
+    render_report,
+    run_rehearsal,
+)
+from .selectors import SELECTORS, ready_count, selectors_for
+
+EXIT_OK = 0
+EXIT_USAGE = 2
+EXIT_REFUSED = 3
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="consent-browser",
+        description="Inspect the step map and page states. It never opens a browser.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    steps = sub.add_parser("steps", help="print the step map and the selector checklist")
+    steps.add_argument("--json", action="store_true")
+
+    classify_cmd = sub.add_parser("classify", help="name the state of one page signal")
+    classify_cmd.add_argument("path", nargs="?", default="-", help="JSON file, or - for stdin")
+    classify_cmd.add_argument("--json", action="store_true")
+
+    rehearse = sub.add_parser("rehearse", help="walk a scripted page sequence")
+    rehearse.add_argument("path", help="rehearsal script JSON")
+    rehearse.add_argument("--json", action="store_true")
+
+    sub.add_parser("drive", help="refuse: the live driver is not built (#6/#14)")
+    return parser
+
+
+def _read_json(path: str) -> Any:
+    try:
+        text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise BrowserError(f"no such file: {path}", code=E_BROWSER_SCRIPT) from exc
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise BrowserError(f"not valid JSON: {exc}", code=E_BROWSER_SCRIPT) from exc
+
+
+def _steps(args: argparse.Namespace) -> int:
+    if args.json:
+        payload = {
+            "steps": [
+                {
+                    "step": step,
+                    "action": STEP_ACTIONS[step],
+                    "selectors": [item.to_dict() for item in selectors_for(step)],
+                }
+                for step in STEPS
+            ],
+            "ready": ready_count()[0],
+            "total": ready_count()[1],
+        }
+        print(json.dumps(payload, indent=2, sort_keys=True))
+        return EXIT_OK
+
+    print(f"{'step':<8} {'selectors':>9} {'verified':>8}  action")
+    for step in STEPS:
+        items = selectors_for(step)
+        verified = sum(1 for item in items if item.ready)
+        print(f"{step:<8} {len(items):>9} {verified:>8}  {STEP_ACTIONS[step]}")
+    ready, total = ready_count()
+    print()
+    print(f"selectors: {ready} of {total} verified")
+    for item in SELECTORS:
+        if not item.ready:
+            print(f"  unverified  {item.step:<8} {item.name:<16} {item.description}")
+    print("a live drive is refused until every selector is recorded on a real page (#14)")
+    return EXIT_OK
+
+
+def _classify(args: argparse.Namespace) -> int:
+    try:
+        signal = PageSignal.from_dict(_read_json(args.path))
+    except (ValueError, BrowserError) as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    verdict = classify(signal)
+    if args.json:
+        print(json.dumps(verdict.to_dict(), sort_keys=True))
+    else:
+        print(render_verdict(verdict))
+    return EXIT_REFUSED if (verdict.needs_takeover or verdict.is_unknown) else EXIT_OK
+
+
+def _rehearse(args: argparse.Namespace) -> int:
+    try:
+        script = RehearsalScript.from_dict(_read_json(args.path))
+    except (ValueError, BrowserError) as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    report = run_rehearsal(script)
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2, sort_keys=True))
+    else:
+        print(render_report(report))
+    return EXIT_OK if report.ok else EXIT_REFUSED
+
+
+def _drive() -> int:
+    print(refuse_live_drive(), file=sys.stderr)
+    return EXIT_REFUSED
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    if args.command == "steps":
+        return _steps(args)
+    if args.command == "classify":
+        return _classify(args)
+    if args.command == "rehearse":
+        return _rehearse(args)
+    return _drive()
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

@@ -1,0 +1,131 @@
+# Browser layer - the offline half
+
+The product's job is to drive a **visible** browser while a human watches. That layer is not
+built yet (#6). What is built is the part that can be tested without a page: naming the state of
+a page from what it says, keeping one checklist of selectors, and rehearsing the step map so the
+take-over rule is proven before any click exists.
+
+The rule behind all of it: **state is never inferred from a screenshot or a sleep.** A page
+reports a URL, a title and some visible text. Those three signals are classified into one named
+state. If nothing matches, the state is `unknown` and the walk stops; it never guesses.
+
+## What works today
+
+```console
+$ consent-browser steps
+step     selectors verified  action
+email            2        0  fill the address field and continue
+captcha          2        0  hand the page to the operator, then confirm it is clear
+signup           4        0  fill the reviewed fields and submit on request
+verify           2        0  retrieve the code and let the operator paste it
+profile          4        0  apply the optional photo, name and bio
+review           1        0  summarise what was created
+
+selectors: 0 of 15 verified
+  unverified  email    email_input      the address field the operator's inbox feeds
+  ...
+a live drive is refused until every selector is recorded on a real page (#14)
+```
+
+`consent-browser` never opens a browser. It has three working commands and one that refuses:
+
+| Command | What it does | Exit |
+| --- | --- | --- |
+| `steps [--json]` | the step map, the selector checklist and how many are verified | `0` |
+| `classify FILE` | name the state of one page signal (`-` reads stdin) | `0` known, `3` take-over or unknown |
+| `rehearse FILE [--json]` | walk a scripted page sequence, including a take-over | `0` complete, `3` stopped |
+| `drive` | refuses with `E-BROWSER-NO-DRIVER`; there is no live driver yet | `3` |
+
+## The states
+
+| State | Example marker | Take-over? |
+| --- | --- | --- |
+| `challenge` | "verify you are human", "unusual activity", "captcha" | yes |
+| `checkpoint` | "verify your identity", "enter your phone number to continue" | yes |
+| `rate-limited` | "too many requests", "try again later" | yes |
+| `verify-code` | "enter the code", "check your email" | no |
+| `signup-form` | "create your account", "phone, email, or username" | no |
+| `profile-form` | "edit profile", "add your bio" | no |
+| `login-form` | "sign in to", "forgot password" | no |
+| `logged-in` | the URL is `/home`, `/explore`, `/notifications` or `/messages` | no |
+| `logged-out` | "sign in", "create account", "happening now" | no |
+| `unknown` | nothing matched | stop |
+
+The take-over rules are checked **first**, so a challenge drawn over a logged-in page is still a
+challenge. A take-over is a pause, not an error: the operator finishes the page, then resumes.
+
+## The selector checklist (#14)
+
+`src/consent_signup/browser/selectors.py` is the single list of elements the step map needs: 15 of
+them, from the email field to the signed-in marker that ends the run. Every one starts **unset and
+unverified**. The value is recorded from a real, visible page during the #14 live pass, and only
+then does `verified` become true.
+
+A selector cannot claim verification without a value. A live driver calls `require_ready(step)`
+and is refused if any selector for that step is still unverified. That is why a guess can never
+quietly become automation.
+
+## Rehearsing the take-over
+
+A rehearsal script is an ordered list of observations. Each one says which step was next and what
+the page said. The walk classifies it and then:
+
+- a take-over state **pauses** at that step; the next observation must show the operator cleared
+  the page, otherwise the walk refuses to retry through it;
+- `unknown` stops the walk;
+- a normal state marks the step done and moves on;
+- the walk only succeeds when every step was reached and the last page is `logged-in`.
+
+`docs/tour/page-script.json` is a complete example with a challenge at the CAPTCHA step:
+
+```console
+$ consent-browser rehearse docs/tour/page-script.json
+ok    email    logged-out    a public landing page is on screen
+pause captcha  challenge     a human challenge is on screen
+      take over: hand the page to the operator, then confirm it is clear; the tool will not solve it
+ok    captcha  logged-out    a public landing page is on screen
+ok    signup   signup-form   the account creation form is on screen
+ok    verify   verify-code   a code is being requested or checked
+ok    profile  profile-form  the profile editor is on screen
+ok    review   logged-in     the session is inside the signed-in app
+walk complete: 6 steps, final state logged-in
+selectors: 0 of 15 verified; a live drive is refused until #14 (rehearsal uses names only)
+```
+
+Two challenges in a row at the same step stop the walk with "refusing to retry through a
+challenge". That is the rule the live driver will inherit.
+
+The script format:
+
+```json
+{
+  "observations": [
+    {"step": "email", "url": "https://example.test/", "text": "Happening now. Sign in."},
+    {"step": "captcha", "text": "Verify you are human"},
+    {"step": "captcha", "text": "Sign in. Create account."}
+  ]
+}
+```
+
+`step` must be one of `email`, `captcha`, `signup`, `verify`, `profile`, `review`, and the order
+may only move forward. `url`, `title` and `text` are optional, but at least one is required.
+
+## What it does not do
+
+- No browser is launched, no page is loaded, no element is clicked.
+- No selector is verified, so `drive` refuses. The visible Playwright driver is #6.
+- No CAPTCHA is detected on a live page or solved, ever.
+- No credentials, codes or cookies are read or stored.
+
+## Tests
+
+```console
+$ pytest tests/test_browser.py -q
+37 passed
+```
+
+The suite covers every state and the ordering that makes a challenge win over a logged-in URL,
+the `unknown` result, signal validation, the selector checklist and its refusal, the verified-
+without-a-value guard, a clean walk, a pause and resume, a repeated challenge, an unknown page, a
+script that ends outside the app, a missing step, a backwards script, JSON round-tripping and the
+CLI exit codes.

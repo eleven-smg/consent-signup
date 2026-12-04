@@ -99,8 +99,11 @@ transitions: idle -> running
 - `consent_signup.warmup` — `consent-warmup`, a deterministic day-by-day follow/like budget with
   hard session ceilings, rest days and per-account jitter, plus a state file, resume rule and
   budget-enforcing runner core ([docs/WARMUP.md](docs/WARMUP.md)).
+- `consent_signup.browser` — `consent-browser`, the offline half of the visible browser layer: a
+  page-state classifier, one unverified selector checklist and a scripted step-map rehearsal with
+  take-over and resume. It never opens a browser ([docs/BROWSER.md](docs/BROWSER.md)).
 
-336 tests, no network, no browser: `pytest -q`.
+373 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

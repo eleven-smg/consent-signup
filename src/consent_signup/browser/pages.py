@@ -1,0 +1,241 @@
+"""Turn what a page *says* into one explicit state (#6, #14).
+
+The rule of this project is that "what is happening" is never inferred from a screenshot or
+from a sleep. A page is a URL, a title and some visible text; those three signals are enough to
+name the state and to decide whether the operator must take over. The classifier is pure, so it
+is fully tested without a browser.
+
+The live Playwright driver that supplies the signals is not built yet (#6). This module is the
+contract it will implement, and ``consent-browser rehearse`` exercises it today.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any
+
+
+class PageState(str, Enum):
+    """The small set of states a signup page may be in."""
+
+    UNKNOWN = "unknown"
+    LOGGED_OUT = "logged-out"
+    LOGIN_FORM = "login-form"
+    SIGNUP_FORM = "signup-form"
+    VERIFY_CODE = "verify-code"
+    PROFILE_FORM = "profile-form"
+    CHALLENGE = "challenge"
+    CHECKPOINT = "checkpoint"
+    RATE_LIMITED = "rate-limited"
+    LOGGED_IN = "logged-in"
+
+
+#: States that always hand the page to the operator. The tool never solves one.
+TAKEOVER_STATES: frozenset[PageState] = frozenset(
+    {PageState.CHALLENGE, PageState.CHECKPOINT, PageState.RATE_LIMITED}
+)
+
+
+@dataclass(frozen=True)
+class PageSignal:
+    """The three things a page can tell us without guessing."""
+
+    url: str = ""
+    title: str = ""
+    text: str = ""
+
+    def __post_init__(self) -> None:
+        if not (self.url.strip() or self.title.strip() or self.text.strip()):
+            raise ValueError("a page signal needs a url, a title or some text")
+
+    def to_dict(self) -> dict[str, str]:
+        return {"url": self.url, "title": self.title, "text": self.text}
+
+    @classmethod
+    def from_dict(cls, payload: Any) -> PageSignal:
+        if not isinstance(payload, dict):
+            raise ValueError("a page signal must be an object")
+        values = {key: payload.get(key, "") for key in ("url", "title", "text")}
+        if any(not isinstance(value, str) for value in values.values()):
+            raise ValueError("url, title and text must be strings")
+        return cls(url=values["url"], title=values["title"], text=values["text"])
+
+
+@dataclass(frozen=True)
+class Rule:
+    """One ordered marker: a state, the phrases that prove it, and where to look."""
+
+    state: PageState
+    phrases: tuple[str, ...]
+    where: str
+    reason: str
+
+    def haystack(self, signal: PageSignal) -> str:
+        if self.where == "url":
+            return signal.url.lower()
+        if self.where == "text":
+            return f"{signal.title}\n{signal.text}".lower()
+        return f"{signal.url}\n{signal.title}\n{signal.text}".lower()
+
+
+#: Ordered from "stop now" to "normal". A challenge drawn over a logged-in page must win, so
+#: the take-over rules come first and every rule is checked in order.
+RULES: tuple[Rule, ...] = (
+    Rule(
+        PageState.CHECKPOINT,
+        (
+            "verify your identity",
+            "confirm your identity",
+            "identity verification",
+            "enter your phone number to continue",
+            "we need to confirm it",
+        ),
+        "text",
+        "an identity checkpoint is on screen",
+    ),
+    Rule(
+        PageState.CHALLENGE,
+        (
+            "verify you are human",
+            "confirm you are human",
+            "not a robot",
+            "unusual activity",
+            "security challenge",
+            "arkose",
+            "captcha",
+        ),
+        "any",
+        "a human challenge is on screen",
+    ),
+    Rule(
+        PageState.RATE_LIMITED,
+        (
+            "rate limit",
+            "too many requests",
+            "try again later",
+            "temporarily limited",
+            "you are unable to",
+        ),
+        "any",
+        "the site is rate-limiting this session",
+    ),
+    Rule(
+        PageState.VERIFY_CODE,
+        (
+            "verification code",
+            "confirm your email",
+            "we sent you a code",
+            "enter the code",
+            "check your email",
+        ),
+        "text",
+        "a code is being requested or checked",
+    ),
+    Rule(
+        PageState.SIGNUP_FORM,
+        (
+            "create your account",
+            "phone, email, or username",
+            "date of birth",
+            "sign up for",
+        ),
+        "text",
+        "the account creation form is on screen",
+    ),
+    Rule(
+        PageState.PROFILE_FORM,
+        (
+            "edit profile",
+            "add a profile photo",
+            "add your bio",
+            "profile picture",
+        ),
+        "text",
+        "the profile editor is on screen",
+    ),
+    Rule(
+        PageState.LOGIN_FORM,
+        (
+            "sign in to",
+            "log in to",
+            "forgot password",
+            "enter your password",
+        ),
+        "text",
+        "a sign-in form is on screen",
+    ),
+    Rule(
+        PageState.LOGGED_IN,
+        ("/home", "/explore", "/notifications", "/messages"),
+        "url",
+        "the session is inside the signed-in app",
+    ),
+    Rule(
+        PageState.LOGGED_IN,
+        ("what is happening", "post something", "for you"),
+        "text",
+        "the signed-in home timeline is on screen",
+    ),
+    Rule(
+        PageState.LOGGED_OUT,
+        ("sign in", "log in", "create account", "happening now"),
+        "text",
+        "a public landing page is on screen",
+    ),
+)
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """What the page is, why, and whether the operator must step in."""
+
+    state: PageState
+    reason: str
+    marker: str = ""
+    where: str = ""
+
+    @property
+    def needs_takeover(self) -> bool:
+        return self.state in TAKEOVER_STATES
+
+    @property
+    def is_unknown(self) -> bool:
+        return self.state is PageState.UNKNOWN
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "state": self.state.value,
+            "reason": self.reason,
+            "marker": self.marker,
+            "where": self.where,
+            "takeover": self.needs_takeover,
+        }
+
+
+def classify(signal: PageSignal) -> Verdict:
+    """Name the page state. No rule matched is ``unknown``, never a guess."""
+    for rule in RULES:
+        haystack = rule.haystack(signal)
+        for phrase in rule.phrases:
+            if phrase in haystack:
+                return Verdict(
+                    state=rule.state,
+                    reason=rule.reason,
+                    marker=phrase,
+                    where=rule.where,
+                )
+    return Verdict(
+        state=PageState.UNKNOWN,
+        reason="no known marker matched; the operator must look at the page",
+    )
+
+
+def render_verdict(verdict: Verdict) -> str:
+    """One readable line, plus the take-over instruction when it applies."""
+    line = f"{verdict.state.value}  {verdict.reason}"
+    if verdict.marker:
+        line += f'  (matched "{verdict.marker}" in {verdict.where})'
+    if verdict.needs_takeover:
+        line += "\ntake over: finish this page by hand, then resume; the tool will not solve it"
+    return line

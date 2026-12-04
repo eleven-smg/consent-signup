@@ -439,11 +439,39 @@ day  follows  likes  total  browse  slots
 
 See `docs/WARMUP.md`.
 
+## Browser layer, offline half: `consent-browser`
+
+The visible browser layer itself is #6. What exists is the testable part: a page state named from
+what the page says, one checklist of selectors, and a scripted walk that proves take-over and
+resume.
+
+```console
+$ consent-browser steps
+step     selectors verified  action
+email            2        0  fill the address field and continue
+captcha          2        0  hand the page to the operator, then confirm it is clear
+...
+selectors: 0 of 15 verified
+a live drive is refused until every selector is recorded on a real page (#14)
+```
+
+- `consent-browser classify page.json` names the state of one page signal (`-` reads stdin). A
+  challenge, checkpoint or rate limit exits `3` and prints the take-over instruction.
+- `consent-browser rehearse docs/tour/page-script.json` walks the six steps, pauses at a
+  challenge, resumes when the next observation shows it cleared, and refuses a second challenge
+  at the same step instead of retrying through it.
+- `consent-browser drive` refuses with `E-BROWSER-NO-DRIVER`: no browser is launched, no selector
+  is verified, and a guess cannot become automation.
+- The selector checklist is 15 entries, all unverified until the #14 live pass; a selector cannot
+  claim verification without a value.
+
+See `docs/BROWSER.md`.
+
 ## Repository plumbing
 
-- **Tests:** 338 collected, 336 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 375 collected, 373 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 28 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 34 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -451,7 +479,7 @@ See `docs/WARMUP.md`.
 
 ```console
 $ pytest -q
-336 passed, 2 skipped
+373 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -459,8 +487,9 @@ All checks passed!
 
 ## Not built yet
 
-Nothing in the list below exists as running code. Each points at the issue that specifies it, so this
-page never claims more than the repository can do.
+Nothing in the list below is finished end to end. Each points at the issue that specifies it, so this
+page never claims more than the repository can do. Where an offline half is running, the row says
+so.
 
 | Area | Issue |
 | --- | --- |
@@ -474,6 +503,9 @@ page never claims more than the repository can do.
 | Account visibility check and the warm-up policy | #47, #48 |
 | Live `xray sample HANDLE` (fixture import works) | #6, #14 |
 | Live warm-up run (state, budget and dry-run work) | #65 |
+
+The offline half of the browser layer *is* running: `consent-browser steps`, `classify` and
+`rehearse` work today, and `drive` refuses until #6/#14 land. See `docs/BROWSER.md`.
 
 ## Where to look next
 

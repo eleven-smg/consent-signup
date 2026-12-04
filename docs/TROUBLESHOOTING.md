@@ -21,6 +21,10 @@ tool prints. Exit code `3` means the tool refused on purpose; it is not a crash.
 | `E-WARMUP-PLAN-CHANGED` | the plan was edited after the account started | `consent-warmup run --plan <file> --account <id> --dry-run` | exit `3`, state file named | verified |
 | `E-WARMUP-STATE` | corrupt or hand-edited warm-up state | `consent-warmup status --plan <file> --account <id>` | exit `3`, never a fresh start | verified |
 | `E-WARMUP-BUDGET` | state or adapter claims more than the day allows | same `run --dry-run` | exit `3`, the day's limit named | verified |
+| `E-BROWSER-NO-DRIVER` | `drive` was called; the live browser layer is not built | `consent-browser drive` | exit `3`, #6/#14 named | verified |
+| `E-BROWSER-SELECTOR` | a step still has an unset or unverified selector | `consent-browser steps` | the step and selector names, exit `3` | verified |
+| `E-BROWSER-UNKNOWN` | a page matched no known marker | `consent-browser classify page.json` | exit `3`, "operator must look" | verified |
+| `E-BROWSER-SCRIPT` | the rehearsal script is not readable JSON or is malformed | `consent-browser rehearse <file>` | exit `2`, the observation named | verified |
 | `pip install` or `git` hangs with the tunnel on | `HTTP(S)_PROXY` points at a local port that is not listening | print the proxy variables (below) | the local port, then `NO_PROXY` for the host | verified |
 | `playwright install` missing or the wrong browser build | browser extra not installed | `python -m playwright install --dry-run` | the browser list, no download | pending #17 |
 | Mailbox auth rejected | an account password was used instead of an app password | adapter check from #18 | `AUTHENTICATIONFAILED`, not a timeout | pending #18 |
@@ -161,6 +165,21 @@ refusing to continue
 The fix is never to delete a state file silently. Finish the old plan, or delete the file on purpose
 after reading it. See [WARMUP.md](WARMUP.md).
 
+### `E-BROWSER-*`
+
+```console
+$ consent-browser drive
+E-BROWSER-NO-DRIVER: the live driver is not built (#6) and 15 of 15 selectors are unverified
+(#14); use `consent-browser rehearse` to walk the step map offline
+
+$ consent-browser classify page.json
+unknown  no known marker matched; the operator must look at the page
+```
+
+`drive` failing is the honest state of the project, not a bug: there is no visible browser driver
+and no selector has been recorded on a real page. `rehearse` is the supported path. See
+[BROWSER.md](BROWSER.md).
+
 ## Error code index
 
 | Code | Page |
@@ -172,3 +191,4 @@ after reading it. See [WARMUP.md](WARMUP.md).
 | `E-PROFILE-*` | [PROFILES.md](PROFILES.md) |
 | `E-DIAGNOSTICS-*` | this page |
 | `E-WARMUP-*` | [WARMUP.md](WARMUP.md) |
+| `E-BROWSER-*` | [BROWSER.md](BROWSER.md) |

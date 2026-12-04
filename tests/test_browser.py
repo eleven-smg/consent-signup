@@ -1,0 +1,384 @@
+"""Tests for the offline browser layer (#6, #14): states, selectors and rehearsal."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from consent_signup.browser.cli import main as browser_main
+from consent_signup.browser.errors import (
+    E_BROWSER_NO_DRIVER,
+    E_BROWSER_SELECTOR,
+    BrowserError,
+)
+from consent_signup.browser.pages import (
+    PageSignal,
+    PageState,
+    classify,
+    render_verdict,
+)
+from consent_signup.browser.rehearse import (
+    STEP_ACTIONS,
+    Observation,
+    RehearsalScript,
+    refuse_live_drive,
+    render_report,
+    run_rehearsal,
+)
+from consent_signup.browser.selectors import (
+    SELECTORS,
+    Selector,
+    ready_count,
+    require_ready,
+    selectors_for,
+    unverified,
+)
+from consent_signup.state import STEPS
+
+
+def clean_script() -> RehearsalScript:
+    observations = (
+        Observation(
+            "email",
+            PageSignal(url="https://example.test/", text="Happening now. Sign in."),
+        ),
+        Observation(
+            "captcha",
+            PageSignal(url="https://example.test/", text="Sign in. Create account."),
+        ),
+        Observation(
+            "signup",
+            PageSignal(text="Create your account. Phone, email, or username."),
+        ),
+        Observation(
+            "verify",
+            PageSignal(text="Enter the code. Check your email."),
+        ),
+        Observation(
+            "profile",
+            PageSignal(text="Edit profile. Add your bio."),
+        ),
+        Observation("review", PageSignal(url="https://example.test/home")),
+    )
+    return RehearsalScript(observations=observations)
+
+
+# ------------------------------------------------------------------ page states
+
+
+@pytest.mark.parametrize(
+    ("signal", "expected"),
+    [
+        (PageSignal(text="Verify you are human"), PageState.CHALLENGE),
+        (PageSignal(text="We need to confirm it is you"), PageState.CHECKPOINT),
+        (PageSignal(text="Too many requests. Try again later."), PageState.RATE_LIMITED),
+        (PageSignal(text="Enter the code we sent you"), PageState.VERIFY_CODE),
+        (PageSignal(text="Create your account"), PageState.SIGNUP_FORM),
+        (PageSignal(text="Edit profile"), PageState.PROFILE_FORM),
+        (PageSignal(text="Sign in to your account"), PageState.LOGIN_FORM),
+        (PageSignal(url="https://example.test/explore"), PageState.LOGGED_IN),
+        (PageSignal(text="Happening now. Join today."), PageState.LOGGED_OUT),
+        (PageSignal(text="nothing familiar here"), PageState.UNKNOWN),
+    ],
+)
+def test_classify_names_the_state(signal: PageSignal, expected: PageState) -> None:
+    assert classify(signal).state is expected
+
+
+def test_a_challenge_over_a_logged_in_page_still_wins() -> None:
+    verdict = classify(PageSignal(url="https://example.test/home", text="Verify you are human"))
+
+    assert verdict.state is PageState.CHALLENGE
+    assert verdict.needs_takeover is True
+    assert verdict.marker == "verify you are human"
+
+
+def test_an_unknown_page_is_not_a_guess() -> None:
+    verdict = classify(PageSignal(url="https://example.test/settings"))
+
+    assert verdict.state is PageState.UNKNOWN
+    assert verdict.is_unknown is True
+    assert verdict.marker == ""
+
+
+def test_a_signal_needs_at_least_one_field() -> None:
+    with pytest.raises(ValueError):
+        PageSignal()
+    with pytest.raises(ValueError):
+        PageSignal.from_dict({"url": 3})
+
+
+def test_verdict_renders_the_takeover_instruction() -> None:
+    rendered = render_verdict(classify(PageSignal(text="Verify you are human")))
+
+    assert "challenge" in rendered
+    assert "take over" in rendered
+
+
+# ------------------------------------------------------------------- selectors
+
+
+def test_every_step_has_a_selector_and_none_is_verified_yet() -> None:
+    for step in STEPS:
+        assert selectors_for(step)
+
+    ready, total = ready_count()
+    assert ready == 0
+    assert total == len(SELECTORS)
+    assert len(unverified()) == total
+
+
+def test_a_live_driver_refuses_an_unverified_selector() -> None:
+    with pytest.raises(BrowserError) as exc:
+        require_ready("signup")
+
+    assert exc.value.code == E_BROWSER_SELECTOR
+    assert "signup" in str(exc.value)
+
+
+def test_an_unknown_step_is_refused() -> None:
+    with pytest.raises(BrowserError):
+        selectors_for("launch")
+
+
+def test_a_selector_cannot_claim_verification_without_a_value() -> None:
+    with pytest.raises(ValueError):
+        Selector("signup", "x", "css", "a field", verified=True)
+
+    assert Selector("signup", "x", "css", "a field", value="#x", verified=True).ready
+
+
+def test_a_selector_validates_its_step_and_kind() -> None:
+    with pytest.raises(ValueError):
+        Selector("nope", "x", "css", "a field")
+    with pytest.raises(ValueError):
+        Selector("signup", "x", "xpath", "a field")
+
+
+# ------------------------------------------------------------------ rehearsal
+
+
+def test_a_clean_script_walks_every_step() -> None:
+    report = run_rehearsal(clean_script())
+
+    assert report.ok is True
+    assert report.stopped_at is None
+    assert report.final_state == PageState.LOGGED_IN.value
+    assert [record.step for record in report.records] == list(STEPS)
+    assert all(not record.takeover for record in report.records)
+
+
+def test_a_challenge_pauses_then_resumes_at_the_same_step() -> None:
+    script = RehearsalScript(
+        observations=(
+            Observation("email", PageSignal(text="Sign in. Create account.")),
+            Observation("captcha", PageSignal(text="Verify you are human")),
+            Observation("captcha", PageSignal(text="Sign in. Create account.")),
+            Observation("signup", PageSignal(text="Create your account")),
+            Observation("verify", PageSignal(text="Enter the code")),
+            Observation("profile", PageSignal(text="Edit profile")),
+            Observation("review", PageSignal(url="https://example.test/home")),
+        )
+    )
+
+    report = run_rehearsal(script)
+
+    assert report.ok is True
+    assert report.paused is True
+    assert [record.takeover for record in report.records] == [
+        False,
+        True,
+        False,
+        False,
+        False,
+        False,
+        False,
+    ]
+
+
+def test_a_second_challenge_on_the_same_step_is_not_retried() -> None:
+    script = RehearsalScript(
+        observations=(
+            Observation("email", PageSignal(text="Sign in.")),
+            Observation("captcha", PageSignal(text="Verify you are human")),
+            Observation("captcha", PageSignal(text="Verify you are human")),
+            Observation("signup", PageSignal(text="Create your account")),
+        )
+    )
+
+    report = run_rehearsal(script)
+
+    assert report.ok is False
+    assert report.stopped_at == "captcha"
+    assert "refusing to retry" in report.stop_reason
+
+
+def test_an_unknown_page_stops_the_walk() -> None:
+    script = RehearsalScript(
+        observations=(
+            Observation("email", PageSignal(text="Sign in.")),
+            Observation("captcha", PageSignal(text="a page we do not know")),
+        )
+    )
+
+    report = run_rehearsal(script)
+
+    assert report.ok is False
+    assert report.stopped_at == "captcha"
+    assert "E-BROWSER-UNKNOWN" in report.stop_reason
+
+
+def test_a_script_that_ends_outside_the_app_is_not_ok() -> None:
+    script = RehearsalScript(
+        observations=(
+            Observation("email", PageSignal(text="Sign in.")),
+            Observation("captcha", PageSignal(text="Sign in.")),
+            Observation("signup", PageSignal(text="Create your account")),
+            Observation("verify", PageSignal(text="Enter the code")),
+            Observation("profile", PageSignal(text="Edit profile")),
+            Observation("review", PageSignal(text="Edit profile")),
+        )
+    )
+
+    report = run_rehearsal(script)
+
+    assert report.ok is False
+    assert "not the signed-in page" in report.stop_reason
+
+
+def test_a_missing_step_is_reported() -> None:
+    script = RehearsalScript(
+        observations=(
+            Observation("email", PageSignal(text="Sign in.")),
+            Observation("captcha", PageSignal(text="Sign in.")),
+            Observation("signup", PageSignal(text="Create your account")),
+            Observation("profile", PageSignal(text="Edit profile")),
+            Observation("review", PageSignal(url="https://example.test/home")),
+        )
+    )
+
+    report = run_rehearsal(script)
+
+    assert report.ok is False
+    assert report.missing == ("verify",)
+
+
+def test_a_script_cannot_move_backwards() -> None:
+    with pytest.raises(ValueError):
+        RehearsalScript(
+            observations=(
+                Observation("signup", PageSignal(text="Create your account")),
+                Observation("email", PageSignal(text="Sign in.")),
+            )
+        )
+
+
+def test_an_empty_or_unknown_script_is_refused() -> None:
+    with pytest.raises(ValueError):
+        RehearsalScript(observations=())
+    with pytest.raises(ValueError):
+        RehearsalScript.from_dict({"observations": [{"step": "launch"}]})
+    with pytest.raises(ValueError):
+        RehearsalScript.from_dict({"observations": []})
+
+
+def test_script_round_trips_and_report_serialises() -> None:
+    script = clean_script()
+
+    restored = RehearsalScript.from_dict(json.loads(json.dumps(script.to_dict())))
+
+    assert restored == script
+    payload = run_rehearsal(restored).to_dict()
+    assert payload["ok"] is True
+    assert len(payload["records"]) == len(STEPS)
+
+
+def test_the_report_says_how_many_selectors_are_verified() -> None:
+    rendered = render_report(run_rehearsal(clean_script()))
+
+    assert "0 of 15 verified" in rendered
+    assert "rehearsal uses names only" in rendered
+
+
+def test_the_live_drive_refusal_names_both_issues() -> None:
+    error = refuse_live_drive()
+
+    assert error.code == E_BROWSER_NO_DRIVER
+    assert "#6" in str(error)
+    assert "#14" in str(error)
+
+
+def test_every_step_has_an_action() -> None:
+    assert set(STEP_ACTIONS) == set(STEPS)
+
+
+# ------------------------------------------------------------------------ CLI
+
+
+def test_cli_steps_lists_the_unverified_checklist(capsys: pytest.CaptureFixture[str]) -> None:
+    assert browser_main(["steps"]) == 0
+    out = capsys.readouterr().out
+    assert "unverified" in out
+    assert "0 of 15 verified" in out
+    assert "signup" in out
+
+
+def test_cli_steps_json(capsys: pytest.CaptureFixture[str]) -> None:
+    assert browser_main(["steps", "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["ready"] == 0
+    assert payload["total"] == 15
+    assert [item["step"] for item in payload["steps"]] == list(STEPS)
+
+
+def test_cli_classify_reads_a_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "signal.json"
+    path.write_text(json.dumps({"text": "Verify you are human"}), encoding="utf-8")
+
+    assert browser_main(["classify", str(path)]) == 3
+    assert "challenge" in capsys.readouterr().out
+
+    path.write_text(json.dumps({"url": "https://example.test/home"}), encoding="utf-8")
+    assert browser_main(["classify", str(path), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["state"] == "logged-in"
+    assert payload["takeover"] is False
+
+
+def test_cli_classify_refuses_bad_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = tmp_path / "signal.json"
+    path.write_text("{oops", encoding="utf-8")
+
+    assert browser_main(["classify", str(path)]) == 2
+    assert "not valid JSON" in capsys.readouterr().err
+
+
+def test_cli_rehearse_ok_and_blocked(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    good = tmp_path / "good.json"
+    good.write_text(json.dumps(clean_script().to_dict()), encoding="utf-8")
+
+    assert browser_main(["rehearse", str(good)]) == 0
+    assert "walk complete" in capsys.readouterr().out
+
+    blocked = tmp_path / "blocked.json"
+    blocked.write_text(
+        json.dumps(
+            {
+                "observations": [
+                    {"step": "email", "text": "Sign in."},
+                    {"step": "captcha", "text": "Verify you are human"},
+                    {"step": "captcha", "text": "Verify you are human"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert browser_main(["rehearse", str(blocked)]) == 3
+    assert "refusing to retry" in capsys.readouterr().out
+
+
+def test_cli_drive_refuses(capsys: pytest.CaptureFixture[str]) -> None:
+    assert browser_main(["drive"]) == 3
+    assert E_BROWSER_NO_DRIVER in capsys.readouterr().err
