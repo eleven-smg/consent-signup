@@ -5,7 +5,9 @@ command below was run against `main` before this page was written; the outputs a
 
 The project is pre-alpha. There is no browser automation yet, so nothing here creates an account.
 What exists is the part that must be right before any page is touched: state, checkpoints, redaction,
-events, the email queue, the alias generator, the account record and the password vault.
+events, the email queue, the alias generator, the account record and the password vault. Two
+separate commands ship in the same package: `consent-warmup` (a readable warm-up budget) and
+`xray` (read-only research on one public account). Neither opens a browser on its own.
 
 ## Command line
 
@@ -375,19 +377,79 @@ See `docs/EGRESS.md`.
 
 See `docs/CLI.md`.
 
+## Read-only research: `xray`
+
+`xray` records one public account at a time and analyses it locally. It never posts, follows, likes,
+messages or downloads media.
+
+```console
+$ xray sample --from fixture.json
+saved @growthdemo  posts 6  data/research/growthdemo
+
+$ xray report growthdemo
+@growthdemo
+followers  2400   posts sampled  6
+zone       Australia/Sydney  (source: about-panel)
+window     2026-11-02T23:40:00Z .. 2026-11-15T10:00:00Z
+
+engagement (per follower)
+  median 0.0721  p10 0.0267  p90 0.17  n 5  missing 1
+  views median 3.1667  n 4
+...
+```
+
+- Store: `profile.json`, `posts.jsonl` and one small snapshot per capture under
+  `data/research/<handle>/`. No media bytes, avatars, cookies or HTML.
+- Every missing count stays `None` and is reported as `missing`, never as zero.
+- UTC is the source of truth; the report adds the account's local zone when the About panel actually
+  gave a place, and the brief can be read against West Africa Time (UTC+1).
+- Formats (text, image, carousel, video, quote, repost), hook buckets and the top decile are
+  deterministic rules with the `n` printed next to every number.
+- `xray brief HANDLE --out brief.md` writes at most 30 short captions, handles and links replaced,
+  plus the computed facts. It never calls a model; `analyse(brief, provider)` takes a function.
+- `xray sample HANDLE` (live) refuses until the visible browser layer lands (#6/#14).
+
+See `docs/XRAY.md`.
+
+## Warm-up planner: `consent-warmup`
+
+Warm-up is a session policy: one plan, the same counts for every account, different jitter.
+
+```console
+$ consent-warmup plan --days 7 --accounts 2 --seed 4
+warm-up plan: 7 day(s), 2 account(s), steady
+timezone Africa/Lagos  active 09:00-22:00  seed 4
+ceilings: 20 follows, 50 likes, 75 actions/day
+
+day  follows  likes  total  browse  slots
+  1        4     10     14    21m  09:25, 15:29
+  2        7     17     24    36m  09:16, 13:35, 17:40
+...
+```
+
+- Hard ceilings: 20 follows, 50 likes, 75 actions per day. A plan above one is refused with
+  `E-WARMUP-LIMIT` and the limit named, never clipped.
+- Day 1 is 20% of the ceiling; 100% arrives by day 7 (`gentle` halves the first three days,
+  `assertive` reaches 100% on day 3).
+- `days=0` skips warm-up and returns an empty plan. Rest days stay in the calendar with zero actions.
+- `--out plan.json` saves it; `consent-warmup show plan.json` reprints it. No browser, no state.
+- The runner that spends the plan is #65 and needs the browser layer.
+
+See `docs/WARMUP.md`.
+
 ## Repository plumbing
 
-- **Tests:** 283 collected, 281 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 323 collected, 321 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 17 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 27 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
-- **Issue backlog:** 44 issues generated from `issues/backlog.json` with
+- **Issue backlog:** 49 issues generated from `issues/backlog.json` with
   `python tools/backlog.py render`; publishing is idempotent by title.
 
 ```console
 $ pytest -q
-281 passed, 2 skipped
+321 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -407,13 +469,17 @@ page never claims more than the repository can do.
 | One browser profile per account | #34 |
 | Onboarding and email-in-use rotation | #40, #42 |
 | Unattended mode, workers | #43, #44 |
-| Account visibility check and warm-up | #47, #48 |
+| Account visibility check and the warm-up policy | #47, #48 |
+| Live `xray sample HANDLE` (fixture import works) | #6, #14 |
+| Warm-up runner that spends a saved plan | #65 |
 
 ## Where to look next
 
 - `SPEC.md` — the step map, consent gates, CAPTCHA policy, checkpoints.
 - `docs/SAFETY.md` — the hard limits and what is permanently out of scope.
 - `docs/VAULTS.md` — the email queue, the password pool and both alias levers.
-- `docs/ACCOUNTS.md` — the account record, its schema and the export flags.
-- `docs/CLI.md` — the exit-code contract.
+- `docs/ACCOUNTS.md` - the account record, its schema and the export flags.
+- `docs/XRAY.md` - the read-only research boundary, the store and a real report.
+- `docs/WARMUP.md` - the warm-up ceilings, curves and a real plan.
+- `docs/CLI.md` - the exit-code contract.
 - `docs/tour/onboarding.md` — a five-minute CLI walkthrough.

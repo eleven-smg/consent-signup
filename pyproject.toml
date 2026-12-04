@@ -20,7 +20,10 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
 ]
-dependencies = []
+dependencies = [
+  # Windows ships no system zone database; the research report needs real zones.
+  "tzdata>=2024.1; sys_platform == 'win32'",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -52,6 +55,8 @@ totp = [
 
 [project.scripts]
 consent-signup = "consent_signup.cli:main"
+consent-warmup = "consent_signup.warmup.cli:main"
+xray = "consent_signup.lab.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/eleven-smg/consent-signup"
