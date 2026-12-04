@@ -1204,11 +1204,14 @@ The operator's rule, in their words: with 10 proxies and 10 accounts, one each; 
 
    ```
    share = ceil(M / N)
-   proxy_index(account_index) = min(floor(account_index / share), N - 1)
+   base, extra = divmod(M, N)
+   proxy(i) gets base + 1 accounts when i < extra, otherwise base
    ```
 
-   The mapping is written to the run state (`data/egress.state.json`) so a restart continues the
-   same mapping instead of reshuffling, which is the part that matters.
+   The remainder goes to the first proxies, so 11 accounts over 10 proxies gives the first proxy
+   two accounts and the other nine one each. The mapping is written to the run state
+   (`data/egress.state.json`) so a restart continues the same mapping instead of reshuffling,
+   which is the part that matters.
 
 5. **Sticky for the whole account.** An account never changes proxy mid-run, even if the proxy dies.
    A dead proxy mid-account pauses the run with `E-EGRESS-LOST` and asks; it does not hop.

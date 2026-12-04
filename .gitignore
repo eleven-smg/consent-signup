@@ -32,6 +32,8 @@ data/accounts.jsonl
 data/accounts.csv
 data/usernames.txt
 data/usernames.state.json
+data/proxies.txt
+data/egress.state.json
 
 # Operator profile sources (docs/PROFILES.md)
 data/names.txt

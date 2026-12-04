@@ -296,6 +296,22 @@ See `docs/VAULTS.md`.
 
 See `docs/PROFILES.md`.
 
+## Proxy pool allocation
+
+`consent_signup.egress` pins each account to one proxy for the whole account.
+
+- `direct` never opens the proxy file; `proxy` reads `data/proxies.txt`, drops dead entries and
+  writes `data/egress.state.json`.
+- `share = ceil(accounts / proxies)`; the remainder goes to the first proxies. Ten over ten is one
+  each, twenty over ten is two each, three proxies for two accounts leaves one idle.
+- The saved mapping is reused on restart, so a restart does not reshuffle.
+- A dead proxy is removed before allocation and counted once. A proxy lost mid-account raises
+  `E-EGRESS-LOST` and pauses; it is never swapped.
+- Labels are `scheme://host:port`; credentials never appear in a label, a report or the state file.
+- `consent-signup --egress [path] [--json]` prints `account -> label`.
+
+See `docs/EGRESS.md`.
+
 ## Redacted run export
 
 `consent_signup.export` writes `export.jsonl` for one run.
@@ -311,9 +327,9 @@ See `docs/CLI.md`.
 
 ## Repository plumbing
 
-- **Tests:** 199 collected, 197 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 224 collected, 222 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 13 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 14 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 44 issues generated from `issues/backlog.json` with
@@ -321,7 +337,7 @@ See `docs/CLI.md`.
 
 ```console
 $ pytest -q
-197 passed, 2 skipped
+222 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -336,7 +352,7 @@ page never claims more than the repository can do.
 | --- | --- |
 | Browser automation, step map UI, take-over | #6, #8, #14, #15, #16 |
 | Live signup and OTP retrieval | #17, #18, #27 |
-| Proxy or VPN egress and pool allocation | #25, #32 |
+| Proxy or VPN egress per account | #25 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
 | Onboarding, optional TOTP, email-in-use rotation | #40, #41, #42 |

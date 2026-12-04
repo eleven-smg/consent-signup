@@ -1,6 +1,6 @@
 # Command line
 
-Nine commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
+Ten commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
 refused" from "the tool broke", this page is the answer.
 
 ```console
@@ -13,6 +13,7 @@ $ consent-signup --accounts --export accounts.csv [--with-secrets]
 $ consent-signup --reveal <account_id>
 $ consent-signup --profile-preview <seed> [--data-dir data] [--json]
 $ consent-signup export <run_id> [--out PATH] [--since T] [--step STEP]
+$ consent-signup --egress [data/egress.state.json]
 $ python -m consent_signup --dry-run
 ```
 
@@ -171,6 +172,23 @@ if anything credential-shaped survives, the command exits `3` with `E-EXPORT-RES
 line, and writes no file. `--since` keeps events at or after an ISO timestamp; `--step` keeps one
 step. `--out` writes somewhere else. A missing log is `E-EXPORT-NO-EVENTS`; a bad line is
 `E-EXPORT-BAD-EVENT` with its number.
+
+## `--egress [PATH]` — the proxy plan, labels only
+
+```console
+$ consent-signup --egress
+state      data/egress.state.json
+mode       proxy
+proxies    10
+share      2
+dropped    0
+  account-0  http://10.0.0.1:8080
+  account-1  http://10.0.0.1:8080
+```
+
+Reads a plan written by `consent_signup.egress`; it never touches the proxy file and never prints a
+credential. `--json` emits the same object. A missing or corrupt file is exit code `2` with
+`E-EGRESS-STATE`. See `docs/EGRESS.md`.
 
 ## Exit codes
 

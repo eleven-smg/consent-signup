@@ -57,7 +57,7 @@ transitions: idle -> running
   that masks itself in `str()` and `repr()`.
 - `consent_signup.cli` — `--dry-run`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
   `--usernames <usernames.txt>`, `--accounts [path]`, `--export`, `--reveal`,
-  `--profile-preview <seed>`, `--json`, `--strict`, and a documented exit-code contract
+  `--profile-preview <seed>`, `--egress`, `--json`, `--strict`, and a documented exit-code contract
   ([docs/CLI.md](docs/CLI.md)).
 - `consent_signup.vault` — a file-backed email queue with an atomic sidecar, expiring reservations, a
   lock file and bounded alias generation ([docs/VAULTS.md](docs/VAULTS.md)).
@@ -70,10 +70,12 @@ transitions: idle -> running
   a seeded generator for when the list runs out ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.profiles` — deterministic display name, birthdate, bio and avatar from local files,
   with skip and regenerate per field ([docs/PROFILES.md](docs/PROFILES.md)).
+- `consent_signup.egress` — a direct/proxy switch and a sticky, saveable account-to-proxy plan
+  with a health filter ([docs/EGRESS.md](docs/EGRESS.md)).
 - `consent_signup.export` — a redacted `export.jsonl` per run whose lines are re-scanned before
   anything is written ([docs/CLI.md](docs/CLI.md)).
 
-197 tests, no network, no browser: `pytest -q`.
+222 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in
