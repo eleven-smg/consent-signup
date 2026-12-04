@@ -367,3 +367,42 @@ def test_export_only_flags_are_not_silently_ignored(
 ) -> None:
     assert main(["--dry-run", "--out", "x.jsonl"]) == EXIT_USAGE
     assert "only apply to the export command" in capsys.readouterr().err
+
+
+# ----------------------------------------------------------------------- egress
+
+
+def test_egress_report_shows_account_to_label(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    from consent_signup.egress import Allocation
+
+    allocation = Allocation(
+        assignments={"account-0": "http://127.0.0.1:8000", "account-1": "http://127.0.0.1:8001"},
+        share=1,
+        proxy_count=2,
+        dropped=0,
+        mode="proxy",
+    )
+    path = allocation.save(tmp_path / "egress.state.json")
+
+    assert main(["--egress", str(path)]) == EXIT_OK
+    out = capsys.readouterr().out
+    assert "account-0" in out
+    assert "http://127.0.0.1:8000" in out
+    assert "share      1" in out
+
+
+def test_egress_json_is_parseable(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    from consent_signup.egress import Allocation
+
+    path = Allocation(assignments={"a": "http://h:1"}, share=1, proxy_count=1).save(
+        tmp_path / "s.json"
+    )
+
+    assert main(["--egress", str(path), "--json"]) == EXIT_OK
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["assignments"] == {"a": "http://h:1"}
+
+
+def test_egress_missing_state_is_usage_error(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--egress", str(tmp_path / "none.json")]) == EXIT_USAGE
+    assert "E-EGRESS-STATE" in capsys.readouterr().err

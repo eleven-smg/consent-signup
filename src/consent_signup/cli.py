@@ -39,6 +39,7 @@ from .accounts import (
     AccountStore,
     masked_rows,
 )
+from .egress import DEFAULT_STATE_FILE, Allocation, EgressError
 from .export import ExportError, export_run
 from .passwords import KeyringStore, PasswordError
 from .profiles import ProfileBuilder, ProfileError, age_on
@@ -122,6 +123,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="PATH",
         default="data",
         help="local sources for --profile-preview (default: data)",
+    )
+    parser.add_argument(
+        "--egress",
+        nargs="?",
+        const=DEFAULT_STATE_FILE,
+        metavar="PATH",
+        help=f"print the proxy plan, account -> proxy label (default: {DEFAULT_STATE_FILE})",
     )
     parser.add_argument(
         "--json",
@@ -340,6 +348,27 @@ def usernames_report(path: Path, *, as_json: bool = False) -> int:
     return EXIT_OK
 
 
+def egress_report(path: Path, *, as_json: bool = False) -> int:
+    try:
+        allocation = Allocation.load(path)
+    except EgressError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_USAGE if exc.code.endswith("STATE") else EXIT_REFUSED
+
+    if as_json:
+        print(json.dumps(allocation.to_dict(), sort_keys=True))
+        return EXIT_OK
+
+    print(f"state      {path}")
+    print(f"mode       {allocation.mode}")
+    print(f"proxies    {allocation.proxy_count}")
+    print(f"share      {allocation.share}")
+    print(f"dropped    {allocation.dropped}")
+    for account_id, label in sorted(allocation.assignments.items()):
+        print(f"  {account_id:<24} {label}")
+    return EXIT_OK
+
+
 def export_events(
     run: str,
     *,
@@ -535,6 +564,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.profile_preview:
         return profile_preview(args.profile_preview, Path(args.data_dir), as_json=args.json)
+
+    if args.egress:
+        return egress_report(Path(args.egress), as_json=args.json)
 
     accounts_path = Path(args.accounts or DEFAULT_ACCOUNTS)
 

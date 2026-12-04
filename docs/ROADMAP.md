@@ -30,7 +30,7 @@ typing and the operator making every decision.
 - [ ] OTP retrieval with expiry and bounded polling — #18
 - [x] Dry-run CLI — #19
 - [ ] Per-account egress: proxy or VPN, with a health check — #25
-- [ ] Proxy allocation across the queue — #32
+- [x] Proxy allocation across the queue - #32
 - [ ] CAPTCHA solving extension, saved toggle until switched off — #33
 - [ ] One browser identity per account — #34
 - [x] Email vault: pre-provisioned addresses consumed in order — #26

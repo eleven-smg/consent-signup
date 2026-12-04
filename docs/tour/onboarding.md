@@ -233,7 +233,34 @@ least 200×200; SVG is refused. See `docs/PROFILES.md`.
 
 ---
 
-## 12. Export a run for review
+## 12. Pin accounts to a proxy pool
+
+```console
+$ python -c "from pathlib import Path; Path('data/proxies.txt').write_text('http://127.0.0.1:8001\nhttp://127.0.0.1:8002\n', encoding='utf-8')"
+$ python -c "from consent_signup.egress import plan; a=plan('proxy', ['a','b','c','d'], proxies_file='data/proxies.txt'); print(a.share, a.assignments)"
+1 {'a': 'http://127.0.0.1:8001', 'b': 'http://127.0.0.1:8001', 'c': 'http://127.0.0.1:8002', 'd': 'http://127.0.0.1:8002'}
+```
+
+Four accounts over two proxies is two each, and the plan is saved to `data/egress.state.json`.
+Look at it without credentials:
+
+```console
+$ consent-signup --egress
+state      data/egress.state.json
+mode       proxy
+proxies    2
+share      2
+dropped    0
+  a          http://127.0.0.1:8001
+  ...
+```
+
+A dead proxy is dropped before allocation, and one that dies mid-account pauses with
+`E-EGRESS-LOST` instead of hopping. `direct` mode never opens the file. See `docs/EGRESS.md`.
+
+---
+
+## 13. Export a run for review
 
 Write a small run, then export it:
 
@@ -249,13 +276,13 @@ exits `3` with `E-EXPORT-RESCAN` and writes no file. `--since` and `--step` filt
 
 ---
 
-## 13. Run the suite
+## 14. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `197 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `222 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -263,18 +290,18 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `50 files already formatted`, `Success: no issues found in 13 source
+Expected: `All checks passed!`, `53 files already formatted`, `Success: no issues found in 14 source
 files`.
 
 ---
 
-## 14. Clean up
+## 15. Clean up
 
 ```console
-$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True)"
+$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True)"
 ```
 
-The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/usernames.txt` and
+The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/usernames.txt`, `data/proxies.txt` and
 `data/accounts.jsonl` are yours and were never modified.
 
 ---
@@ -288,6 +315,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a password pool assigned in rounds, with values kept out of every file,
 - a username queue with a resumable cursor and a seeded generator,
 - a deterministic local profile with no network call,
+- a sticky proxy plan that survives a restart,
 - a redacted run export that re-scans itself,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,
