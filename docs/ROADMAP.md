@@ -41,8 +41,8 @@ typing and the operator making every decision.
 - [ ] Single tested source of truth for selectors — #14
 - [ ] Bounded waits replace every sleep — #15
 - [ ] Per-run session isolation — #16
-- [ ] Account record with a credential reference — #37
-- [ ] Password generation and optional pool rotation — #38
+- [x] Account record with a credential reference — #37
+- [x] Password generation and optional pool rotation — #38
 - [ ] Profile fields from local sources — #39
 - [ ] Onboarding sub-steps, each skippable — #40
 - [ ] Already-registered address detection and rotation — #42

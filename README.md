@@ -6,9 +6,10 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](docs/ROADMAP.md)
 
-> **Status: pre-alpha.** The state machine, redacting logger and dry-run CLI exist and are tested.
-> Nothing touches a live signup page yet. See [docs/ROADMAP.md](docs/ROADMAP.md) and the
-> [issue backlog](issues/backlog.md) for what is planned and in what order.
+> **Status: pre-alpha.** The state machine, redacting logger, dry-run CLI, email queue, account
+> record and password vault exist and are tested. Nothing touches a live signup page yet. See
+> [docs/ROADMAP.md](docs/ROADMAP.md) and the [issue backlog](issues/backlog.md) for what is planned and
+> in what order.
 
 ---
 
@@ -55,12 +56,17 @@ transitions: idle -> running
 - `consent_signup.events` — an append-only, redacted `events.jsonl` log and a `Sensitive` wrapper
   that masks itself in `str()` and `repr()`.
 - `consent_signup.cli` — `--dry-run`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
-  `--json`, `--strict`, and a documented exit-code contract ([docs/CLI.md](docs/CLI.md)).
+  `--accounts [path]`, `--export`, `--reveal`, `--json`, `--strict`, and a documented exit-code
+  contract ([docs/CLI.md](docs/CLI.md)).
 - `consent_signup.vault` — a file-backed email queue with an atomic sidecar, expiring reservations, a
   lock file and bounded alias generation ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.aliases` — Gmail validation, delivery identity, dot streaks and seeded plus tags.
+- `consent_signup.accounts` — an append-only account record that stores a keyring reference, never a
+  password, and folds to the latest state per account ([docs/ACCOUNTS.md](docs/ACCOUNTS.md)).
+- `consent_signup.passwords` — generated passwords or a supplied pool assigned in shuffled rounds,
+  reuse on by default, values in the OS keyring ([docs/VAULTS.md](docs/VAULTS.md)).
 
-98 tests, no network, no browser: `pytest -q`.
+136 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

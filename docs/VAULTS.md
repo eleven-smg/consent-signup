@@ -8,6 +8,8 @@ sidecar the tool owns.
 | --- | --- | --- |
 | `data/emails.txt` | operator | addresses to use, in order |
 | `data/emails.state.json` | tool | what happened to each address |
+| `data/passwords.txt` | operator | password pool, one per line |
+| `data/passwords.state.json` | tool | round order, cursor and use counts |
 | `data/usernames.txt` | operator | candidate usernames, in order |
 | `data/usernames.state.json` | tool | taken / used / invalid, plus the cursor |
 
@@ -115,9 +117,49 @@ data/usernames.state.json   # { "name": { "status": "taken|used|invalid", "at": 
 The cursor is a **name**, not a line number, so deleting a line does not shift every status onto the
 wrong entry.
 
+## Password vault
+
+`data/passwords.txt` is the operator's own pool, read-only. `consent_signup.passwords` assigns one
+entry per account in a shuffled **round**: every entry is used once before any entry is used twice.
+Ten entries across fifty accounts produce five complete rounds, each entry used exactly five times.
+
+Three modes:
+
+| Mode | Behaviour |
+| --- | --- |
+| `generated` | never reads the pool; generates locally |
+| `pool` | reads only the pool; exhausts according to `on_empty` |
+| `pool-then-generate` | uses the pool, then generates when it is spent |
+
+`allow_reuse` defaults to **true**, because a supplied pool exists to be used. Reuse links the
+accounts that share a password: if one leaks, the others can be correlated. The tool warns once per
+run when the first reuse happens. `allow_reuse: false` restores single use and hands exhaustion to
+`on_empty` (`generate` or `stop`).
+
+The generated policy is at least 16 characters, at least one letter, one digit and one symbol, with
+no `O`/`0`, `I`/`l`/`1`, quotes, backslashes or whitespace, so a password can be read aloud and typed
+twice.
+
+The state file records round order, position and per-entry use counts — **never a password**. The
+value goes to the OS keyring at `consent-signup/accounts/<account_id>/password`; the account record
+stores only the reference and the source (`generated`, `pool:<index>`, `pool-reused:<index>`).
+
+No keyring backend means the tool refuses to start with `E-VAULT-NO-KEYRING`. There is no
+unencrypted fallback file.
+
+```console
+$ consent-signup --reveal <account_id>
+Type the username for <account_id> to reveal its password: devine_x
+```
+
+`--reveal` prints exactly one password after a typed confirmation and never writes it to a file.
+`--export --with-secrets` from `docs/ACCOUNTS.md` is the only bulk path.
+
 ## What is never stored
 
-- passwords, app passwords or OTPs
+- a password in `data/passwords.txt` beyond the operator's own pool, or in any state file
+- passwords, app passwords or OTPs in checkpoints, events, the account record or an export (only
+  keyring references)
 - cookies, `auth_token`, `ct0`, `kdt`
 - the content of a message beyond the code that was extracted
 - anything about the new account except its label, the address used and the timestamp
@@ -127,6 +169,7 @@ wrong entry.
 ```console
 $ rm data/emails.state.json     # forget what was used; the list is untouched
 $ rm data/emails.txt            # stop using the queue entirely
+$ rm data/passwords.state.json  # forget the rounds; the pool is untouched
 ```
 
 Deleting the state file deliberately re-arms every address. That is a recovery action for a broken

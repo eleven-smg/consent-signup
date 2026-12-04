@@ -25,8 +25,16 @@ versions follow [SemVer](https://semver.org/).
 - `consent_signup.vault`: file-backed email queue with a JSON sidecar, atomic writes, expiring
   reservations, a lock file so two runs cannot take the same address, and bounded generation when
   the list runs out (#26, #28).
+- `consent_signup.accounts`: append-only `data/accounts.jsonl`, folded on read into the latest state
+  per account, with create/update records, duplicate refusal, a masked `--accounts` view and a CSV
+  export that excludes secrets by default (#37).
+- `consent_signup.passwords`: generated passwords or a supplied pool assigned in shuffled rounds,
+  reuse on by default with one warning per run, OS-keyring storage referenced by
+  `password_ref`, and `--reveal` after a typed confirmation (#38).
 - `--vault` CLI command: masked summary of an email vault (counts plus `d*********@gmail.com` rows).
-- `docs/VAULTS.md`: file formats, statuses, the deduplication rule and both alias levers.
+- `--accounts`, `--export` and `--reveal` CLI commands, documented in `docs/CLI.md`.
+- `docs/ACCOUNTS.md`: the account-record schema, folding rule, export flags and deletion steps.
+- `docs/VAULTS.md`: password pool, the three modes, round shuffle, reuse trade-off and keyring keys.
 - `docs/FEATURE-GUIDE.md`: everything that runs today, with real command output, and an explicit
   "not built yet" table that links every plan back to its issue.
 - `docs/tour/onboarding.md`: a five-minute CLI walkthrough with expected output at each step.
