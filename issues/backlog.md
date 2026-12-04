@@ -50,7 +50,7 @@ already taken, the title is matched instead, so a re-run never duplicates an iss
 | #44 | Bounded parallel workers: on/off switch and an operator-set worker count | M3 — hardening and community | `area/state` `area/network` `type/feature` `milestone/m3` |
 | #45 | Failure diagnostics: screenshot, DOM snapshot and a redacted log bundle | M3 — hardening and community | `area/observability` `area/testing` `type/feature` `milestone/m3` |
 | #46 | Optional Telegram or Discord notifications for run events | M3 — hardening and community | `area/observability` `type/feature` `milestone/m3` |
-| #47 | Account health check: active, suspended, shadowban heuristic and a score | M3 — hardening and community | `area/accounts` `area/observability` `type/feature` `milestone/m3` |
+| #47 | Account visibility check: search ban, suggestion ban, ghost ban, reply deboosting, with a score | M3 — hardening and community | `area/accounts` `area/observability` `type/feature` `milestone/m3` |
 | #48 | Warm-up plan after creation: staged, operator-approved, with daily caps | M3 — hardening and community | `area/accounts` `area/identity` `type/feature` `milestone/m3` |
 
 ---
@@ -851,7 +851,7 @@ Gmail inbox, and the operator takes over exactly one step in the middle without 
 | Bounded parallel workers | #44 |
 | Failure diagnostics bundle | #45 |
 | Telegram or Discord notifications | #46 |
-| Account health check and score | #47 |
+| Account visibility check and score | #47 |
 | Warm-up plan with daily caps | #48 |
 
 Definition of done gains: one account created end to end, recorded with a credential reference,
@@ -1448,35 +1448,45 @@ the password itself.
 
 ## Context
 
-The requirement: the operator may supply a list of passwords; with 10 passwords and 50 accounts, the
-tool rotates through them. The password actually used for each account must be saved, because the
-operator needs it later.
+The requirement: the operator may supply a list of passwords; with 10 passwords and 50 accounts,
+the tool assigns them across the whole queue and reuses them when the list runs out. The password
+actually used for each account must be saved, because the operator needs it later.
+
+Either mode is acceptable and both stay optional: a supplied pool, generated passwords, or a pool
+followed by generated ones. Reuse is on by default, because that is what "rotate a supplied pool
+across accounts" means in practice.
 
 Every audited tool handles this badly: some hardcode one password, some generate one, and
 `X-Account-Creator` writes it in a CSV column next to the 2FA token.
 
 ## Task
 
-1. **Mode.** `passwords.mode: "generated" | "pool"`, default `generated`.
+1. **Mode.** `passwords.mode: "generated" | "pool" | "pool-then-generate"`. Default is
+   `"pool-then-generate"` when `data/passwords.txt` exists, otherwise `"generated"`. All three are
+   selectable; generated-only never reads the file, pool-only never generates.
 
 2. **Generated.** `secrets.token_urlsafe(18)`, then adjusted to a documented policy: at least 16
    characters, at least one letter and one digit, no platform-illegal characters, no ambiguous
    look-alikes. Generation is local; no network call.
 
 3. **Pool.** `data/passwords.txt`, read-only, one password per line, `#` comments and blank lines
-   ignored, trailing whitespace preserved? **No** — trimmed, because trailing spaces are invisible
-   bugs. Assignment is random without replacement while entries remain.
+   ignored, trailing whitespace trimmed because trailing spaces are invisible bugs. Duplicate lines
+   are collapsed with one warning. Assignment is a shuffled **round**: every entry is used once
+   before any entry is used a second time. Ten entries and fifty accounts means five complete
+   rounds, each entry used exactly five times, never twice in the same round.
 
-4. **Exhaustion.** `passwords.on_empty: "generate" | "stop"`, default `generate`. `stop` raises
-   `E-PASSWORD-POOL-EMPTY`.
+4. **Reuse is on by default.** `passwords.allow_reuse` default `true`. After a round the pool is
+   reshuffled and reused, and `reuse_count` is recorded per entry. One warning per run says that
+   reused passwords link those accounts to each other. `allow_reuse: false` restores single use and
+   hands exhaustion to `on_empty`.
 
-5. **Reuse.** `passwords.allow_reuse` default `false`. If `true`, a password may be assigned again
-   after the pool is spent, with `reuse_count` recorded and one warning event per run. Reuse links
-   accounts to each other; the operator is told that once, not every line.
+5. **Exhaustion.** `passwords.on_empty: "generate" | "stop"`, default `generate`. `stop` raises
+   `E-PASSWORD-POOL-EMPTY`; `generate` switches to generated passwords for the remaining accounts and
+   records `password_source: "generated"` per account.
 
 6. **Storage.** OS keyring, key `consent-signup/accounts/<account_id>/password`. The account record
-   (#37) stores only `password_ref` and `password_source` (`generated` or `pool:<line>`), never the
-   value.
+   (#37) stores only `password_ref` and `password_source` (`generated`, `pool:<line>`,
+   `pool-reused:<line>`), never the value.
 
 7. **Fallback.** If no keyring backend exists, refuse to start with `E-VAULT-NO-KEYRING` and a link to
    `docs/VAULTS.md`. An unencrypted fallback file is not offered.
@@ -1487,22 +1497,26 @@ Every audited tool handles this badly: some hardcode one password, some generate
 ## Acceptance criteria
 
 - [ ] `data/passwords.txt` is byte-identical after a run (test)
-- [ ] With enough entries, no password is assigned twice (test)
-- [ ] With `allow_reuse = false`, exhaustion follows `on_empty` (test)
-- [ ] Reuse records `reuse_count` and emits exactly one warning (test)
+- [ ] Ten entries and fifty accounts use each entry exactly five times (test)
+- [ ] An entry never appears twice inside one round (test)
+- [ ] Duplicate lines are collapsed with one warning (test)
+- [ ] `allow_reuse = false` makes exhaustion follow `on_empty` (test)
+- [ ] `on_empty = generate` records the switch per account (test)
+- [ ] Reuse records `reuse_count` and emits exactly one warning per run (test)
 - [ ] No password appears in a log, event, checkpoint or account record (test)
 - [ ] Generated passwords satisfy the documented policy over 10,000 samples (test)
 - [ ] Missing keyring refuses to start (test)
 - [ ] `--reveal` requires confirmation and prints exactly one value (test)
-- [ ] `docs/VAULTS.md` explains both modes and the reuse trade-off
+- [ ] `docs/VAULTS.md` explains the three modes, the round shuffle and the reuse trade-off
 
 ## Hints
 
-Random assignment is not rotation on a schedule; it is assignment from a pool. Say so in the docs,
-because "rotate" usually means "change over time" and this is not that.
+A round shuffle gives an even spread, which is what "rotate across all accounts" means here. It is
+not rotation on a timer; nothing changes a password after it is written.
 
-Default to generated. A pool exists because the operator asked for one, not because reusing a
-password across accounts is good practice.
+Reuse is the default because a supplied pool exists to be used. The cost is linkage: two accounts
+with the same password fall together if one leaks. The tool says that once, and
+`passwords.allow_reuse: false` is the switch for accounts that must not be correlatable.
 
 ## #39 — Profile fields: display name, birthdate, bio and avatar from local sources
 
@@ -1785,6 +1799,9 @@ The requirement: parallelism should be available, with a switch and a number, no
 unbounded. The audited tools spawn threads freely (`TwitterAccountGenerator`, several forks), which
 is how a laptop ends up with twelve Chromes and one shared cookie jar.
 
+There is no fixed worker cap. The real limits are the number of pinned egresses and the memory on the
+machine, and both are measured rather than guessed.
+
 ## Task
 
 1. **Config.**
@@ -1793,42 +1810,56 @@ is how a laptop ends up with twelve Chromes and one shared cookie jar.
    { "concurrency": { "enabled": false, "workers": 1 } }
    ```
 
-   `enabled` default `false`. `workers` default `1`, minimum `1`, hard maximum `4`, and never more
-   than the number of live proxies (#32). `0`, negative, or above the cap is refused with
-   `E-CONCURRENCY-CAP` and a message naming the cap and the proxy count.
+   `enabled` default `false`. `workers` default `1`, minimum `1`, no fixed numeric ceiling.
 
-2. **Isolation per worker:** its own persistent profile (#34), its own pinned proxy (#32), its own
+2. **Egress bound.** One worker per pinned egress (#32). Asking for more workers than live proxies
+   is refused with `E-CONCURRENCY-PROXIES`, naming the worker count and the proxy count. Ten proxies
+   therefore allow ten workers; four is not a policy limit.
+
+3. **Memory guard, not a policy cap.** Before start, estimate browser + profile + checkpoint memory
+   per worker. If `workers x estimate` exceeds available RAM minus a 25% reserve, refuse with
+   `E-CONCURRENCY-MEMORY` and print the estimate, the available RAM and the largest count that fits.
+   `--allow-memory-risk` overrides after printing the same numbers and requiring a typed
+   confirmation. The estimate is a guard against swapping, not a hidden maximum.
+
+4. **Isolation per worker:** its own persistent profile (#34), its own pinned proxy (#32), its own
    checkpoint, its own log file. No shared browser context.
 
-3. **Queue safety:** address and username reservation already take a lock (#26, #29). Two workers
+5. **Queue safety:** address and username reservation already take a lock (#26, #29). Two workers
    must never receive the same address or name; tests prove it with two workers and one address.
 
-4. **Map:** grouped by worker, each with its own step list and take-over. `Stop all` stops intake,
+6. **Map:** grouped by worker, each with its own step list and take-over. `Stop all` stops intake,
    finishes the current step, and leaves resumable checkpoints.
 
-5. **CAPTCHA:** solving is serialised globally — one challenge at a time across all workers — so a
-   solver budget cannot be spent four times at once.
+7. **CAPTCHA:** solving is serialised globally — one challenge at a time across all workers — so a
+   solver budget cannot be spent many times at once.
 
-6. **Failure:** one worker failing does not stop the others; the run summary reports per worker.
+8. **Failure:** one worker failing does not stop the others; the run summary reports per worker.
 
 ## Acceptance criteria
 
 - [ ] Default is one worker and no extra process or context (test)
+- [ ] Ten workers with ten proxies are accepted; there is no four-worker ceiling (test with a fake
+      browser)
+- [ ] More workers than proxies is refused with both numbers in the message (test)
+- [ ] A memory estimate below the requirement refuses and names the largest safe count (test)
+- [ ] `--allow-memory-risk` requires confirmation and still refuses above available RAM (test)
 - [ ] Two workers with two proxies create two accounts concurrently (test with a fake browser)
-- [ ] Workers greater than proxies is refused (test)
 - [ ] Two workers never reserve the same address or username (test with a shared vault)
 - [ ] Stop all leaves every checkpoint resumable (test)
 - [ ] Only one solver call is in flight at a time (test)
 - [ ] Memory and profile caps (#34) apply per worker, not per run
-- [ ] `docs/SAFETY.md` and `docs/ARCHITECTURE.md` document the cap and why it exists
+- [ ] `docs/SAFETY.md` and `docs/ARCHITECTURE.md` say the bound is egress and RAM, not a fixed
+      number
 
 ## Hints
 
-Parallelism multiplies memory, so the cap is small on purpose. If the operator has 10 proxies, that
-does not mean 10 Chromes; it means up to four, and the rest wait.
+Ten proxies means up to ten workers. What stops a laptop is RAM and swap, so the tool measures and
+shows its arithmetic instead of enforcing an arbitrary four.
 
-The switch is off by default because a bug in a sequential run costs one account, and the same bug in
-four parallel runs costs four.
+Parallelism still multiplies a bug: a mistake in a sequential run costs one account, and the same
+mistake across ten costs ten. The switch stays off by default for that reason, not because the
+number is small.
 
 ## #45 — Failure diagnostics: screenshot, DOM snapshot and a redacted log bundle
 
@@ -1920,62 +1951,88 @@ start, stop or approve a step.
 One message per event, not per action. A notification stream that mirrors the log is a stream nobody
 reads.
 
-## #47 — Account health check: active, suspended, shadowban heuristic and a score
+## #47 — Account visibility check: search ban, suggestion ban, ghost ban, reply deboosting, with a score
 
 **Milestone:** M3 — hardening and community  
 **Labels:** `area/accounts`, `area/observability`, `type/feature`, `milestone/m3`
 
 ## Context
 
-The requirement: know which accounts are still active, which are suspended, which look shadowbanned,
-which have a good or poor health score, and which need more warm-up (#48).
+"Shadowban" is the popular word, not a status X exposes. The established checkers — shadowban.eu,
+Shadowban Radar, TwittrAPI, SocialCal — all do the same thing: compare what the account published with
+what a logged-out stranger can find, across four independent checks, and return **clear**,
+**restricted** or **unknown** per check instead of one verdict.
 
-No audited tool checks any of this. They create, write a line, and never look again.
+This issue adopts that vocabulary. The feature is called a **visibility check**; "shadowban" survives
+only as the colloquial label, never as a stored status.
 
-## Task
+## The checks
 
-Run a **read-only** check per account, at most once per 24 hours by default:
+1. **Account status** — the profile loads; the account is not suspended, deleted or protected.
+   Protected accounts skip the visibility checks and are reported as `protected`, not as restricted.
+2. **Search ban** — take up to 10 recent original posts (not reposts) older than 15 minutes, run a
+   Latest search for `from:<username>`, and see whether any come back. None returned means
+   `restricted`. Anything younger than 15 minutes is excluded because the search index lags, and a
+   new post proves nothing.
+3. **Search suggestion ban** — search the exact handle in People. Absent from the top 10 is
+   `restricted`, with `medium` confidence, because People search only approximates the typeahead.
+4. **Ghost ban** — take up to 2 recent replies to other accounts from the last 7 days. Open the parent
+   conversation logged out and page it to the end. The reply missing from a conversation that was
+   read to the end is `restricted`. A thread too large to finish, or a parent that restricts replies,
+   is `unknown`, never `restricted`.
+5. **Reply deboosting (QFD)** — the same replies: present when the thread is read in chronological
+   order but absent from the default view, or visible only behind "Show more replies", is
+   `restricted`.
+6. **Sensitive media** — a media-sensitive setting hides posts from some searches and looks exactly
+   like a search ban. Detect the setting and report it as its own flag; it must not be counted as a
+   search ban.
 
-1. **Session valid** — the stored profile still opens a logged-in page. Failure: `logged-out`.
-2. **Profile reachable** — the public profile URL returns the expected page. 404 or "suspended"
-   marker: `suspended`.
-3. **Search visibility** — from a logged-out context, search the exact username and check whether the
-   profile appears in the top 20. Absent: shadowban signal.
-4. **Activity visibility** — the most recent item on the profile is visible logged out. Absent while
-   the profile exists: stronger shadowban signal.
-5. **Rate-limit state** — any explicit `retry-after`/limit response is recorded; it affects the score.
+## Rules
 
-Then compute a **health score** 0–100 from weighted checks, with bands `good` (80+), `ok` (50–79),
-`poor` (<50). Store `{score, checked_at, signals}` in the account record (#37) as an `update` row.
+- Three results per check: `clear`, `restricted`, `unknown`. Never `banned`. "No answer", a
+  rate-limit or a partial page is `unknown`, never a failure.
+- **Confirm before publishing.** A `restricted` result is re-tested before it is written to the
+  record or shown as a restriction. A single bad response must not flip an account. The same applies
+  to a restriction that seems to have cleared.
+- **Score** is the share of **measured** checks that passed, each weighted equally. `unknown` is
+  excluded, not averaged in as a pass or a fail. If nothing could be measured, the score is blank and
+  the visibility state is `not-measurable`.
+- **Account status** is one of `active`, `suspended`, `protected`, `logged-out`, `unknown`.
+- **Health bands** for warm-up (#48): `good` 80+, `ok` 50-79, `poor` <50. `suspended`, `protected`
+  and `logged-out` override the band.
+- Read-only. No post, reply, follow, like or message is created to test anything.
+- One check per account per 24 hours, jittered; `--health <id>` ignores the cache once.
+- The record stores which checks ran, what each returned, the confidence and the timestamp. It does
+  not store a single boolean called "shadowbanned".
 
-Shadowban is a **heuristic**, never a verdict: report confidence `low|medium|high`, and say which
-signals fired.
-
-Constraints:
-
-- No posting, following, liking or messaging to test visibility.
-- One check per account per 24 h by default, jittered; a manual `--health <id>` ignores the cache once.
-- A check that fails to load is `unknown`, not `poor`.
-
-CLI: `--health` (all, masked table), `--health <account_id>` (detail), `--json`.
+CLI: `--health` (masked table: status, score, band, per-check results), `--health <id>` (detail),
+`--json`.
 
 ## Acceptance criteria
 
-- [ ] Suspended page is detected as `suspended` (fixture test)
-- [ ] Logged-out profile is detected as `logged-out` (fixture test)
-- [ ] Absent search result yields `shadowban: low|medium` with the signals listed (fixture test)
-- [ ] No write action exists in the module (grep test for POST/PUT/DELETE calls)
-- [ ] The 24 h cache prevents a second check (test with a fake clock)
-- [ ] Score is deterministic for the same signals (test)
-- [ ] `unknown` is distinct from `poor` (test)
-- [ ] `docs/HEALTH.md` explains each signal, its confidence and its limits
+- [ ] Suspended, deleted and protected pages each map to their own status (fixture tests)
+- [ ] A post that exists but never appears in `from:` search yields `search-ban: restricted` (fixture)
+- [ ] A post younger than 15 minutes is not used as evidence (test with a fake clock)
+- [ ] An absent People result yields `suggestion-ban: restricted` with `medium` confidence (fixture)
+- [ ] A reply missing from a fully paged thread yields `ghost-ban: restricted` (fixture)
+- [ ] A thread that cannot be read to the end yields `unknown`, never `restricted` (fixture)
+- [ ] A reply in chronological order but absent from the default view yields
+      `deboosting: restricted` (fixture)
+- [ ] A sensitive-media account is flagged, not reported as search-banned (fixture)
+- [ ] One restricted response is not enough to publish; a re-test is required (test)
+- [ ] The score excludes `unknown` and is blank when nothing was measured (test)
+- [ ] No write action exists in the module (grep test for POST/PUT/DELETE)
+- [ ] The 24-hour cache prevents a second check (test with a fake clock)
+- [ ] `docs/HEALTH.md` documents every check, its confidence and what cannot be detected
 
 ## Hints
 
-Search visibility depends on the account's own privacy settings and on the platform's search index.
-Say "signal", not "banned". A false accusation is worse than a missed one.
+The four checks follow the public methodology of shadowban.eu and Shadowban Radar. They are
+observations from one logged-out vantage point, not X's internal state. Say "restricted" or "signal",
+never "banned", and keep `unknown` distinct from both.
 
-Never test visibility by posting. That turns a read-only check into engagement.
+Search-visible is not the same as reachable: a post can pass search and still be ranked down. That is
+out of scope here, because measuring ranking needs data this tool does not have.
 
 ## #48 — Warm-up plan after creation: staged, operator-approved, with daily caps
 
@@ -2004,9 +2061,11 @@ on its own. This issue keeps the pacing and drops the farm.
    ] }
    ```
 
-2. **Operator approves targets.** The tool never chooses who to follow or what to like. It shows a
-   candidate list only if the operator supplies one (`data/warmup-targets.txt`), and performs the
-   action only after an explicit approval for that batch.
+2. **Operator approves targets.** The tool never chooses who to follow or what to like on its own.
+   It reads `data/warmup-targets.txt` (one handle per line) or shows a candidate list drawn from
+   accounts the operator already follows elsewhere; either way it performs the action only after an
+   explicit approval for that batch. If no target list exists, the follow and like stages are
+   **skipped**, not failed, and the run says so.
 
 3. **Caps are hard.** Daily follow ≤ 3, like ≤ 5, total actions ≤ 20, no repeats, no DMs, no posts.
    A cap breach is refused before the action, not after.
@@ -2035,8 +2094,9 @@ on its own. This issue keeps the pacing and drops the farm.
 
 ## Hints
 
-Warm-up is pacing. The moment the tool picks the targets, it is an engagement bot with a friendly
-name, and the repository's own safety page says no.
+Warm-up is pacing. The moment the tool picks strangers to follow or like without being asked, it
+is an engagement bot with a friendly name, and the repository's own safety page says no. Operator-
+supplied targets keep the decision with the person; a missing list means the step is skipped.
 
 Keep the default plan boring: profile, browsing, a handful of approved actions. Boring is the point.
 

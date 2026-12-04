@@ -217,7 +217,7 @@ page never claims more than the repository can do.
 | Account record, password vault, profile fields | #37, #38, #39 |
 | Onboarding, optional TOTP, email-in-use rotation | #40, #41, #42 |
 | Unattended mode, workers, diagnostics, notifications | #43, #44, #45, #46 |
-| Health check and warm-up | #47, #48 |
+| Account visibility check and warm-up | #47, #48 |
 
 ## Where to look next
 
