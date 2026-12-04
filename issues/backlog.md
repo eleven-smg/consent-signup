@@ -2041,8 +2041,10 @@ out of scope here, because measuring ranking needs data this tool does not have.
 
 ## Context
 
-Warm-up is **optional**. The operator may decide that an account should not follow or like anything,
-and the whole phase can be skipped without marking the account incomplete.
+Warm-up is **optional** and is configured **once for the whole session**, not per account. The
+sources, counts, pick modes, caps and approval mode are chosen once; every account in that session
+uses the same plan, and an individual account cannot override it. The operator may still skip the
+phase for the session, and doing so never marks an account incomplete.
 
 When it does run, the operator defines both the **source** and the **count**. The tool never discovers
 targets on its own: every follow comes from a pool the operator saved, a list X showed during signup,
@@ -2055,11 +2057,15 @@ and the tool cannot widen it.
 
 ## Task
 
-1. **Mode.** `warmup.mode: "off" | "ask" | "auto"`, default `"ask"`.
-   - `off`: never follows, never likes; the account still completes.
-   - `ask`: shows the resolved plan — sources, counts and the exact targets — and waits for approval.
-   - `auto`: uses the saved plan and one approval per day/stage, not per action. A changed source,
-     count or target pool invalidates that approval.
+1. **Mode, set once for the session.** `warmup.mode: "off" | "ask" | "auto"`, default `"ask"`.
+   - `off`: never follows, never likes for any account in the session; accounts still complete.
+   - `ask`: shows the resolved session plan — sources, counts and the exact targets per account — and
+     waits for approval.
+   - `auto`: uses the saved session plan and one approval, not one per action and not one per
+     account. A changed source, count, pick mode or target pool invalidates that approval.
+
+   The session plan is one object. There is no per-account warm-up override: changing the plan for
+   one account means changing it for the whole session, and the change is recorded once.
 
 2. **Shared count object** for follows and likes:
 
@@ -2149,17 +2155,19 @@ and the tool cannot widen it.
    resolved list, the seed and the source of each target are written to the account record (#37) and
    the run log. Uniform selection; no weighting by follower count or engagement.
 
-7. **Approval.** `warmup.approval: "batch" | "per_action"`, default `"batch"`. A batch shows the
-   resolved handles/posts, their source and the count, and waits. `per_action` pauses before each
-   follow or like. `auto` still needs one approval per day/stage. There is no `"none"` value: no
-   action without an approval record.
+7. **Approval.** `warmup.approval: "batch" | "per_action"`, default `"batch"`, chosen once for the
+   session. A batch shows the resolved handles/posts, their source and the count for the account
+   being warmed, and waits. `per_action` pauses before each follow or like. `auto` still needs the
+   session-plan approval. There is no `"none"` value: no action without an approval record.
 
-8. **Caps are hard.** Per account per day: follows ≤ 20, likes ≤ 50, total actions ≤ 75. A configured
-   min/max above the ceiling is refused with `E-WARMUP-CAP` before anything runs. Daily counters reset
-   at local midnight, jittered. No background scheduler; `--warmup --due` lists what is ready now.
+8. **Caps are hard, and part of the session plan.** Per account per day: follows ≤ 20, likes ≤ 50,
+   total actions ≤ 75, for every account in the session. A configured min/max above the ceiling is
+   refused with `E-WARMUP-CAP` before anything runs. Daily counters reset at local midnight,
+   jittered. No background scheduler; `--warmup --due` lists what is ready now.
 
-9. **Skipping is success.** `--no-warmup` skips the account. `enabled: false`, a zero count, or every
-   source empty marks the stage `skipped` with a reason. It never marks the account failed.
+9. **Skipping is success.** `--no-warmup` skips warm-up for the session. `enabled: false`, a zero
+   count, or every source empty marks the stage `skipped` with a reason. It never marks the account
+   failed.
 
 10. **Health gate.** Start only if the visibility result (#47) is `good` or `ok`; `poor` requires an
     operator override; `suspended` or `logged-out` refuses.
@@ -2167,9 +2175,10 @@ and the tool cannot widen it.
 11. **Stage tracking.** `warmup_stage`, `warmup_history` and daily counters live in the account record
     (#37). A restart continues at the next uncompleted action and never replays one.
 
-12. **CLI.** `--warmup` shows due stages and the resolved plan and asks for approval;
-    `--warmup --account <id>` for one account; `--warmup --dry-run` shows counts, sources and targets
-    without acting; `--no-warmup` skips.
+12. **CLI.** `--warmup` shows due stages and the resolved session plan and asks for approval;
+    `--warmup --dry-run` shows counts, sources and targets without acting; `--warmup --show-config`
+    prints the one session plan; `--no-warmup` skips warm-up for the session. There is no
+    `--warmup --account` option, because the plan is not per account.
 
 ## Acceptance criteria
 
@@ -2187,6 +2196,7 @@ and the tool cannot widen it.
 - [ ] No follow or like happens without an approval record (test)
 - [ ] A changed source or count invalidates the saved `auto` approval (test)
 - [ ] The daily ceiling refuses an oversized plan before acting (test)
+- [ ] One session plan drives every account and no per-account override exists (test)
 - [ ] The same seed produces the same resolved list (test)
 - [ ] The stage survives a restart and never repeats an action (test)
 - [ ] No post, DM, repost or quote path exists (grep test)
@@ -2202,4 +2212,8 @@ list, or the operator's own earlier accounts.
 Record which one was used, because "why did it like that post" should have an answer.
 
 A missing source is not an error. Skip it, say so, and continue with the sources that remain.
+
+Warm-up is a session policy, not an account setting. Store it once in the session config, show it
+once, and apply it to every account; do not grow a per-account override that makes two accounts in
+the same session behave differently.
 
