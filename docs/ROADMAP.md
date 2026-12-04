@@ -62,10 +62,10 @@ Goal: the project is safe to accept pull requests into.
 - [ ] Dev container — #22
 - [ ] Optional TOTP enrolment, skippable — #41
 - [ ] Unattended headed mode with a live view — #43
-- [ ] Bounded parallel workers — #44
+- [ ] Parallel workers, off by default, bounded by proxies and RAM — #44
 - [ ] Failure diagnostics bundle — #45
 - [ ] Telegram or Discord notifications — #46
-- [ ] Account health check and score — #47
+- [ ] Account visibility check: search, suggestion, ghost and deboosting — #47
 - [ ] Warm-up plan with daily caps — #48
 
 **Exit criteria:** green CI on a fresh clone; three outside contributors merged; no `p0` open.

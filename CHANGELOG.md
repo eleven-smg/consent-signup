@@ -32,7 +32,8 @@ versions follow [SemVer](https://semver.org/).
 - `docs/tour/onboarding.md`: a five-minute CLI walkthrough with expected output at each step.
 - Backlog expanded to 44 issues: account record (#37), password pool (#38), profile fields (#39),
   onboarding (#40), optional TOTP (#41), email-in-use rotation (#42), unattended headed mode (#43),
-  bounded workers (#44), diagnostics (#45), notifications (#46), health check (#47), warm-up (#48).
+  parallel workers (#44), diagnostics (#45), notifications (#46), visibility check (#47),
+  warm-up (#48).
 
 ### Changed
 
@@ -43,11 +44,20 @@ versions follow [SemVer](https://semver.org/).
 - **The CAPTCHA mode is a saved setting**, not a per-run question: `auto` stays on until the
   operator switches it off. It is always visible, changes apply at the next step boundary, and each
   run records the mode it used (#33).
-- **Bounded parallelism replaces "one account at a time".** Workers are off by default, capped at 4
-  and by the live proxy count, each with its own profile and egress (#44). `SAFETY.md` and `SPEC.md`
-  §8 say what is allowed and what is still out of scope.
+- **Parallelism has no fixed worker cap.** Workers are off by default and default to one, but the
+  only ceiling is one worker per live proxy plus a memory estimate before the run. Ten proxies allow
+  ten workers; `--allow-memory-risk` overrides the estimate after printing the arithmetic (#44).
+  `SAFETY.md` and `SPEC.md` §8 say what is allowed and what is still out of scope.
+- **Password reuse is on by default.** `data/passwords.txt` is assigned in shuffled rounds, so ten
+  passwords across fifty accounts are used exactly five times each, and the pool is reused after
+  each round. Generated-only and pool-only remain selectable; `allow_reuse: false` restores single
+  use (#38).
+- **"Shadowban" is a colloquial label, not a status.** The check is called a **visibility check** and
+  reports `clear`, `restricted` or `unknown` for search, suggestion, ghost and reply-deboosting
+  signals, with confirmation before a restriction is published (#47).
 - **Warm-up is in scope as a schedule**, not an engagement bot: operator-approved targets, daily
-  caps, no posts (#48). The permanent out-of-scope list in `docs/ROADMAP.md` was rewritten to match.
+  caps, no posts. If no target list exists, the follow and like stages are skipped, not failed
+  (#48). The permanent out-of-scope list in `docs/ROADMAP.md` was rewritten to match.
 
 ### Security
 

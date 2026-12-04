@@ -122,6 +122,6 @@ error, not a migration.
 - Bypassing rate limits, device checks or phone verification.
 - Selling or transmitting credentials, or writing passwords to a plaintext file.
 
-A queue is a list the operator owns. Parallelism is off by default, capped by the live proxy count and
-by the hard limit in `docs/SAFETY.md`. A machine that can multiply itself without a human is out of
-scope; a machine that works through a list the human wrote is not.
+A queue is a list the operator owns. Parallelism is off by default and bounded by the live proxy
+count and by available memory, never by an arbitrary number. A machine that can multiply itself without
+a human is out of scope; a machine that works through a list the human wrote is not.
