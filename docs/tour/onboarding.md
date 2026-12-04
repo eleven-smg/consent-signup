@@ -282,7 +282,7 @@ exits `3` with `E-EXPORT-RESCAN` and writes no file. `--since` and `--step` filt
 $ pytest -q
 ```
 
-Expected: `222 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `247 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -290,7 +290,7 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `53 files already formatted`, `Success: no issues found in 14 source
+Expected: `All checks passed!`, `56 files already formatted`, `Success: no issues found in 15 source
 files`.
 
 ---

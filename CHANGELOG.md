@@ -41,6 +41,9 @@ versions follow [SemVer](https://semver.org/).
 - `--accounts`, `--export` and `--reveal` CLI commands, documented in `docs/CLI.md`.
 - `--profile-preview` CLI command: print a deterministic local profile without writing anything.
 - `--egress` CLI command: masked `account -> proxy label` view of the saved plan.
+- `consent_signup.totp`: optional TOTP enrolment, off by default, with a local base32 secret,
+  RFC 6238 codes, a correct `otpauth` URI, one-code verification, three wrong codes pausing,
+  keyring storage and an account record that holds only `totp_ref` (#41).
 - `consent_signup.egress`: a direct/proxy switch, proxy-file parsing, health-filtered pool
   allocation with the ceil/remainder formula, a saved sticky mapping and a mid-account pause
   (#32).

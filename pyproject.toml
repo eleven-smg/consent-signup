@@ -30,6 +30,8 @@ dev = [
   "pre-commit>=3.7",
   # avatar validation tests (#39); also available as the [profiles] extra at runtime
   "pillow>=10",
+  # enrolment QR tests (#41); also available as the [totp] extra at runtime
+  "segno>=1.6",
 ]
 browser = [
   # added in #8 / #16; kept optional so the prototype installs anywhere
@@ -42,6 +44,10 @@ secrets = [
 profiles = [
   # local avatar validation and optional square crop (#39); no image API
   "pillow>=10",
+]
+totp = [
+  # render the otpauth URI as a local QR (#41); no image API, no upload
+  "segno>=1.6",
 ]
 
 [project.scripts]

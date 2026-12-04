@@ -60,7 +60,7 @@ Goal: the project is safe to accept pull requests into.
 - [x] Redacted JSONL export — #20
 - [ ] Troubleshooting matrix — #21
 - [ ] Dev container — #22
-- [ ] Optional TOTP enrolment, skippable — #41
+- [x] Optional TOTP enrolment, skippable — #41
 - [ ] Unattended headed mode with a live view — #43
 - [ ] Parallel workers, off by default, bounded by proxies and RAM — #44
 - [ ] Failure diagnostics bundle — #45
