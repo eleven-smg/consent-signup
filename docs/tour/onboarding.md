@@ -219,7 +219,7 @@ in order and raises `E-VAULT-USERNAME-EXHAUSTED` after its attempt bound.
 $ pytest -q
 ```
 
-Expected: `164 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `165 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .

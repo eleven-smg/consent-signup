@@ -281,7 +281,7 @@ See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 166 collected, 164 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 167 collected, 165 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
 - **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 11 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
@@ -291,7 +291,7 @@ See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-164 passed, 2 skipped
+165 passed, 2 skipped
 
 $ ruff check .
 All checks passed!

@@ -257,6 +257,7 @@ class UsernameVault:
                 self.cursor = name
                 self.save()
                 return name
+            self.save()
             return None
 
     def mark_taken(self, name: str, *, at: str | None = None) -> Entry:
@@ -314,7 +315,9 @@ class UsernameVault:
         for name, entry in self.entries.items():
             if name not in self.names:
                 counts[entry.status] = counts.get(entry.status, 0) + 1
-        counts["total"] = len(self.names)
+        counts["total"] = len(self.names) + sum(
+            1 for name in self.entries if name not in self.names
+        )
         return counts
 
 

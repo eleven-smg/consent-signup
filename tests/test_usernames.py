@@ -118,6 +118,14 @@ def test_invalid_entries_are_marked_and_skipped(tmp_path: Path) -> None:
     assert vault.entries["-bad-"].status == INVALID
 
 
+def test_invalid_only_source_persists_the_invalid_marks(tmp_path: Path) -> None:
+    vault = make_vault(tmp_path, "-bad-\n")
+    assert vault.next_username() is None
+
+    reopened = UsernameVault(vault.source, vault.state_path)
+    assert reopened.entries["-bad-"].status == INVALID
+
+
 def test_exhaustion_returns_none(tmp_path: Path) -> None:
     vault = make_vault(tmp_path, "devine\n")
     vault.next_username()

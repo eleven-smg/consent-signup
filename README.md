@@ -68,7 +68,7 @@ transitions: idle -> running
 - `consent_signup.usernames` — a resumable name queue with a cursor by name, taken-name skipping and
   a seeded generator for when the list runs out ([docs/VAULTS.md](docs/VAULTS.md)).
 
-164 tests, no network, no browser: `pytest -q`.
+165 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in
