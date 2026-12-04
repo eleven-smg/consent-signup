@@ -28,6 +28,8 @@ dev = [
   "ruff>=0.5",
   "mypy>=1.10",
   "pre-commit>=3.7",
+  # avatar validation tests (#39); also available as the [profiles] extra at runtime
+  "pillow>=10",
 ]
 browser = [
   # added in #8 / #16; kept optional so the prototype installs anywhere
@@ -36,6 +38,10 @@ browser = [
 secrets = [
   # OS credential store for account passwords (#38); optional so CI and dry runs stay light
   "keyring>=24",
+]
+profiles = [
+  # local avatar validation and optional square crop (#39); no image API
+  "pillow>=10",
 ]
 
 [project.scripts]

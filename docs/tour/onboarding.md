@@ -213,13 +213,33 @@ in order and raises `E-VAULT-USERNAME-EXHAUSTED` after its attempt bound.
 
 ---
 
-## 11. Run the suite
+## 11. Preview a local profile
+
+No image API, no real person. The same seed always produces the same profile:
+
+```console
+$ consent-signup --profile-preview account-1 --data-dir data
+seed        9f1f3ad68a46400487ccc38709dbd978
+display     Example Person
+birthdate   1999-04-12  (age 27)
+bio         Hiking most days. Learning in public.
+avatar      data/avatars/me.png
+skipped     -
+```
+
+With no `data/names.txt`, it still works from a small built-in list. `--json` prints the same object
+plus `age`, and the command writes nothing. An avatar must be a local PNG, JPEG, WebP or GIF of at
+least 200×200; SVG is refused. See `docs/PROFILES.md`.
+
+---
+
+## 12. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `165 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `185 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -227,12 +247,12 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `45 files already formatted`, `Success: no issues found in 11 source
+Expected: `All checks passed!`, `47 files already formatted`, `Success: no issues found in 12 source
 files`.
 
 ---
 
-## 12. Clean up
+## 13. Clean up
 
 ```console
 $ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True)"
@@ -251,6 +271,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - an append-only account record with masked output and a safe export,
 - a password pool assigned in rounds, with values kept out of every file,
 - a username queue with a resumable cursor and a seeded generator,
+- a deterministic local profile with no network call,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,
 - a green suite on your machine.

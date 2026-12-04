@@ -40,6 +40,7 @@ from .accounts import (
     masked_rows,
 )
 from .passwords import KeyringStore, PasswordError
+from .profiles import ProfileBuilder, ProfileError, age_on
 from .redact import redact_mapping
 from .state import STEPS, Run, TransitionError
 from .usernames import AVAILABLE, UsernameError, UsernameVault
@@ -109,6 +110,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--reveal",
         metavar="ACCOUNT_ID",
         help="print one account password after a typed confirmation",
+    )
+    parser.add_argument(
+        "--profile-preview",
+        metavar="SEED",
+        help="print a locally generated profile for SEED; writes nothing",
+    )
+    parser.add_argument(
+        "--data-dir",
+        metavar="PATH",
+        default="data",
+        help="local sources for --profile-preview (default: data)",
     )
     parser.add_argument(
         "--json",
@@ -294,6 +306,31 @@ def usernames_report(path: Path, *, as_json: bool = False) -> int:
     return EXIT_OK
 
 
+def profile_preview(seed: str, data_dir: Path, *, as_json: bool = False) -> int:
+    builder = ProfileBuilder(data_dir)
+    try:
+        profile = builder.build(seed)
+    except ProfileError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    payload = profile.to_dict()
+    payload["age"] = age_on(profile.birthdate) if profile.birthdate else None
+
+    if as_json:
+        print(json.dumps(payload, sort_keys=True))
+        return EXIT_OK
+
+    print(f"seed        {profile.seed}")
+    print(f"display     {profile.display_name or '-'}")
+    age = payload["age"]
+    print(f"birthdate   {profile.birthdate or '-'}" + (f"  (age {age})" if age else ""))
+    print(f"bio         {profile.bio or '-'}")
+    print(f"avatar      {profile.avatar or '-'}")
+    print(f"skipped     {', '.join(profile.skipped) or '-'}")
+    return EXIT_OK
+
+
 def accounts_report(path: Path, *, as_json: bool = False) -> int:
     store = AccountStore(path)
     try:
@@ -415,6 +452,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.usernames:
         return usernames_report(Path(args.usernames), as_json=args.json)
+
+    if args.profile_preview:
+        return profile_preview(args.profile_preview, Path(args.data_dir), as_json=args.json)
 
     accounts_path = Path(args.accounts or DEFAULT_ACCOUNTS)
 

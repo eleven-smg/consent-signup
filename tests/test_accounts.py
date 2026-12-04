@@ -32,6 +32,8 @@ def add_account(store: AccountStore, **overrides: object):
         "email_identity": "devine@gmail.com",
         "display_name": "Devine",
         "birthdate": "1994-06-12",
+        "bio": "Hiking most days.",
+        "avatar": "data/avatars/example.png",
         "password_ref": "consent-signup/accounts/demo/password",
         "password_source": "generated",
         "proxy_label": "proxy-3",
@@ -53,6 +55,8 @@ def test_create_appends_one_json_line(tmp_path: Path) -> None:
     assert record["account_id"] == account.account_id
     assert record["username"] == "devine_x"
     assert record["alias_used"] == "devine+x01@gmail.com"
+    assert record["bio"] == "Hiking most days."
+    assert record["avatar"] == "data/avatars/example.png"
     assert record["status"] == "confirmed"
     assert record["health"] == {"score": None, "checked_at": None}
     assert "password" not in record
@@ -86,10 +90,14 @@ def test_update_folds_the_latest_state(tmp_path: Path) -> None:
         account.account_id,
         status="suspended",
         health={"score": 12, "checked_at": "2026-12-04T10:00:00+00:00"},
+        bio="Updated bio",
+        avatar="data/avatars/updated.png",
     )
 
     assert updated.status == "suspended"
     assert updated.health["score"] == 12
+    assert updated.bio == "Updated bio"
+    assert updated.avatar == "data/avatars/updated.png"
     assert store.accounts()[account.account_id].status == "suspended"
     lines = (tmp_path / "accounts.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2

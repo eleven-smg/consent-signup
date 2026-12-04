@@ -33,6 +33,12 @@ data/accounts.csv
 data/usernames.txt
 data/usernames.state.json
 
+# Operator profile sources (docs/PROFILES.md)
+data/names.txt
+data/bios.txt
+data/hobbies.txt
+data/avatars/
+
 # Secrets and machine-local config
 .env
 .env.*

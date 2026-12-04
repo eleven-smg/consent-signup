@@ -244,7 +244,14 @@ def test_with_secrets_requires_export(tmp_path, capsys: pytest.CaptureFixture[st
 def test_help_lists_the_new_commands(capsys: pytest.CaptureFixture[str]) -> None:
     assert main([]) == EXIT_OK
     out = capsys.readouterr().out
-    for flag in ("--accounts", "--export", "--with-secrets", "--reveal", "--usernames"):
+    for flag in (
+        "--accounts",
+        "--export",
+        "--with-secrets",
+        "--reveal",
+        "--usernames",
+        "--profile-preview",
+    ):
         assert flag in out
 
 
@@ -281,3 +288,36 @@ def test_usernames_missing_file_is_usage_error(
 ) -> None:
     assert main(["--usernames", str(tmp_path / "none.txt")]) == EXIT_USAGE
     assert "no such username vault" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------- profiles
+
+
+def test_profile_preview_is_deterministic(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "names.txt").write_text("Example Person\n", encoding="utf-8")
+
+    assert main(["--profile-preview", "account-1", "--data-dir", str(data)]) == EXIT_OK
+    first = capsys.readouterr().out
+    assert "Example Person" in first
+    assert "seed" in first
+
+    assert main(["--profile-preview", "account-1", "--data-dir", str(data)]) == EXIT_OK
+    assert capsys.readouterr().out == first
+
+
+def test_profile_preview_json_is_parseable(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert (
+        main(["--profile-preview", "account-1", "--data-dir", str(tmp_path), "--json"]) == EXIT_OK
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert set(payload) == {
+        "display_name",
+        "birthdate",
+        "bio",
+        "avatar",
+        "seed",
+        "skipped",
+        "age",
+    }
