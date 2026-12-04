@@ -35,6 +35,17 @@ This project takes the opposite position:
 It is deliberately a *contribution project*: small, documented decisions, labelled issues, and a
 review path that a first-time contributor can follow. It is not affiliated with X Corp.
 
+## Setup
+
+```console
+$ python -m pip install -e ".[dev]"
+$ python -m consent_signup --dry-run
+```
+
+Optional extras: `.[secrets]` for the OS keyring, `.[profiles]` for avatar checks, `.[browser]` for
+the browser layer. If a step fails, read [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) before
+changing anything; each row names the check and the output it should produce.
+
 ## What works today
 
 ```console
