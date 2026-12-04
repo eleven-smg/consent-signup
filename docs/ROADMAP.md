@@ -46,10 +46,10 @@ typing and the operator making every decision.
 - [ ] Profile fields from local sources — #39
 - [ ] Onboarding sub-steps, each skippable — #40
 - [ ] Already-registered address detection and rotation — #42
-- [ ] xray: read-only account sampler and local store — #61
-- [ ] xray: growth report from a saved sample — #62
-- [ ] xray: redacted AI brief for virality analysis — #63
-- [ ] Warm-up planner: a readable day-by-day budget — #64
+- [x] xray: read-only account sampler and local store — #61
+- [x] xray: growth report from a saved sample — #62
+- [x] xray: redacted AI brief for virality analysis — #63
+- [x] Warm-up planner: a readable day-by-day budget — #64
 
 **Exit criteria:** a recorded, scripted demo run; no unbounded waits in the tree; redaction covered by
 tests for every log sink.
