@@ -51,7 +51,7 @@ already taken, the title is matched instead, so a re-run never duplicates an iss
 | #45 | Failure diagnostics: screenshot, DOM snapshot and a redacted log bundle | M3 — hardening and community | `area/observability` `area/testing` `type/feature` `milestone/m3` |
 | #46 | Optional Telegram or Discord notifications for run events | M3 — hardening and community | `area/observability` `type/feature` `milestone/m3` |
 | #47 | Account visibility check: search ban, suggestion ban, ghost ban, reply deboosting, with a score | M3 — hardening and community | `area/accounts` `area/observability` `type/feature` `milestone/m3` |
-| #48 | Warm-up plan after creation: optional, operator-sourced follows and likes, min/max counts and daily caps | M3 — hardening and community | `area/accounts` `area/identity` `type/feature` `milestone/m3` |
+| #48 | Warm-up plan after creation: optional, session-wide, operator-sourced follows and likes, range/choices/fixed counts and daily caps | M3 — hardening and community | `area/accounts` `area/identity` `type/feature` `milestone/m3` |
 
 ---
 
@@ -2034,7 +2034,7 @@ never "banned", and keep `unknown` distinct from both.
 Search-visible is not the same as reachable: a post can pass search and still be ranked down. That is
 out of scope here, because measuring ranking needs data this tool does not have.
 
-## #48 — Warm-up plan after creation: optional, operator-sourced follows and likes, min/max counts and daily caps
+## #48 — Warm-up plan after creation: optional, session-wide, operator-sourced follows and likes, range/choices/fixed counts and daily caps
 
 **Milestone:** M3 — hardening and community  
 **Labels:** `area/accounts`, `area/identity`, `type/feature`, `milestone/m3`
