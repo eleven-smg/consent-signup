@@ -97,9 +97,10 @@ transitions: idle -> running
   sample, growth report and a redacted brief for a model you choose. No media is ever downloaded
   ([docs/XRAY.md](docs/XRAY.md)).
 - `consent_signup.warmup` — `consent-warmup`, a deterministic day-by-day follow/like budget with
-  hard session ceilings, rest days and per-account jitter ([docs/WARMUP.md](docs/WARMUP.md)).
+  hard session ceilings, rest days and per-account jitter, plus a state file, resume rule and
+  budget-enforcing runner core ([docs/WARMUP.md](docs/WARMUP.md)).
 
-321 tests, no network, no browser: `pytest -q`.
+336 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

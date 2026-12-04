@@ -18,6 +18,9 @@ tool prints. Exit code `3` means the tool refused on purpose; it is not a crash.
 | `E-EXPORT-RESCAN` | an event line still looked like a secret after redaction | `consent-signup export <run_id>` | exit `3`, line number, no file written | verified |
 | `E-EGRESS-STATE` | no plan yet, or a hand-edited state file | `consent-signup --egress` | exit `2`, path named | verified |
 | `E-PROFILE-NO-PILLOW` | avatar work without the `[profiles]` extra | `consent-signup --profile-preview <seed>` with `data/avatars/` | exit `3`, install hint | verified |
+| `E-WARMUP-PLAN-CHANGED` | the plan was edited after the account started | `consent-warmup run --plan <file> --account <id> --dry-run` | exit `3`, state file named | verified |
+| `E-WARMUP-STATE` | corrupt or hand-edited warm-up state | `consent-warmup status --plan <file> --account <id>` | exit `3`, never a fresh start | verified |
+| `E-WARMUP-BUDGET` | state or adapter claims more than the day allows | same `run --dry-run` | exit `3`, the day's limit named | verified |
 | `pip install` or `git` hangs with the tunnel on | `HTTP(S)_PROXY` points at a local port that is not listening | print the proxy variables (below) | the local port, then `NO_PROXY` for the host | verified |
 | `playwright install` missing or the wrong browser build | browser extra not installed | `python -m playwright install --dry-run` | the browser list, no download | pending #17 |
 | Mailbox auth rejected | an account password was used instead of an app password | adapter check from #18 | `AUTHENTICATIONFAILED`, not a timeout | pending #18 |
@@ -140,6 +143,24 @@ Do not paste a screenshot into a public issue without checking it. Do not attach
 vault; the bundle never includes either. If the archive is refused as too large, the message names
 the byte count and nothing is written — send the step and the error code instead.
 
+### `E-WARMUP-*`
+
+```console
+$ consent-warmup run --plan b.json --account demo --dry-run
+E-WARMUP-PLAN-CHANGED: the plan changed since this account started; finish the old plan or delete
+demo.json to start over
+
+$ consent-warmup status --plan plan.json --account demo
+E-WARMUP-STATE: demo.json is not readable JSON: Expecting property name enclosed in double quotes
+
+$ consent-warmup run --plan plan.json --account demo --dry-run
+E-WARMUP-BUDGET: state says more was spent than day 1 allows (4 follows, 10 likes, 14 actions);
+refusing to continue
+```
+
+The fix is never to delete a state file silently. Finish the old plan, or delete the file on purpose
+after reading it. See [WARMUP.md](WARMUP.md).
+
 ## Error code index
 
 | Code | Page |
@@ -150,3 +171,4 @@ the byte count and nothing is written — send the step and the error code inste
 | `E-EGRESS-*` | [EGRESS.md](EGRESS.md) |
 | `E-PROFILE-*` | [PROFILES.md](PROFILES.md) |
 | `E-DIAGNOSTICS-*` | this page |
+| `E-WARMUP-*` | [WARMUP.md](WARMUP.md) |
