@@ -333,7 +333,48 @@ layer lands (#6/#14); `consent-warmup status` and `resume` manage a pause. See `
 
 ---
 
-## 16. Sample a public account and read the brief
+## 16. Name a page, then rehearse the take-over
+
+The browser layer is not built (#6), but the part that decides "what page is this" is. It reads a
+URL, a title and visible text and returns one state:
+
+```console
+$ consent-browser steps
+step     selectors verified  action
+email            2        0  fill the address field and continue
+captcha          2        0  hand the page to the operator, then confirm it is clear
+signup           4        0  fill the reviewed fields and submit on request
+verify           2        0  retrieve the code and let the operator paste it
+profile          4        0  apply the optional photo, name and bio
+review           1        0  summarise what was created
+
+selectors: 0 of 15 verified
+a live drive is refused until every selector is recorded on a real page (#14)
+```
+
+`drive` refuses; `rehearse` walks a scripted page sequence. The sample has a challenge at the
+CAPTCHA step, then shows the operator cleared it:
+
+```console
+$ consent-browser rehearse docs/tour/page-script.json
+ok    email    logged-out    a public landing page is on screen
+pause captcha  challenge     a human challenge is on screen
+      take over: hand the page to the operator, then confirm it is clear; the tool will not solve it
+ok    captcha  logged-out    a public landing page is on screen
+ok    signup   signup-form   the account creation form is on screen
+ok    verify   verify-code   a code is being requested or checked
+ok    profile  profile-form  the profile editor is on screen
+ok    review   logged-in     the session is inside the signed-in app
+walk complete: 6 steps, final state logged-in
+selectors: 0 of 15 verified; a live drive is refused until #14 (rehearsal uses names only)
+```
+
+Two challenges in a row at the same step stop the walk instead of retrying through it. No browser
+opens at any point. See `docs/BROWSER.md`.
+
+---
+
+## 17. Sample a public account and read the brief
 
 The sample below is fictional and lives in `docs/tour/sample.json`. Nothing is fetched from X.
 
@@ -394,13 +435,13 @@ does not call a model. See `docs/XRAY.md`.
 
 ---
 
-## 17. Run the suite
+## 18. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `336 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `373 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -408,12 +449,12 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `77 files already formatted`, `Success: no issues found in 28 source
+Expected: `All checks passed!`, `85 files already formatted`, `Success: no issues found in 34 source
 files`.
 
 ---
 
-## 18. Clean up
+## 19. Clean up
 
 ```console
 $ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
@@ -438,6 +479,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a redacted run export that re-scans itself,
 - a warm-up budget that cannot exceed its ceilings,
 - a warm-up runner core that resumes without repeating a slot and refuses to overspend,
+- a page state named from what the page says, and a take-over that pauses instead of retrying,
 - a read-only account report and a brief that never calls a model,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,

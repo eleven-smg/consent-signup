@@ -68,6 +68,13 @@ versions follow [SemVer](https://semver.org/).
   that refuse a tampered state or an over-spending adapter; a live run refuses until the browser
   layer lands (#65).
 - `docs/XRAY.md`: the read-only boundary, the store layout, a real report and the brief rules.
+- `consent_signup.browser`: `consent-browser`, the offline half of the visible browser layer. A pure
+  page-state classifier (challenge, checkpoint, rate limit, verify, signup, profile, login, signed
+  in, signed out, unknown), a 15-entry selector checklist where every entry starts unverified and a
+  selector cannot claim verification without a value, and a scripted step-map rehearsal that pauses
+  at a take-over, resumes when the page is cleared and refuses to retry through a repeated
+  challenge. `drive` refuses until #6/#14 (#6, #14).
+- `docs/BROWSER.md`: the state table, the take-over rule, the rehearsal format and a real walk.
 - `docs/WARMUP.md`: the ceilings, curves, flags, a real seven-day table and the runner split (#65).
 - `docs/ACCOUNTS.md`: the account-record schema, folding rule, export flags and deletion steps.
 - `docs/VAULTS.md`: password pool, the three modes, round shuffle, reuse trade-off and keyring keys.

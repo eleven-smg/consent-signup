@@ -304,6 +304,18 @@ Acceptance for these is in addition to the list above:
 - [ ] A `stuck` step offers take-over and never retries in a loop
 - [ ] Keyboard-only operation covers take-over and continue
 
+## Offline half landed (2026-12-05)
+
+`consent_signup.browser` now names a page state from a URL, a title and visible text
+(`challenge`, `checkpoint`, `rate-limited`, `verify-code`, `signup-form`, `profile-form`,
+`login-form`, `logged-in`, `logged-out`, `unknown`), and `consent-browser rehearse` walks the six
+steps against a scripted page sequence: a take-over pauses at the step, the next observation must
+show it cleared, and a second challenge at the same step stops the walk instead of retrying.
+`consent-browser steps` prints the map and `drive` refuses with `E-BROWSER-NO-DRIVER`.
+
+Still open here: the visible window, per-row take-over controls, keyboard operation, and the live
+driver that produces the signals. See `docs/BROWSER.md`.
+
 ## #7 — Failure taxonomy and user-facing messages
 
 **Milestone:** M1 — specification and safety  
@@ -544,6 +556,18 @@ Create `consent_signup/selectors.py`:
 ## Hints
 
 Record the fallback that matched in the event log. That single field turns "it broke" into "it fell back to the label, and the label changed".
+
+## First registry landed (2026-12-05)
+
+`src/consent_signup/browser/selectors.py` is now the single checklist: 15 entries covering all six
+steps, each with a step, a name, a kind, a description and an explicit `verified` flag. Every entry
+starts unset and unverified; a selector cannot claim verification without a value, and
+`require_ready(step)` refuses a live driver until the whole step is recorded. `consent-browser steps`
+prints the list and the ready count.
+
+Still open here: recording the values on a live page, the ordered fallback strategies, the resolver
+that reports which strategy matched, the strict mode, and the grep test that keeps selector strings
+out of every other module.
 
 ## #15 — Replace every unbounded wait with a bounded one
 

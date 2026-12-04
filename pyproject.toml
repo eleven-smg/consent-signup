@@ -56,6 +56,7 @@ totp = [
 [project.scripts]
 consent-signup = "consent_signup.cli:main"
 consent-warmup = "consent_signup.warmup.cli:main"
+consent-browser = "consent_signup.browser.cli:main"
 xray = "consent_signup.lab.cli:main"
 
 [project.urls]
