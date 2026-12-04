@@ -313,6 +313,22 @@ See `docs/PROFILES.md`.
 
 See `docs/VAULTS.md`.
 
+## Notifications (opt-in)
+
+`consent_signup.notify` sends one Telegram or Discord message per run event; `notify.mode` is `off`
+by default.
+
+- `off` never builds a transport, so no socket opens. `telegram` and `discord` read their credential
+  from the OS keyring only.
+- Four events only: started, failed, waiting, finished. Never one per step.
+- The body carries run id, step, status and a count; the username is masked (`d***e`) and the text
+  goes through the redacting filter, so no address, OTP or token is sent.
+- Three attempts with backoff; a `429` waits its advertised `retry_after`. `send_safe()` never
+  raises, so a failed notification cannot change the run result.
+- There is no inbound path: the tool never polls the chat for commands.
+
+See `docs/NOTIFICATIONS.md`.
+
 ## Proxy pool allocation
 
 `consent_signup.egress` pins each account to one proxy for the whole account.
@@ -344,9 +360,9 @@ See `docs/CLI.md`.
 
 ## Repository plumbing
 
-- **Tests:** 249 collected, 247 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 270 collected, 268 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 15 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 16 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 44 issues generated from `issues/backlog.json` with
@@ -354,7 +370,7 @@ See `docs/CLI.md`.
 
 ```console
 $ pytest -q
-247 passed, 2 skipped
+268 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -373,7 +389,7 @@ page never claims more than the repository can do.
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
 | Onboarding and email-in-use rotation | #40, #42 |
-| Unattended mode, workers, diagnostics, notifications | #43, #44, #45, #46 |
+| Unattended mode, workers, diagnostics | #43, #44, #45 |
 | Account visibility check and warm-up | #47, #48 |
 
 ## Where to look next

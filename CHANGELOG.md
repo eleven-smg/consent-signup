@@ -41,6 +41,9 @@ versions follow [SemVer](https://semver.org/).
 - `--accounts`, `--export` and `--reveal` CLI commands, documented in `docs/CLI.md`.
 - `--profile-preview` CLI command: print a deterministic local profile without writing anything.
 - `--egress` CLI command: masked `account -> proxy label` view of the saved plan.
+- `consent_signup.notify`: opt-in Telegram or Discord messages for started, failed, waiting and
+  finished, with keyring-only credentials, a redacted and masked payload, three bounded attempts,
+  `retry_after` on a 429, and no inbound path at all (#46).
 - `consent_signup.totp`: optional TOTP enrolment, off by default, with a local base32 secret,
   RFC 6238 codes, a correct `otpauth` URI, one-code verification, three wrong codes pausing,
   keyring storage and an account record that holds only `totp_ref` (#41).
@@ -54,6 +57,8 @@ versions follow [SemVer](https://semver.org/).
 - `docs/VAULTS.md`: password pool, the three modes, round shuffle, reuse trade-off and keyring keys.
 - `docs/PROFILES.md`: local profile sources, field rules, Seed, preview, recording and error codes.
 - `docs/EGRESS.md`: the direct/proxy switch, formula, file format, stickiness and state file.
+- `docs/NOTIFICATIONS.md`: modes, keyring keys, one example message per event, delivery and the
+  "no inbound" rule (#46).
 - `docs/TROUBLESHOOTING.md`: a symptom matrix with the exact command and pasted output for every
   row that runs today, and explicitly pending rows for the browser and mailbox work (#21).
 - `docs/FEATURE-GUIDE.md`: everything that runs today, with real command output, and an explicit

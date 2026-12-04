@@ -260,7 +260,28 @@ A dead proxy is dropped before allocation, and one that dies mid-account pauses 
 
 ---
 
-## 13. Export a run for review
+## 13. Check the two opt-in extras
+
+2FA and notifications are both off until you turn them on, and both refuse rather than fall back to
+plaintext.
+
+```console
+$ python -c "from consent_signup.totp import Enroller; print(Enroller('demo').record())"
+{'twofa': 'off', 'totp_ref': ''}
+
+$ python -c "from consent_signup.notify import Credentials, NotificationEvent, Notifier; print(Notifier(Credentials(mode='off')).deliver(NotificationEvent('started', 'demo', step='email')))"
+Delivery(ok=True, status='off', attempts=0, detail='')
+
+$ python -c "from consent_signup.notify import NotificationEvent, render_text; print(render_text(NotificationEvent('failed', 'demo', step='verify', status='E-STEP-FAILED', count=3, username='devine')))"
+Run demo failed at verify (E-STEP-FAILED); 3 account(s) handled. Username d***e.
+```
+
+`off` opens no socket, and the message is masked and redacted before it would ever be sent. See
+`docs/VAULTS.md` and `docs/NOTIFICATIONS.md`.
+
+---
+
+## 14. Export a run for review
 
 Write a small run, then export it:
 
@@ -276,13 +297,13 @@ exits `3` with `E-EXPORT-RESCAN` and writes no file. `--since` and `--step` filt
 
 ---
 
-## 14. Run the suite
+## 15. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `247 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `268 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -290,12 +311,12 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `56 files already formatted`, `Success: no issues found in 15 source
+Expected: `All checks passed!`, `59 files already formatted`, `Success: no issues found in 16 source
 files`.
 
 ---
 
-## 15. Clean up
+## 16. Clean up
 
 ```console
 $ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True)"
@@ -316,6 +337,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a username queue with a resumable cursor and a seeded generator,
 - a deterministic local profile with no network call,
 - a sticky proxy plan that survives a restart,
+- optional 2FA and notifications that stay off until asked,
 - a redacted run export that re-scans itself,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,

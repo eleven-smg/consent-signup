@@ -64,7 +64,7 @@ Goal: the project is safe to accept pull requests into.
 - [ ] Unattended headed mode with a live view — #43
 - [ ] Parallel workers, off by default, bounded by proxies and RAM — #44
 - [ ] Failure diagnostics bundle — #45
-- [ ] Telegram or Discord notifications — #46
+- [x] Telegram or Discord notifications — #46
 - [ ] Account visibility check: search, suggestion, ghost and deboosting — #47
 - [ ] Session-wide warm-up plan with operator-sourced targets and caps — #48
 
