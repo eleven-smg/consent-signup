@@ -57,7 +57,7 @@ Goal: the project is safe to accept pull requests into.
 - [ ] Fixture-based test harness, no live signups in CI — #12
 - [ ] CI: ruff, mypy, pytest, gitleaks, dependency audit — #13
 - [ ] Locale-independent UI handling — #9
-- [ ] Redacted JSONL export — #20
+- [x] Redacted JSONL export — #20
 - [ ] Troubleshooting matrix — #21
 - [ ] Dev container — #22
 - [ ] Optional TOTP enrolment, skippable — #41
