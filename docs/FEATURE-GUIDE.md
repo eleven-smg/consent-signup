@@ -296,11 +296,24 @@ See `docs/VAULTS.md`.
 
 See `docs/PROFILES.md`.
 
+## Redacted run export
+
+`consent_signup.export` writes `export.jsonl` for one run.
+
+- Every event is redacted on the way out with the same rules as the live log.
+- The finished lines are **re-scanned** before the file is written; a surviving credential-shaped
+  value aborts with `E-EXPORT-RESCAN`, names the line, and leaves no partial export.
+- `--since` and `--step` filter the export; `--out` changes the destination.
+- `consent-signup export <run_id> [--runs-dir .runs]` prints a reminder to read the file before
+  sharing it.
+
+See `docs/CLI.md`.
+
 ## Repository plumbing
 
-- **Tests:** 187 collected, 185 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 199 collected, 197 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 12 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 13 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 44 issues generated from `issues/backlog.json` with
@@ -308,7 +321,7 @@ See `docs/PROFILES.md`.
 
 ```console
 $ pytest -q
-185 passed, 2 skipped
+197 passed, 2 skipped
 
 $ ruff check .
 All checks passed!

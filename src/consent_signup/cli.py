@@ -39,6 +39,7 @@ from .accounts import (
     AccountStore,
     masked_rows,
 )
+from .export import ExportError, export_run
 from .passwords import KeyringStore, PasswordError
 from .profiles import ProfileBuilder, ProfileError, age_on
 from .redact import redact_mapping
@@ -131,6 +132,39 @@ def build_parser() -> argparse.ArgumentParser:
         "--strict",
         action="store_true",
         help="treat an unexpected checkpoint field as an error",
+    )
+    parser.add_argument(
+        "command",
+        nargs="?",
+        choices=["export"],
+        help="export: write a redacted JSONL view of one run",
+    )
+    parser.add_argument(
+        "argument",
+        nargs="?",
+        metavar="RUN_ID",
+        help="with export, the run id under --runs-dir, or a run directory",
+    )
+    parser.add_argument(
+        "--runs-dir",
+        metavar="PATH",
+        default=".runs",
+        help="where run directories live (default: .runs)",
+    )
+    parser.add_argument(
+        "--out",
+        metavar="PATH",
+        help="with export, write here instead of <run>/export.jsonl",
+    )
+    parser.add_argument(
+        "--since",
+        metavar="TIMESTAMP",
+        help="with export, keep events at or after this ISO timestamp",
+    )
+    parser.add_argument(
+        "--step",
+        metavar="STEP",
+        help="with export, keep events for one step",
     )
     return parser
 
@@ -306,6 +340,36 @@ def usernames_report(path: Path, *, as_json: bool = False) -> int:
     return EXIT_OK
 
 
+def export_events(
+    run: str,
+    *,
+    runs_dir: Path,
+    destination: Path | None = None,
+    since: str | None = None,
+    step: str | None = None,
+) -> int:
+    try:
+        result = export_run(
+            run,
+            runs_dir=runs_dir,
+            destination=destination,
+            since=since,
+            step=step,
+        )
+    except ExportError as exc:
+        if exc.line is not None:
+            print(f"{exc.code} (line {exc.line}): {exc}", file=sys.stderr)
+        else:
+            print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+
+    print(f"exported {result.lines} event(s) to {result.path}")
+    if result.skipped:
+        print(f"skipped  {result.skipped} event(s) outside the filter")
+    print("read it before sharing: redaction is defence in depth, not a guarantee")
+    return EXIT_OK
+
+
 def profile_preview(seed: str, data_dir: Path, *, as_json: bool = False) -> int:
     builder = ProfileBuilder(data_dir)
     try:
@@ -442,6 +506,22 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.with_secrets and not args.export:
         print("--with-secrets only applies to --export", file=sys.stderr)
+        return EXIT_USAGE
+
+    if args.command == "export":
+        if not args.argument:
+            print("export needs a run id or run directory", file=sys.stderr)
+            return EXIT_USAGE
+        return export_events(
+            args.argument,
+            runs_dir=Path(args.runs_dir),
+            destination=Path(args.out) if args.out else None,
+            since=args.since,
+            step=args.step,
+        )
+
+    if args.argument or args.out or args.since or args.step:
+        print("--out, --since and --step only apply to the export command", file=sys.stderr)
         return EXIT_USAGE
 
     if args.report:

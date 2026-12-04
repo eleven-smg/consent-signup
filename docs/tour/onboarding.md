@@ -233,13 +233,29 @@ least 200×200; SVG is refused. See `docs/PROFILES.md`.
 
 ---
 
-## 12. Run the suite
+## 12. Export a run for review
+
+Write a small run, then export it:
+
+```console
+$ python -c "from consent_signup.events import EventLog; log=EventLog('.runs/demo/events.jsonl'); log.write('started', step='email'); log.write('advanced', state='running')"
+$ consent-signup export demo
+exported 2 event(s) to .runs\demo\export.jsonl
+read it before sharing: redaction is defence in depth, not a guarantee
+```
+
+Every line is redacted and then re-scanned; if anything credential-shaped survived, the command
+exits `3` with `E-EXPORT-RESCAN` and writes no file. `--since` and `--step` filter the output.
+
+---
+
+## 13. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `185 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `197 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -247,12 +263,12 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `47 files already formatted`, `Success: no issues found in 12 source
+Expected: `All checks passed!`, `50 files already formatted`, `Success: no issues found in 13 source
 files`.
 
 ---
 
-## 13. Clean up
+## 14. Clean up
 
 ```console
 $ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True)"
@@ -272,6 +288,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a password pool assigned in rounds, with values kept out of every file,
 - a username queue with a resumable cursor and a seeded generator,
 - a deterministic local profile with no network call,
+- a redacted run export that re-scans itself,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,
 - a green suite on your machine.

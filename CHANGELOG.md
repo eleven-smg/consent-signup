@@ -40,6 +40,9 @@ versions follow [SemVer](https://semver.org/).
 - `--usernames` CLI command: cursor plus one row per candidate.
 - `--accounts`, `--export` and `--reveal` CLI commands, documented in `docs/CLI.md`.
 - `--profile-preview` CLI command: print a deterministic local profile without writing anything.
+- `consent_signup.export`: a redacted `export.jsonl` per run, with `--since`/`--step` filters
+  and a mandatory re-scan that aborts instead of writing a line that still looks like a secret
+  (#20).
 - `docs/ACCOUNTS.md`: the account-record schema, folding rule, export flags and deletion steps.
 - `docs/VAULTS.md`: password pool, the three modes, round shuffle, reuse trade-off and keyring keys.
 - `docs/PROFILES.md`: local profile sources, field rules, Seed, preview, recording and error codes.

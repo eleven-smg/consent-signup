@@ -321,3 +321,49 @@ def test_profile_preview_json_is_parseable(tmp_path, capsys: pytest.CaptureFixtu
         "skipped",
         "age",
     }
+
+
+# ----------------------------------------------------------------------- export
+
+
+def make_run(tmp_path: Path) -> Path:
+    run_dir = tmp_path / ".runs" / "run-1"
+    run_dir.mkdir(parents=True)
+    (run_dir / "events.jsonl").write_text(
+        '{"at": "2026-12-04T01:00:00+00:00", "event": "started", "step": "email"}\n'
+        '{"at": "2026-12-04T01:00:01+00:00", "event": "advanced", "step": "captcha"}\n',
+        encoding="utf-8",
+    )
+    return run_dir
+
+
+def test_export_command_writes_jsonl(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    run_dir = make_run(tmp_path)
+
+    assert main(["export", "run-1", "--runs-dir", str(tmp_path / ".runs")]) == EXIT_OK
+    out = capsys.readouterr().out
+    assert "exported 2 event(s)" in out
+    assert "read it before sharing" in out
+
+    rows = [
+        json.loads(line)
+        for line in (run_dir / "export.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    assert [row["event"] for row in rows] == ["started", "advanced"]
+
+
+def test_export_command_needs_a_run_id(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["export"]) == EXIT_USAGE
+    assert "needs a run id" in capsys.readouterr().err
+
+
+def test_export_command_refuses_a_missing_run(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["export", "absent", "--runs-dir", str(tmp_path)]) == EXIT_REFUSED
+    assert "E-EXPORT-NO-EVENTS" in capsys.readouterr().err
+
+
+def test_export_only_flags_are_not_silently_ignored(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["--dry-run", "--out", "x.jsonl"]) == EXIT_USAGE
+    assert "only apply to the export command" in capsys.readouterr().err

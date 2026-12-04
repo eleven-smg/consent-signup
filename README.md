@@ -70,8 +70,10 @@ transitions: idle -> running
   a seeded generator for when the list runs out ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.profiles` — deterministic display name, birthdate, bio and avatar from local files,
   with skip and regenerate per field ([docs/PROFILES.md](docs/PROFILES.md)).
+- `consent_signup.export` — a redacted `export.jsonl` per run whose lines are re-scanned before
+  anything is written ([docs/CLI.md](docs/CLI.md)).
 
-185 tests, no network, no browser: `pytest -q`.
+197 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

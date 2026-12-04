@@ -1,6 +1,6 @@
 # Command line
 
-Eight commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
+Nine commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
 refused" from "the tool broke", this page is the answer.
 
 ```console
@@ -12,6 +12,7 @@ $ consent-signup --accounts [data/accounts.jsonl]
 $ consent-signup --accounts --export accounts.csv [--with-secrets]
 $ consent-signup --reveal <account_id>
 $ consent-signup --profile-preview <seed> [--data-dir data] [--json]
+$ consent-signup export <run_id> [--out PATH] [--since T] [--step STEP]
 $ python -m consent_signup --dry-run
 ```
 
@@ -155,6 +156,21 @@ skipped     -
 the same object plus `age`. Missing source files fall back to small built-in lists; an invalid avatar
 is exit code `3` with `E-PROFILE-AVATAR-INVALID`, and a missing Pillow install is `E-PROFILE-NO-PILLOW`.
 See `docs/PROFILES.md`.
+
+## `export RUN_ID` — a redacted JSONL view of one run
+
+```console
+$ consent-signup export 3f2b1a2c --runs-dir .runs
+exported 42 event(s) to .runs/3f2b1a2c/export.jsonl
+read it before sharing: redaction is defence in depth, not a guarantee
+```
+
+`RUN_ID` is a directory under `--runs-dir` (default `.runs`) or a path to the run directory or its
+`events.jsonl`. Every record is redacted on the way out and the finished line is **re-scanned**:
+if anything credential-shaped survives, the command exits `3` with `E-EXPORT-RESCAN`, names the
+line, and writes no file. `--since` keeps events at or after an ISO timestamp; `--step` keeps one
+step. `--out` writes somewhere else. A missing log is `E-EXPORT-NO-EVENTS`; a bad line is
+`E-EXPORT-BAD-EVENT` with its number.
 
 ## Exit codes
 
