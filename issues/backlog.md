@@ -523,11 +523,11 @@ Trim with the browser devtools "copy outerHTML" on the container element, then d
 
 ## Acceptance criteria
 
-- [ ] All jobs green on a clean clone
-- [ ] A deliberately planted fake secret fails the build (then remove it)
-- [ ] A failing test fails the build and is visible in the PR checks
-- [ ] Total runtime documented in the PR description
-- [ ] No third-party action pinned to a floating tag; pin to a commit SHA
+- [x] All jobs green on a clean clone
+- [x] A deliberately planted fake secret fails the build (then remove it)
+- [x] A failing test fails the build and is visible in the PR checks
+- [x] Total runtime documented in the PR description
+- [x] No third-party action pinned to a floating tag; pin to a commit SHA
 
 ## Hints
 

@@ -7,6 +7,11 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- CI: a `dependency audit` job runs `pip-audit --strict` over the resolved dependency set
+  with a documented policy (a fix blocks, a no-fix advisory is recorded with its issue),
+  and every third-party action is pinned to a commit SHA with the tag in a comment (#13).
+- `.github/dependabot.yml`: one grouped weekly pull request for Python and one for the
+  actions, so the pins do not rot (#13).
 - `docs/COMPLIANCE.md`: a per-platform row for X, Microsoft, Google and Twitch with the quoted
   rule and the date it was read, a stop list that maps every platform check to a pause, and
   a four-question reviewer checklist. Twitch is recorded as out of scope: its terms prohibit
