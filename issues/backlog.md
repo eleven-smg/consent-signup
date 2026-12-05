@@ -468,10 +468,10 @@ Write `docs/COMPLIANCE.md`:
 
 ## Acceptance criteria
 
-- [ ] Every claim links to the platform's own page, with the date it was read
-- [ ] The checklist is short enough to paste into a PR review
-- [ ] `CONTRIBUTING.md` links here from the ground rules
-- [ ] No statement claims the project is "compliant" or "approved" by any platform
+- [x] Every claim links to the platform's own page, with the date it was read
+- [x] The checklist is short enough to paste into a PR review
+- [x] `CONTRIBUTING.md` links here from the ground rules
+- [x] No statement claims the project is "compliant" or "approved" by any platform
 
 ## Hints
 
