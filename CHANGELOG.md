@@ -16,6 +16,13 @@ versions follow [SemVer](https://semver.org/).
   compares the lowercased address against `To`, `Cc`, `Delivered-To` and `X-Original-To`,
   and exact spelling is used on purpose so `+x01` and `+x02` in one inbox never share a
   code (#27).
+- `consent_signup.wait`: `wait_until(predicate, timeout, reason, ...)` checks immediately,
+  polls on the injected clock and raises `WaitTimeout` with the taxonomy code and the
+  recovery sentence. A missing bound or reason is a `ValueError` (#15).
+- The mailbox connection now has a 20 s TLS timeout, so a dead host fails instead of
+  hanging the run (#15).
+- `docs/FAILURES.md` gains a generated **Timeouts** table; a test fails on a bare
+  `sleep(` anywhere in `src/` outside the clock (#15).
 - `consent_signup.mailbox`: a `Mailbox` protocol and `ImapMailbox`, which logs in
   with an app password fetched at connect time, selects the folder read-only, searches
   by date and sender, bounds the scan to the newest 25 messages and logs counts only

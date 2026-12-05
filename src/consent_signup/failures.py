@@ -227,6 +227,31 @@ FAILURES: tuple[Failure, ...] = (
 #: Lookup by code. Built once so a caller cannot silently invent a code.
 FAILURES_BY_CODE: dict[str, Failure] = {item.code: item for item in FAILURES}
 
+#: Every wait that exists today. The browser layer adds a row per wait as it lands, with the number
+#: it actually uses. A row with no number would mean a wait with no bound, which is the bug.
+TIMEOUTS: tuple[tuple[str, str, str, str], ...] = (
+    (
+        "E-OTP-TIMEOUT",
+        "a verification code to arrive",
+        "120 s and 60 looks",
+        "the first look is immediate; a code usually lands in seconds, and two minutes is long "
+        "enough to cover a slow provider without holding the run",
+    ),
+    (
+        "E-MAILBOX-DOWN",
+        "the mailbox to accept a connection",
+        "20 s",
+        "a dead host must fail and say so, not hang the run on a socket",
+    ),
+    (
+        "E-SESSION-LOST",
+        "a page to load or reload, and a field to appear",
+        "declared per step",
+        "the caller must pass a timeout and a reason; a wait that cannot name its end condition "
+        "is not yet understood",
+    ),
+)
+
 
 def lookup(code: str) -> Failure:
     """Return the failure for ``code``, or raise a clear :class:`KeyError`."""
@@ -258,6 +283,10 @@ def validate() -> None:
             for shape in SECRET_SHAPES:
                 if shape.search(value):
                     raise ValueError(f"{item.code}.{field} looks like it carries a secret")
+
+    for row in TIMEOUTS:
+        if row[0] not in seen:
+            raise ValueError(f"timeout names an unknown failure code: {row[0]}")
 
 
 def render_document() -> str:
@@ -294,6 +323,19 @@ def render_document() -> str:
 
     lines += [
         "",
+        "## Timeouts",
+        "",
+        "Every wait declares what it waits for, how long, and how often. A wait with no bound is a",
+        "hang, not a wait.",
+        "",
+        "| Code | Waiting for | Bound | Why this number |",
+        "| --- | --- | --- | --- |",
+    ]
+    for code, waiting, bound, why in TIMEOUTS:
+        lines.append(f"| `{code}` | {waiting} | {bound} | {why} |")
+
+    lines += [
+        "",
         "## The rules behind the table",
         "",
         "- **One code, one state.** A code that could end in two states is two codes.",
@@ -301,6 +343,8 @@ def render_document() -> str:
         "- **A selector that moved is not retried.** `E-SELECTOR-MOVED` means a human looks,",
         "  and the field list is updated before the next run.",
         "- **A code is never logged.** Only the fact that one arrived, and how late.",
+        "- **A wait has a number.** `wait_until` requires a timeout and a reason; there is no",
+        "  default of forever, and a bare sleep in `src/` fails a test.",
         "- **Retry is a decision, not a loop.** Each row says exactly when a retry is allowed.",
         "",
         "## Using a code",

@@ -597,10 +597,10 @@ From `docs/FIELD-NOTES.md`:
 
 ## Acceptance criteria
 
-- [ ] No `sleep(` in `src/` outside the wait implementation
-- [ ] A test proves each wait raises within its bound using `FakeClock`
-- [ ] Timeout messages say what was being waited for and what to do next
-- [ ] The grep test is part of CI, not a pre-commit-only hook
+- [x] No `sleep(` in `src/` outside the wait implementation
+- [x] A test proves each wait raises within its bound using `FakeClock`
+- [x] Timeout messages say what was being waited for and what to do next
+- [x] The grep test is part of CI, not a pre-commit-only hook
 
 ## Hints
 

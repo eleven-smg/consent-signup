@@ -46,6 +46,13 @@ DEFAULT_MAX_MESSAGES = 25
 DEFAULT_FOLDER = "INBOX"
 DEFAULT_PORT = 993
 
+#: How long the TLS connection may take before the run gives up and says so.
+CONNECT_TIMEOUT = 20.0
+
+
+def _connect(host: str, port: int) -> Any:
+    return imaplib.IMAP4_SSL(host, port, timeout=CONNECT_TIMEOUT)
+
 
 class MailboxError(RuntimeError):
     """A mailbox could not be reached or refused the sign-in. ``code`` is the taxonomy code."""
@@ -173,7 +180,7 @@ class ImapMailbox:
         ttl: timedelta = DEFAULT_TTL,
         max_messages: int = DEFAULT_MAX_MESSAGES,
         clock: Clock | None = None,
-        factory: Callable[[str, int], Any] = imaplib.IMAP4_SSL,
+        factory: Callable[[str, int], Any] = _connect,
     ) -> None:
         if max_messages < 1:
             raise ValueError("max_messages must be at least one")
