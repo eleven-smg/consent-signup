@@ -28,7 +28,7 @@ typing and the operator making every decision.
   visible window and driver wait on #14)
 - [x] Redacting logger — #10
 - [ ] Email adapter interface + IMAP adapter — #17
-- [ ] OTP retrieval with expiry and bounded polling — #18
+- [x] OTP retrieval with expiry and bounded polling — #18
 - [x] Dry-run CLI — #19
 - [ ] Per-account egress: proxy or VPN, with a health check — #25
 - [x] Proxy allocation across the queue - #32

@@ -12,6 +12,14 @@ versions follow [SemVer](https://semver.org/).
   and every third-party action is pinned to a commit SHA with the tag in a comment (#13).
 - `.github/dependabot.yml`: one grouped weekly pull request for Python and one for the
   actions, so the pins do not rot (#13).
+- `consent_signup.otp`: a code carries its receipt time, lifetime and one use;
+  `consume()` reads it once, `wait_for_code()` bounds the search by interval, total
+  timeout and attempt count, and `extract_code()` prefers the number nearest a hint
+  word. Two new codes, `E-OTP-TIMEOUT` and `E-OTP-CONSUMED`, join `E-OTP-EXPIRED`
+  and `E-OTP-INVALID` (#18).
+- `consent_signup.clock`: `Clock`, `SystemClock` and `FakeClock`, so every wait is
+  tested without real time passing (#18).
+- `docs/OTP.md`: the four failure codes, the three bounds and the one-read rule.
 - `docs/COMPLIANCE.md`: a per-platform row for X, Microsoft, Google and Twitch with the quoted
   rule and the date it was read, a stop list that maps every platform check to a pause, and
   a four-question reviewer checklist. Twitch is recorded as out of scope: its terms prohibit

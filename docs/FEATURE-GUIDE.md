@@ -273,6 +273,17 @@ redact("code 483920 for devine+x01@gmail.com")
 write, with a stable set of fields (time, level, event, step, data). `Sensitive` values are masked
 before serialisation.
 
+## One-time codes
+
+`consent_signup.otp` treats a code as a value with a receipt time, a lifetime, a source and one
+use, not a string. `Code.consume()` returns the digits once and refuses a second read with
+`E-OTP-CONSUMED`; an expired code raises `E-OTP-EXPIRED`, which is deliberately different from the
+site rejecting a fresh one (`E-OTP-INVALID`). `wait_for_code` bounds the search three ways at once
+(interval, total timeout, attempt count), checks immediately before sleeping, ignores codes older
+than the step, and names the bound it hit. `extract_code` prefers the number closest to a hint word
+and never mistakes a bare year for a code. Tests use `FakeClock`, so no test sleeps. See
+`docs/OTP.md`.
+
 ## Email vault
 
 Two files:
@@ -559,9 +570,9 @@ See `docs/BROWSER.md`.
 
 ## Repository plumbing
 
-- **Tests:** 426 collected, 424 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 456 collected, 454 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 37 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 39 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -569,7 +580,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-424 passed, 2 skipped
+454 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -584,7 +595,7 @@ so.
 | Area | Issue |
 | --- | --- |
 | Browser automation, step map UI, take-over | #6, #8, #14, #15, #16 |
-| Live signup and OTP retrieval | #17, #18, #27 |
+| Live signup and the IMAP reader | #17, #27 |
 | Proxy or VPN egress per account | #25 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
@@ -614,5 +625,6 @@ and `docs/STEPMAP.md`.
 - `docs/CONSENT.md` - what counts as an operator action, and what never does.
 - `docs/STEPMAP.md` - the terminal control surface, take-over and resume.
 - `docs/FAILURES.md` - one code, one plain sentence, one run state.
+- `docs/OTP.md` - lifetimes, the four failure codes and the three bounds.
 - `docs/CLI.md` - the exit-code contract.
 - `docs/tour/onboarding.md` — a five-minute CLI walkthrough.
