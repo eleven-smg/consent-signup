@@ -7,6 +7,10 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- `docs/COMPLIANCE.md`: a per-platform row for X, Microsoft, Google and Twitch with the quoted
+  rule and the date it was read, a stop list that maps every platform check to a pause, and
+  a four-question reviewer checklist. Twitch is recorded as out of scope: its terms prohibit
+  automated access of any kind (#11).
 - `docs/THREAT-MODEL.md`: six assets (mailbox secret, OTP in transit, account password,
   checkpoint directory, JSONL log, repository history), five adversaries, a control and a
   named gap for each, and the accepted threats with a reason (#3).

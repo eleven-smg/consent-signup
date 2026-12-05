@@ -11,7 +11,10 @@ Thanks for looking. This project is designed so a first contribution can land in
 2. **No secrets in the tree.** Not in code, tests, fixtures, logs or example files. CI runs
    `gitleaks`; a hit fails the build.
 3. **Every behaviour change needs a test or a note** explaining why a test is not possible yet.
-4. **One issue per PR.** If you find adjacent work, open an issue instead of expanding scope.
+4. **Check the platform first.** A change that touches the browser layer must pass the four
+   questions in [docs/COMPLIANCE.md](docs/COMPLIANCE.md). Twitch is out of scope: its terms
+   prohibit automated access of any kind.
+5. **One issue per PR.** If you find adjacent work, open an issue instead of expanding scope.
 
 ## Finding work
 
@@ -39,7 +42,7 @@ Issues unclaimed for 21 days are returned to the pool.
 $ python -m venv .venv
 $ .venv\Scripts\activate        # Windows
 $ python -m pip install -e ".[dev]"
-$ python -m conscience_signup --dry-run
+$ python -m consent_signup --dry-run
 $ pytest -q
 ```
 
