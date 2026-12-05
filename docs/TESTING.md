@@ -33,7 +33,7 @@ the fixture policy below.
 5. **Redaction has no "trust me" cases.** If a value is sensitive, there is a test that the value
    does not appear in the output.
 
-## Planned harness (issues #12, #13, #22)
+## Planned harness (issues #12, #22)
 
 - `tests/fixtures/` — one directory per page, one file per UI variant (locale, A/B layout, error
   state).
@@ -45,12 +45,31 @@ the fixture policy below.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push and pull request:
+`.github/workflows/ci.yml` runs on every push and pull request. Four jobs, each with one reason to
+exist:
 
-1. `ruff check` and `ruff format --check`
-2. `mypy` (strict, `src` only)
-3. `pytest` on Python 3.10, 3.11 and 3.12
-4. `gitleaks detect --no-git` on the working tree and full history on release tags
+| Job | What it runs | Why it blocks a merge |
+| --- | --- | --- |
+| `lint` (3.10, 3.11, 3.12) | `ruff check`, `ruff format --check`, `mypy` strict on `src` | Style and types are cheap to fix now and expensive to fix later |
+| `test` (3.10, 3.11, 3.12) | `pytest -q --maxfail=1`, then `python -m consent_signup --dry-run` | A test that passes only on one version is not a test; the dry run proves the CLI still starts |
+| `audit` | `pip-audit -r requirements.audit.txt --strict` over the resolved set | A known vulnerability in a dependency is a real defect, not a warning |
+| `secrets` | `gitleaks` over the full history (`fetch-depth: 0`) | One committed credential cannot be un-committed |
+
+Every third-party action is pinned to a commit SHA with the tag in a comment, so a moved tag cannot
+change what runs. `.github/dependabot.yml` opens one grouped pull request a week for Python and one
+for the actions, so the pins do not rot.
+
+### The dependency-audit policy
+
+1. A vulnerability **with a published fix** fails the job. Bump the lower bound in `pyproject.toml`
+   and merge the fix; do not pin around it.
+2. A vulnerability **with no fix** is recorded in the workflow as an `--ignore-vuln <ID>` line with
+   the issue number that tracks it, and in the changelog. It is never ignored silently.
+3. The audit covers the package plus the `dev`, `secrets`, `profiles` and `totp` extras. The
+   `browser` extra is excluded because its Playwright download is the only heavy one; it is covered
+   by Dependabot.
+4. The audit runs against a frozen requirements file with the project itself removed, so the job
+   audits dependencies rather than the package it just built.
 
 A red build is never overridden by a maintainer. If a check is wrong, the check is fixed in its own
 pull request with a note in the changelog.

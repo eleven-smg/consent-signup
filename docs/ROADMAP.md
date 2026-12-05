@@ -61,7 +61,7 @@ tests for every log sink.
 Goal: the project is safe to accept pull requests into.
 
 - [ ] Fixture-based test harness, no live signups in CI — #12
-- [ ] CI: ruff, mypy, pytest, gitleaks, dependency audit — #13
+- [x] CI: ruff, mypy, pytest, gitleaks, dependency audit — #13
 - [ ] Locale-independent UI handling — #9
 - [x] Redacted JSONL export — #20
 - [ ] Troubleshooting matrix — #21
