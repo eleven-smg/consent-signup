@@ -776,9 +776,9 @@ Cover at minimum:
 
 ## Acceptance criteria
 
-- [ ] Every row was executed by the author and pasted output matches
+- [x] Every row was executed by the author and pasted output matches
 - [x] No row says "reinstall everything"
-- [ ] Each row links to the failure code it produces
+- [x] Each row links to the failure code it produces
 - [x] `README.md` links here from setup
 
 ## Hints
