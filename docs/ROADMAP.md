@@ -71,7 +71,7 @@ Goal: the project is safe to accept pull requests into.
 - [ ] Parallel workers, off by default, bounded by proxies and RAM — #44
 - [x] Failure diagnostics bundle — #45
 - [x] Telegram or Discord notifications — #46
-- [ ] Account visibility check: search, suggestion, ghost and deboosting — #47
+- [x] Account visibility check: search, suggestion, ghost and deboosting — #47
 - [ ] Session-wide warm-up plan with operator-sourced targets and caps — #48
 - [ ] Warm-up runner: spend the plan, one account at a time — #65 (state, budget and dry-run
   landed; the browser adapter waits on #6/#14)

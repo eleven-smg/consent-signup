@@ -536,6 +536,35 @@ engagement (per follower)
 
 See `docs/XRAY.md`.
 
+## Visibility check, not a “shadowban” verdict
+
+Four read-only checks answer `clear`, `restricted` or `unknown` from one logged-out
+vantage point. The record stores the checks, the confidence and the timestamp; never a
+boolean called "shadowbanned".
+
+| Check | Evidence | `restricted` when | Confidence |
+| --- | --- | --- | --- |
+| `search-ban` | up to 10 original posts older than 15 minutes, looked up with `from:` | none come back | high |
+| `suggestion-ban` | the handle in People search | absent from the top 10 | medium |
+| `ghost-ban` | up to 2 replies from 7 days, thread read to the end | a reply is missing | high |
+| `deboosting` | the same replies | present chronologically, absent from the default view | high |
+
+- A `restricted` result is measured twice and published only when it reproduces. A clear
+  that follows a restriction is re-tested too; if it does not reproduce, the restriction
+  stands.
+- The score is `round(100 * clear / measured)`. `unknown` is excluded, not averaged in. No
+  measured check means a blank score and `not-measurable`.
+- Bands: `good` 80+, `ok` 50-79, `poor` below 50. `suspended`, `deleted`, `protected` and
+  `logged-out` override the band.
+- Sensitive media is its own flag: `search-ban` becomes `unknown`, and the flag is never
+  counted as a ban.
+- One check per account per 24 hours, plus a deterministic 0-120 minute jitter; a forced
+  check ignores the cache once.
+- No write action exists: a test reads the source and fails on a write verb or HTTP method.
+
+The live half is the driver (#6); `--health` lands with the run layer. See
+`docs/HEALTH.md`.
+
 ## Warm-up planner: `consent-warmup`
 
 Warm-up is a session policy: one plan, the same counts for every account, different jitter.
@@ -685,9 +714,9 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 614 collected, 611 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 679 collected, 676 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 45 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 46 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -695,7 +724,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-611 passed, 3 skipped
+676 passed, 3 skipped
 
 $ ruff check .
 All checks passed!
@@ -736,6 +765,8 @@ and `docs/STEPMAP.md`.
 - `docs/ACCOUNTS.md` - the account record, its schema and the export flags.
 - `docs/XRAY.md` - the read-only research boundary, the store and a real report.
 - `docs/WARMUP.md` - the warm-up ceilings, curves and a real plan.
+- `docs/HEALTH.md` - the visibility checks, the confirmation rule, the score and what
+  cannot be detected.
 - `docs/BROWSER.md` - page states, the selector checklist and the rehearsal.
 - `docs/CONSENT.md` - what counts as an operator action, and what never does.
 - `docs/STEPMAP.md` - the terminal control surface, take-over and resume.

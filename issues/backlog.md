@@ -2047,20 +2047,20 @@ CLI: `--health` (masked table: status, score, band, per-check results), `--healt
 
 ## Acceptance criteria
 
-- [ ] Suspended, deleted and protected pages each map to their own status (fixture tests)
-- [ ] A post that exists but never appears in `from:` search yields `search-ban: restricted` (fixture)
-- [ ] A post younger than 15 minutes is not used as evidence (test with a fake clock)
-- [ ] An absent People result yields `suggestion-ban: restricted` with `medium` confidence (fixture)
-- [ ] A reply missing from a fully paged thread yields `ghost-ban: restricted` (fixture)
-- [ ] A thread that cannot be read to the end yields `unknown`, never `restricted` (fixture)
-- [ ] A reply in chronological order but absent from the default view yields
+- [x] Suspended, deleted and protected pages each map to their own status (fixture tests)
+- [x] A post that exists but never appears in `from:` search yields `search-ban: restricted` (fixture)
+- [x] A post younger than 15 minutes is not used as evidence (test with a fake clock)
+- [x] An absent People result yields `suggestion-ban: restricted` with `medium` confidence (fixture)
+- [x] A reply missing from a fully paged thread yields `ghost-ban: restricted` (fixture)
+- [x] A thread that cannot be read to the end yields `unknown`, never `restricted` (fixture)
+- [x] A reply in chronological order but absent from the default view yields
       `deboosting: restricted` (fixture)
-- [ ] A sensitive-media account is flagged, not reported as search-banned (fixture)
-- [ ] One restricted response is not enough to publish; a re-test is required (test)
-- [ ] The score excludes `unknown` and is blank when nothing was measured (test)
-- [ ] No write action exists in the module (grep test for POST/PUT/DELETE)
-- [ ] The 24-hour cache prevents a second check (test with a fake clock)
-- [ ] `docs/HEALTH.md` documents every check, its confidence and what cannot be detected
+- [x] A sensitive-media account is flagged, not reported as search-banned (fixture)
+- [x] One restricted response is not enough to publish; a re-test is required (test)
+- [x] The score excludes `unknown` and is blank when nothing was measured (test)
+- [x] No write action exists in the module (grep test for POST/PUT/DELETE)
+- [x] The 24-hour cache prevents a second check (test with a fake clock)
+- [x] `docs/HEALTH.md` documents every check, its confidence and what cannot be detected
 
 ## Hints
 
