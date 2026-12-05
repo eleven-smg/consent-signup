@@ -217,3 +217,17 @@ def test_run_skip_and_enter_guards() -> None:
 
     assert run.skip() == "captcha"
     assert run.completed == []
+
+
+def test_cli_map_reads_stdin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from consent_signup.cli import main as cli_main
+
+    monkeypatch.setattr("sys.stdin", io.StringIO("start\ndone\nquit\n"))
+
+    assert cli_main(["--map", str(tmp_path / "map.json")]) == 0
+
+    out = capsys.readouterr().out
+    assert "email done; next captcha" in out
+    assert "paused at captcha" in out
