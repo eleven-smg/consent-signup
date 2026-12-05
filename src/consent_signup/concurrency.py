@@ -224,14 +224,16 @@ class _MemoryStatusEx(ctypes.Structure):
 def _windows_available_mb() -> int:
     status = _MemoryStatusEx()
     status.dwLength = ctypes.sizeof(_MemoryStatusEx)
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    any_ctypes: Any = ctypes
+    kernel32 = any_ctypes.WinDLL("kernel32", use_last_error=True)
     if not kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
         raise OSError("GlobalMemoryStatusEx failed")
     return int(status.ullAvailPhys // _MB)
 
 
 def _posix_available_mb() -> int:
-    sysconf = os.sysconf  # type: ignore[attr-defined]
+    any_os: Any = os
+    sysconf = any_os.sysconf
     pages = sysconf("SC_AVPHYS_PAGES")
     size = sysconf("SC_PAGE_SIZE")
     if pages < 0 or size < 0:
