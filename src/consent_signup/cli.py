@@ -42,6 +42,7 @@ from .accounts import (
 from .diagnostics import DiagnosticsError, find_bundle
 from .egress import DEFAULT_STATE_FILE, Allocation, EgressError
 from .export import ExportError, export_run
+from .failures import render_table
 from .passwords import KeyringStore, PasswordError
 from .profiles import ProfileBuilder, ProfileError, age_on
 from .redact import redact_mapping
@@ -85,6 +86,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="CHECKPOINT",
         help="open the terminal step map, resuming CHECKPOINT if it exists "
         f"(default: {DEFAULT_MAP_PATH})",
+    )
+    parser.add_argument(
+        "--failures",
+        action="store_true",
+        help="print the failure taxonomy: one code, one plain sentence, one run state",
     )
     parser.add_argument(
         "--report",
@@ -579,6 +585,10 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.map:
         return console(args.map)
+
+    if args.failures:
+        print(render_table())
+        return EXIT_OK
 
     if args.argument or args.out or args.since or args.step:
         print("--out, --since and --step only apply to the export command", file=sys.stderr)

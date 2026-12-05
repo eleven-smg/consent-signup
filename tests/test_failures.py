@@ -109,3 +109,13 @@ def test_the_step_map_keeps_a_free_text_reason() -> None:
     message, _ = map_state.apply("stuck the page changed")
 
     assert "the page changed" in message
+
+
+def test_the_cli_prints_the_taxonomy(capsys: pytest.CaptureFixture[str]) -> None:
+    from consent_signup.cli import main as cli_main
+
+    assert cli_main(["--failures"]) == 0
+
+    out = capsys.readouterr().out
+    assert "E-CHALLENGE-PRESENT" in out
+    assert "takeover" in out

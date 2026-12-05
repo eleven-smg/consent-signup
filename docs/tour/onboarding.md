@@ -393,9 +393,9 @@ paused at signup; saved .runs/stepmap.json
 ```
 
 `handback` returns to the same row; `continue` marks it done and resumes at the next one. `skip`,
-`enter <step>` and `stuck [reason]` are recorded, and `quit` or end-of-input pauses into the
-checkpoint. `stuck E-CHALLENGE-PRESENT` takes its sentence from the failure taxonomy. See
-`docs/STEPMAP.md` and `docs/FAILURES.md`.
+`enter <step>` and `stuck [code|reason]` are recorded, and `quit` or end-of-input pauses into the
+checkpoint. `stuck E-CHALLENGE-PRESENT` takes its sentence from the failure taxonomy; `consent-signup --failures`
+prints the whole table. See `docs/STEPMAP.md` and `docs/FAILURES.md`.
 
 ---
 
@@ -466,7 +466,7 @@ does not call a model. See `docs/XRAY.md`.
 $ pytest -q
 ```
 
-Expected: `401 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `403 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .

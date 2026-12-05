@@ -217,8 +217,9 @@ state, an explicit retry rule and a redacted log line. `docs/FAILURES.md` is gen
 | `E-VAULT-LOCKED` | The credential store is locked or unavailable. | `paused` | after it is unlocked |
 
 A message never contains an address, a code, a password or a token; `validate()` and the test suite
-enforce it. The step map accepts a code directly: `stuck E-CHALLENGE-PRESENT`. Regenerate the page
-with `python tools/failures.py render`. See `docs/FAILURES.md`.
+enforce it. `consent-signup --failures` prints the table, and the step map accepts a code directly:
+`stuck E-CHALLENGE-PRESENT`. Regenerate the page with `python tools/failures.py render`. See
+`docs/FAILURES.md`.
 
 ## Redaction
 
@@ -528,7 +529,7 @@ See `docs/BROWSER.md`.
 
 ## Repository plumbing
 
-- **Tests:** 403 collected, 401 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 405 collected, 403 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
 - **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 36 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
@@ -538,7 +539,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-401 passed, 2 skipped
+403 passed, 2 skipped
 
 $ ruff check .
 All checks passed!

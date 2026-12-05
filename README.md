@@ -68,7 +68,7 @@ transitions: idle -> running
   cookies and API keys, applied on write and on read.
 - `consent_signup.events` — an append-only, redacted `events.jsonl` log and a `Sensitive` wrapper
   that masks itself in `str()` and `repr()`.
-- `consent_signup.cli` — `--dry-run`, `--map`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
+- `consent_signup.cli` — `--dry-run`, `--map`, `--failures`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
   `--usernames <usernames.txt>`, `--accounts [path]`, `--export`, `--reveal`,
   `--profile-preview <seed>`, `--egress`, `--diagnose`, `--json`, `--strict`, and a documented exit-code contract
   ([docs/CLI.md](docs/CLI.md)).
@@ -109,7 +109,7 @@ transitions: idle -> running
   page-state classifier, one unverified selector checklist and a scripted step-map rehearsal with
   take-over and resume. It never opens a browser ([docs/BROWSER.md](docs/BROWSER.md)).
 
-401 tests, no network, no browser: `pytest -q`.
+403 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in
