@@ -75,6 +75,9 @@ transitions: idle -> running
 - `consent_signup.stepmap` — `--map`, a terminal control surface for the six steps: take over one
   row, hand it back or continue at the next step, skip, enter at any step, mark a row stuck, and
   pause into a checkpoint on `quit` ([docs/STEPMAP.md](docs/STEPMAP.md)).
+- `consent_signup.failures` — one code, one plain sentence, one run state for every
+  failure, with an explicit retry rule and a generated `docs/FAILURES.md` that a test
+  keeps in step with the module ([docs/FAILURES.md](docs/FAILURES.md)).
 - `consent_signup.vault` — a file-backed email queue with an atomic sidecar, expiring reservations, a
   lock file and bounded alias generation ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.aliases` — Gmail validation, delivery identity, dot streaks and seeded plus tags.
@@ -106,7 +109,7 @@ transitions: idle -> running
   page-state classifier, one unverified selector checklist and a scripted step-map rehearsal with
   take-over and resume. It never opens a browser ([docs/BROWSER.md](docs/BROWSER.md)).
 
-391 tests, no network, no browser: `pytest -q`.
+401 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

@@ -351,10 +351,10 @@ For each: what the operator sees, what the log records (redacted), what the run 
 
 ## Acceptance criteria
 
-- [ ] Every code has a message written for a non-technical reader
-- [ ] No message contains a credential, an email address or a code
-- [ ] Each code maps to exactly one run state
-- [ ] The table is the single source for user-facing strings; code imports it, does not retype it
+- [x] Every code has a message written for a non-technical reader
+- [x] No message contains a credential, an email address or a code
+- [x] Each code maps to exactly one run state
+- [x] The table is the single source for user-facing strings; code imports it, does not retype it
 
 ## Hints
 

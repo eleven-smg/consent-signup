@@ -1,0 +1,241 @@
+"""The failure taxonomy: one code, one plain sentence, one run state (#7).
+
+Every failure the assistant can produce has a stable code, a sentence written for someone who is
+not a programmer, the run state it becomes, whether a retry is ever allowed, and what the redacted
+log records. ``docs/FAILURES.md`` is generated from this module, so the table cannot drift from the
+strings the code uses.
+
+A message never contains an email address, a code, a password or a token. That is enforced by
+:func:`validate` and by a test, not by habit.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from .state import RunState
+
+CODE_PATTERN = re.compile(r"^E-[A-Z0-9]+(?:-[A-Z0-9]+)*$")
+SECRET_SHAPES = (
+    re.compile(r"@"),  # an address
+    re.compile(r"\d{4,}"),  # a code or a long number
+    re.compile(r"\b(password|token|cookie|secret)\s*[:=]", re.IGNORECASE),
+)
+
+
+@dataclass(frozen=True)
+class Failure:
+    """One row of the taxonomy."""
+
+    code: str
+    meaning: str
+    message: str
+    state: RunState
+    retry: str
+    recovery: str
+    log: str
+
+    def __post_init__(self) -> None:
+        if not CODE_PATTERN.match(self.code):
+            raise ValueError(f"bad failure code: {self.code!r}")
+        if not self.message.strip() or not self.recovery.strip():
+            raise ValueError(f"{self.code} needs a message and a recovery")
+        if self.message != self.message.strip():
+            raise ValueError(f"{self.code} message has leading or trailing space")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "code": self.code,
+            "meaning": self.meaning,
+            "message": self.message,
+            "state": self.state.value,
+            "retry": self.retry,
+            "recovery": self.recovery,
+            "log": self.log,
+        }
+
+
+#: Never retry through a challenge. Never retry an expired code. Everything else waits for the
+#: operator and then resumes; only a lost session is allowed one automatic reopen.
+FAILURES: tuple[Failure, ...] = (
+    Failure(
+        code="E-CONSENT-STALE",
+        meaning="the operator's confirmation expired",
+        message="The confirmation you were asked for has timed out.",
+        state=RunState.PAUSED,
+        retry="after the operator confirms again",
+        recovery="Look at the window and confirm the step again.",
+        log="the step, the code and the age of the confirmation; nothing else",
+    ),
+    Failure(
+        code="E-CHALLENGE-PRESENT",
+        meaning="a human challenge is blocking the step",
+        message="The site is asking for a human check.",
+        state=RunState.TAKEOVER,
+        retry="never automatically",
+        recovery="Finish the check yourself, then continue. The tool will not solve it.",
+        log="the step, the code and the page state; never the challenge contents",
+    ),
+    Failure(
+        code="E-SELECTOR-MOVED",
+        meaning="a required field could not be found",
+        message="A field the tool expected is not on the page.",
+        state=RunState.TAKEOVER,
+        retry="never automatically",
+        recovery="Finish this step by hand, then continue; the field list needs an update.",
+        log="the step, the code and the field name; never the page text",
+    ),
+    Failure(
+        code="E-MAILBOX-AUTH",
+        meaning="the mailbox rejected the sign-in",
+        message="The mailbox refused the sign-in.",
+        state=RunState.PAUSED,
+        retry="after the operator fixes the mailbox",
+        recovery="Use an app password for the mailbox, then resume.",
+        log="the step, the code and the mailbox host; never the address or the password",
+    ),
+    Failure(
+        code="E-OTP-EXPIRED",
+        meaning="the code arrived after its window",
+        message="The code arrived after its window closed.",
+        state=RunState.PAUSED,
+        retry="after a new code is requested",
+        recovery="Ask the site for a new code, then resume.",
+        log="the step, the code and how late it was; never the code",
+    ),
+    Failure(
+        code="E-OTP-INVALID",
+        meaning="the site rejected the code",
+        message="The site rejected the code.",
+        state=RunState.PAUSED,
+        retry="after the operator checks the newest message",
+        recovery="Check the newest message and enter the code again.",
+        log="the step, the code and the attempt count; never the code",
+    ),
+    Failure(
+        code="E-SESSION-LOST",
+        meaning="the browser or the page is gone",
+        message="The browser or the page is gone.",
+        state=RunState.PAUSED,
+        retry="once",
+        recovery="Open the page again; one retry is allowed.",
+        log="the step, the code and the last page state; never the page text",
+    ),
+    Failure(
+        code="E-VAULT-LOCKED",
+        meaning="the credential store is unavailable",
+        message="The credential store is locked or unavailable.",
+        state=RunState.PAUSED,
+        retry="after the operator unlocks it",
+        recovery="Unlock the system keyring, then resume.",
+        log="the step, the code and the store name; never a stored value",
+    ),
+)
+
+#: Lookup by code. Built once so a caller cannot silently invent a code.
+FAILURES_BY_CODE: dict[str, Failure] = {item.code: item for item in FAILURES}
+
+
+def lookup(code: str) -> Failure:
+    """Return the failure for ``code``, or raise a clear :class:`KeyError`."""
+    try:
+        return FAILURES_BY_CODE[code.strip().upper()]
+    except KeyError as exc:
+        known = ", ".join(item.code for item in FAILURES)
+        raise KeyError(f"unknown failure code {code!r}; known: {known}") from exc
+
+
+def message_for(code: str) -> str:
+    """The one sentence the operator sees for ``code``."""
+    return lookup(code).message
+
+
+def validate() -> None:
+    """Raise if any message could carry a secret or a code.
+
+    Called by the test suite and by ``tools/failures.py render``, so a bad row cannot reach the
+    generated document.
+    """
+    seen: set[str] = set()
+    for item in FAILURES:
+        if item.code in seen:
+            raise ValueError(f"duplicate failure code: {item.code}")
+        seen.add(item.code)
+        for field in ("message", "recovery", "log"):
+            value = getattr(item, field)
+            for shape in SECRET_SHAPES:
+                if shape.search(value):
+                    raise ValueError(f"{item.code}.{field} looks like it carries a secret")
+
+
+def render_document() -> str:
+    """The whole of ``docs/FAILURES.md``. The doc is generated, never hand-edited."""
+    validate()
+    lines = [
+        "# Failures - one code, one sentence",
+        "",
+        "> Generated by `python tools/failures.py render` from `src/consent_signup/failures.py`.",
+        "> Do not edit this file by hand; edit the module and regenerate.",
+        "",
+        "Every failure has a stable code, a sentence written for a non-technical reader, the run",
+        "state it becomes, whether a retry is ever allowed, and what the redacted log records.",
+        "A message never contains an address, a code, a password or a token.",
+        "",
+        "| Code | Meaning | What the operator sees | Run state | Retry | Recovery |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for item in FAILURES:
+        lines.append(
+            f"| `{item.code}` | {item.meaning} | {item.message} | `{item.state.value}` | "
+            f"{item.retry} | {item.recovery} |"
+        )
+
+    lines += [
+        "",
+        "## What the log records",
+        "",
+        "| Code | Redacted record |",
+        "| --- | --- |",
+    ]
+    for item in FAILURES:
+        lines.append(f"| `{item.code}` | {item.log} |")
+
+    lines += [
+        "",
+        "## The rules behind the table",
+        "",
+        "- **One code, one state.** A code that could end in two states is two codes.",
+        "- **A challenge is never solved.** `E-CHALLENGE-PRESENT` always hands the page over.",
+        "- **A selector that moved is not retried.** `E-SELECTOR-MOVED` means a human looks,",
+        "  and the field list is updated before the next run.",
+        "- **A code is never logged.** Only the fact that one arrived, and how late.",
+        "- **Retry is a decision, not a loop.** Each row says exactly when a retry is allowed.",
+        "",
+        "## Using a code",
+        "",
+        "```python",
+        "from consent_signup.failures import lookup",
+        "",
+        'failure = lookup("E-CHALLENGE-PRESENT")',
+        "print(failure.message)  # The site is asking for a human check.",
+        "print(failure.state)  # RunState.TAKEOVER",
+        "```",
+        "",
+        "The terminal step map accepts a code directly: `stuck E-CHALLENGE-PRESENT` shows the",
+        "sentence and hands the row over. See [STEPMAP.md](STEPMAP.md).",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def render_table() -> str:
+    """Just the main table, for a terminal."""
+    lines = [
+        "| Code | What the operator sees | Run state | Retry |",
+        "| --- | --- | --- | --- |",
+    ]
+    for item in FAILURES:
+        lines.append(f"| {item.code} | {item.message} | {item.state.value} | {item.retry} |")
+    return "\n".join(lines)

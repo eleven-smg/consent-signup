@@ -394,7 +394,8 @@ paused at signup; saved .runs/stepmap.json
 
 `handback` returns to the same row; `continue` marks it done and resumes at the next one. `skip`,
 `enter <step>` and `stuck [reason]` are recorded, and `quit` or end-of-input pauses into the
-checkpoint. See `docs/STEPMAP.md`.
+checkpoint. `stuck E-CHALLENGE-PRESENT` takes its sentence from the failure taxonomy. See
+`docs/STEPMAP.md` and `docs/FAILURES.md`.
 
 ---
 
@@ -465,7 +466,7 @@ does not call a model. See `docs/XRAY.md`.
 $ pytest -q
 ```
 
-Expected: `391 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `401 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -473,7 +474,7 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `88 files already formatted`, `Success: no issues found in 35 source
+Expected: `All checks passed!`, `92 files already formatted`, `Success: no issues found in 36 source
 files`.
 
 ---
@@ -505,6 +506,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a warm-up runner core that resumes without repeating a slot and refuses to overspend,
 - a page state named from what the page says, and a take-over that pauses instead of retrying,
 - a terminal step map where take-over, handback, continue and skip move the run exactly once,
+- a failure taxonomy where every code has one plain sentence and exactly one run state,
 - a read-only account report and a brief that never calls a model,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,

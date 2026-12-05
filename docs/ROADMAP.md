@@ -13,7 +13,7 @@ Goal: no code that touches a browser until the rules are written down and review
 - [ ] Local encrypted vault specification — #4
 - [ ] CAPTCHA policy and detection, per ADR-0005 — #5
 - [ ] Platform compliance checklist — #11
-- [ ] Failure taxonomy and user-facing messages — #7
+- [x] Failure taxonomy and user-facing messages — #7
 
 **Exit criteria:** every open M1 issue closed; two maintainers have signed the ADRs.
 
