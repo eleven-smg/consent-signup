@@ -1101,12 +1101,12 @@ Both deliver to the same inbox, which is why #27 can read every code from one co
 
 ## Acceptance criteria
 
-- [ ] Deterministic tag generation is reproducible in a test (same inputs, same tag)
-- [ ] Dot variants never produce an invalid address (property test over 1,000 candidates)
-- [ ] No candidate duplicates an existing or used address after normalisation (test)
-- [ ] Generation stops at the attempt bound with a clear code and count
-- [ ] Generated addresses are readable by the reader in #27 (integration test with fake IMAP)
-- [ ] `docs/VAULTS.md` explains both levers with examples
+- [x] Deterministic tag generation is reproducible in a test (same inputs, same tag)
+- [x] Dot variants never produce an invalid address (property test over 1,000 candidates)
+- [x] No candidate duplicates an existing or used address after normalisation (test)
+- [x] Generation stops at the attempt bound with a clear code and count
+- [x] Generated addresses are readable by the reader in #27 (integration test with fake IMAP)
+- [x] `docs/VAULTS.md` explains both levers with examples
 
 ## Hints
 
@@ -1254,13 +1254,13 @@ The operator's rule, in their words: with 10 proxies and 10 accounts, one each; 
 
 ## Acceptance criteria
 
-- [ ] The five table rows above are unit tests
-- [ ] Allocation is identical after a save/reload (test)
-- [ ] More proxies than accounts leaves the extras unused, not shared (test)
-- [ ] A dead proxy is dropped before allocation, with one summary event (test)
-- [ ] Mid-account proxy loss pauses and never rotates (test)
-- [ ] `direct` mode never opens the proxies file (test)
-- [ ] `docs/EGRESS.md` documents the formula, the file format and the toggle
+- [x] The five table rows above are unit tests
+- [x] Allocation is identical after a save/reload (test)
+- [x] More proxies than accounts leaves the extras unused, not shared (test)
+- [x] A dead proxy is dropped before allocation, with one summary event (test)
+- [x] Mid-account proxy loss pauses and never rotates (test)
+- [x] `direct` mode never opens the proxies file (test)
+- [x] `docs/EGRESS.md` documents the formula, the file format and the toggle
 
 ## Hints
 
@@ -1597,14 +1597,14 @@ calling an image API. Everything comes from files the operator provides.
 
 ## Acceptance criteria
 
-- [ ] Same seed produces the same profile (test)
-- [ ] No network call in this module (test with a blocked socket)
-- [ ] Birthdate always within range and not in the future (property test)
-- [ ] Bio respects the platform cap (test)
-- [ ] Invalid, oversized and SVG avatars are refused with a typed error (test)
-- [ ] Every field can be skipped (test)
-- [ ] The module never reads outside `data/` and the run directory (test)
-- [ ] `docs/PROFILES.md` shows one complete example profile
+- [x] Same seed produces the same profile (test)
+- [x] No network call in this module (test with a blocked socket)
+- [x] Birthdate always within range and not in the future (property test)
+- [x] Bio respects the platform cap (test)
+- [x] Invalid, oversized and SVG avatars are refused with a typed error (test)
+- [x] Every field can be skipped (test)
+- [x] The module never reads outside `data/` and the run directory (test)
+- [x] `docs/PROFILES.md` shows one complete example profile
 
 ## Hints
 
@@ -1706,13 +1706,13 @@ when it would slow a run down.
 
 ## Acceptance criteria
 
-- [ ] `off` performs no 2FA network or UI action (test)
-- [ ] Skip leaves a valid account record with `twofa: "skipped"` (test)
-- [ ] Secret never appears in a log, event, checkpoint or record (test)
-- [ ] Wrong code is refused, three wrong codes pause (test)
-- [ ] `otpauth` URI is correct for a known secret (test vector)
-- [ ] QR is not persisted unless the operator exports it explicitly (test)
-- [ ] `docs/VAULTS.md` says where the secret lives and how to revoke it
+- [x] `off` performs no 2FA network or UI action (test)
+- [x] Skip leaves a valid account record with `twofa: "skipped"` (test)
+- [x] Secret never appears in a log, event, checkpoint or record (test)
+- [x] Wrong code is refused, three wrong codes pause (test)
+- [x] `otpauth` URI is correct for a known secret (test vector)
+- [x] QR is not persisted unless the operator exports it explicitly (test)
+- [x] `docs/VAULTS.md` says where the secret lives and how to revoke it
 
 ## Hints
 

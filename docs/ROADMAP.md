@@ -45,7 +45,7 @@ typing and the operator making every decision.
 - [ ] Per-run session isolation — #16
 - [x] Account record with a credential reference — #37
 - [x] Password generation and optional pool rotation — #38
-- [ ] Profile fields from local sources — #39
+- [x] Profile fields from local sources — #39
 - [ ] Onboarding sub-steps, each skippable — #40
 - [ ] Already-registered address detection and rotation — #42
 - [x] xray: read-only account sampler and local store — #61
