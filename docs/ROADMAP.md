@@ -27,7 +27,7 @@ typing and the operator making every decision.
 - [ ] Step map with take-over and resume — #6 (terminal map and offline classifier landed; the
   visible window and driver wait on #14)
 - [x] Redacting logger — #10
-- [ ] Email adapter interface + IMAP adapter — #17
+- [x] Email adapter interface + IMAP adapter — #17
 - [x] OTP retrieval with expiry and bounded polling — #18
 - [x] Dry-run CLI — #19
 - [ ] Per-account egress: proxy or VPN, with a health check — #25

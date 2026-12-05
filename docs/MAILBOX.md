@@ -1,0 +1,101 @@
+# Reading the code from the mailbox
+
+A verification code arrives by email. The tempting way to read it is a second browser tab on the
+webmail page: another login, another set of selectors, another session to lose. The audited tools do
+exactly that, and one of them assumes the domain is `hotmail.com`.
+
+This project reads the mailbox over IMAP instead: one connection, one search, one parse. No second
+tab, no page selectors, nothing to break when the webmail redesigns.
+
+`consent_signup.mailbox` is shipped and tested offline against a fake IMAP client. The live form fill
+that consumes the code is part of the browser layer
+([#6](https://github.com/eleven-smg/consent-signup/issues/6),
+[#14](https://github.com/eleven-smg/consent-signup/issues/14)).
+
+## The interface
+
+| Method | What it does |
+| --- | --- |
+| `connect()` | Open TLS, log in, select the folder **read-only** |
+| `codes_since(since, sender=None)` | Every code in messages at or after `since`, newest last |
+| `wait_for_code(since, sender=None, timeout=, interval=, attempts=)` | Poll until a fresh code arrives, or raise the typed error |
+| `close()` | Close and log out; safe to call twice |
+
+`Mailbox` is a protocol, so the rest of the code never imports `imaplib` and a test never opens a
+socket.
+
+## Configuring it
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| `host` | — | `imap.gmail.com` for Gmail |
+| `port` | `993` | TLS only; there is no plaintext mode |
+| `username` | — | the full address |
+| `password` | — | a **callable**, so the vault is read at login time and no copy lives on the object |
+| `folder` | `INBOX` | selected `readonly=True`; the tool never marks, moves or deletes |
+| `ttl` | 10 minutes | how long a found code is considered fresh |
+| `max_messages` | 25 | how many of the newest matches one scan may inspect |
+
+```python
+import keyring
+
+from consent_signup.mailbox import ImapMailbox
+
+box = ImapMailbox(
+    host="imap.gmail.com",
+    username="devine@gmail.com",
+    password=lambda: keyring.get_password("consent-signup", "mailbox"),
+)
+code = box.wait_for_code(step_started_at, sender="noreply@x.com", timeout=120)
+value = code.consume()  # once
+```
+
+### Gmail app password, click by click
+
+Gmail refuses your normal account password over IMAP. It wants an **app password**:
+
+1. Open <https://myaccount.google.com/security>.
+2. Turn on **2-Step Verification** if it is off; app passwords only exist after that.
+3. Open <https://myaccount.google.com/apppasswords>.
+4. Type a name such as `consent-signup`, click **Create**, and copy the 16-character password.
+5. Store it in the OS keyring, not in a text file. The error message says "use an app password"
+   because that is the single most common setup problem.
+
+## Bounds and codes
+
+The wait is the one from [OTP.md](OTP.md): interval, total timeout and attempt count, all enforced,
+and the first look is immediate. The errors are separate because the fixes are different:
+
+| Situation | Code | What to do |
+| --- | --- | --- |
+| Wrong password, or an account password instead of an app password | `E-MAILBOX-AUTH` | create an app password and store it in the keyring |
+| Host unreachable, or the folder will not open | `E-MAILBOX-DOWN` | check the network and the host name |
+| A code was found but its window closed | `E-OTP-EXPIRED` | ask the site for a new one |
+| Nothing arrived inside the bounds | `E-OTP-TIMEOUT` | ask the site to send one again |
+
+Every message is written for a non-technical reader, and none contains the address, the password or
+the code. The generated table is in [FAILURES.md](FAILURES.md).
+
+## What the log records
+
+One line per scan, with counts only:
+
+```text
+mailbox scan: 3 inspected, 1 code(s)
+```
+
+No subject, no body, no address. A subject can carry an address and a body can carry anything, so
+neither is logged, and a test asserts that a body string cannot reach a log sink.
+
+## What is not built yet
+
+- Matching a code to the exact plus-alias or dot-streak that received it (#27). The reader already
+  works on one inbox; the `To:` header is where the alias is preserved.
+- Filling the form and handling the site's rejection of a code (#6, #14).
+
+## How it is tested
+
+`tests/test_mailbox.py` injects a fake client through `factory` and never imports a socket. It
+covers a plain-text message, an HTML message, a non-UTF-8 body, a message older than the step, the
+sender and date in the search criterion, the `max_messages` bound, the read-only selection, login
+failure, an unreachable host, teardown, and the log-sink rule.
