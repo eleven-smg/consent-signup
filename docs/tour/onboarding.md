@@ -502,7 +502,7 @@ names the largest count that fits. `--allow-memory-risk` drops the reserve only 
 $ pytest -q
 ```
 
-Expected: `555 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
+Expected: `578 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -510,7 +510,7 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 43 source
+Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 44 source
 files`. The file count depends on what is in your checkout, so only the three verdicts matter.
 
 ---

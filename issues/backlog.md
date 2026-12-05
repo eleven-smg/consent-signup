@@ -1755,13 +1755,13 @@ With an alias queue (#26), a collision should cost one address, not one run.
 
 ## Acceptance criteria
 
-- [ ] A fake form that answers "already in use" causes the next address to be used without a restart
+- [x] A fake form that answers "already in use" causes the next address to be used without a restart
       (test)
-- [ ] Three collisions pause with `E-EMAIL-IN-USE` and a masked list (test)
-- [ ] The address is marked `failed` with reason `registered` (test)
-- [ ] No request is made to a password-reset endpoint (test asserts the URL set)
-- [ ] An address in the account record is never selected again (test)
-- [ ] `docs/VAULTS.md` documents the `failed` reason and the bound
+- [x] Three collisions pause with `E-EMAIL-IN-USE` and a masked list (test)
+- [x] The address is marked `failed` with reason `registered` (test)
+- [x] No request is made to a password-reset endpoint (test asserts the URL set)
+- [x] An address in the account record is never selected again (test)
+- [x] `docs/VAULTS.md` documents the `failed` reason and the bound
 
 ## Hints
 

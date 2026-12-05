@@ -51,7 +51,7 @@ from .failures import render_table
 from .mailbox import ImapMailbox, MailboxError
 from .passwords import MAILBOX_SECRET, KeyringStore, PasswordError
 from .profiles import ProfileBuilder, ProfileError, age_on
-from .redact import redact_mapping
+from .redact import mask_address, redact_mapping
 from .session import DEFAULT_ROOT, Session, SessionError, spawn
 from .state import STEPS, Run, TransitionError
 from .stepmap import DEFAULT_MAP_PATH, console
@@ -325,17 +325,6 @@ def report(path: Path, *, as_json: bool = False, strict: bool = False) -> int:
     for entry in safe["history"]:
         print(f"  {entry.get('at', '?')}  {entry.get('from', '?')} -> {entry.get('to', '?')}")
     return EXIT_OK
-
-
-def mask_address(address: str) -> str:
-    """Keep the first character and the domain, mask the rest of the local part.
-
-    Enough for an operator to recognise which address a run used; not enough to reconstruct it
-    from a screenshot or a pasted report.
-    """
-    local, _, domain = address.partition("@")
-    head = local[:1] or "x"
-    return f"{head}{'*' * max(len(local) - 1, 1)}@{domain}"
 
 
 def vault_report(path: Path, *, as_json: bool = False) -> int:

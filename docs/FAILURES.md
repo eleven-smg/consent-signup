@@ -30,6 +30,8 @@ A message never contains an address, a code, a password or a token.
 | `E-SESSION-BUSY` | the run already has a live process | That run is already running. | `paused` | after the live process is stopped | Stop the current process before starting another. |
 | `E-CONCURRENCY-PROXIES` | more workers were asked for than there are live proxies | There are not enough live proxies for that many workers. | `paused` | after more proxies are live or the worker count is lowered | Add proxies, or lower the worker count to the number of live proxies. |
 | `E-CONCURRENCY-MEMORY` | the worker count would not fit in the memory that is free | That many workers would not fit in this machine's free memory. | `paused` | after the worker count is lowered or memory is freed | Lower the worker count; the message names the largest count that fits. |
+| `E-EMAIL-IN-USE` | every address tried was already registered | Every address tried was already registered. | `paused` | after fresh addresses are added to the queue | Add fresh addresses to the email queue, then resume. |
+| `E-VAULT-EXHAUSTED` | the email queue has no usable address left | There is no usable address left in the email queue. | `paused` | after addresses are added to the queue | Add addresses to the queue, or let the alias generator fill it. |
 | `E-VAULT-LOCKED` | the credential store is unavailable | The credential store is locked or unavailable. | `paused` | after the operator unlocks it | Unlock the system keyring, then resume. |
 
 ## What the log records
@@ -57,6 +59,8 @@ A message never contains an address, a code, a password or a token.
 | `E-SESSION-BUSY` | the run id and the recorded pid; never the command line |
 | `E-CONCURRENCY-PROXIES` | the worker count and the proxy count; never a proxy address or credential |
 | `E-CONCURRENCY-MEMORY` | the worker count, the estimate, the available memory and the reserve; nothing else |
+| `E-EMAIL-IN-USE` | the step, the attempt count and the masked addresses; never a full address |
+| `E-VAULT-EXHAUSTED` | the queue path and the counts; never an address |
 | `E-VAULT-LOCKED` | the step, the code and the store name; never a stored value |
 
 ## Timeouts

@@ -28,6 +28,7 @@ class PageState(str, Enum):
     CHALLENGE = "challenge"
     CHECKPOINT = "checkpoint"
     RATE_LIMITED = "rate-limited"
+    EMAIL_IN_USE = "email-in-use"
     LOGGED_IN = "logged-in"
 
 
@@ -119,6 +120,19 @@ RULES: tuple[Rule, ...] = (
         ),
         "any",
         "the site is rate-limiting this session",
+    ),
+    Rule(
+        PageState.EMAIL_IN_USE,
+        (
+            "email is already in use",
+            "email is already registered",
+            "email address is already",
+            "this email has already",
+            "that email is taken",
+            "email already taken",
+        ),
+        "text",
+        "the platform says this address is already registered",
     ),
     Rule(
         PageState.VERIFY_CODE,

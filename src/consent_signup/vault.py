@@ -105,6 +105,7 @@ class Entry:
     account: str | None = None
     at: str | None = None
     reserved_until: str | None = None
+    reason: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"status": self.status, "source": self.source}
@@ -114,6 +115,8 @@ class Entry:
             data["at"] = self.at
         if self.reserved_until:
             data["reserved_until"] = self.reserved_until
+        if self.reason:
+            data["reason"] = self.reason
         return data
 
     @classmethod
@@ -125,6 +128,7 @@ class Entry:
             account=data.get("account"),
             at=data.get("at"),
             reserved_until=data.get("reserved_until"),
+            reason=data.get("reason"),
         )
 
 
@@ -372,12 +376,23 @@ class EmailVault:
         return self._finish(address, USED, account=account, now=now)
 
     def mark_failed(
-        self, address: str, *, account: str | None = None, now: datetime | None = None
+        self,
+        address: str,
+        *,
+        reason: str | None = None,
+        account: str | None = None,
+        now: datetime | None = None,
     ) -> Entry:
-        return self._finish(address, FAILED, account=account, now=now)
+        return self._finish(address, FAILED, reason=reason, account=account, now=now)
 
     def _finish(
-        self, address: str, status: str, *, account: str | None, now: datetime | None
+        self,
+        address: str,
+        status: str,
+        *,
+        reason: str | None = None,
+        account: str | None,
+        now: datetime | None,
     ) -> Entry:
         key = normalise(address)
         entry = self.entries.get(key)
@@ -385,6 +400,7 @@ class EmailVault:
             raise KeyError(f"address not in vault: {address}")
 
         entry.status = status
+        entry.reason = reason if status == FAILED else None
         entry.account = account or entry.account
         entry.at = _iso(_utc(now))
         entry.reserved_until = None

@@ -47,7 +47,7 @@ typing and the operator making every decision.
 - [x] Password generation and optional pool rotation — #38
 - [x] Profile fields from local sources — #39
 - [ ] Onboarding sub-steps, each skippable — #40
-- [ ] Already-registered address detection and rotation — #42
+- [x] Already-registered address detection and rotation — #42
 - [x] xray: read-only account sampler and local store — #61
 - [x] xray: growth report from a saved sample — #62
 - [x] xray: redacted AI brief for virality analysis — #63

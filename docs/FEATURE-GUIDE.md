@@ -634,11 +634,31 @@ removes the reserve only after the word `risk` is typed, and still refuses above
 memory that is free. See `docs/CONCURRENCY.md`. The per-worker run, shared-vault safety,
 `Stop all` and serialised CAPTCHA wait on the driver (#6, #14).
 
+## A registered address costs one address, not one run
+
+The audited tools submit an address, hit "already in use", and either abort the run or
+retry the same address forever. With an alias queue that collision should cost one entry.
+The signup form is the only oracle: there is no password-reset probe and no
+account-existence check, because that is enumeration.
+
+| Outcome | What happens |
+| --- | --- |
+| `email-in-use` | mark `failed`, reason `registered`; reserve and submit the next address in the same step |
+| three collisions (default) | pause with `E-EMAIL-IN-USE` and a masked list of what was tried |
+| no usable address | pause with `E-VAULT-EXHAUSTED` |
+| address on a confirmed account | mark `used`, never submit it again |
+
+The page state is named by the classifier (`email-in-use`), so the step compares an enum
+instead of matching strings. The bound is `EmailStep(vault, max_attempts=3)` today and
+becomes `email.max_address_attempts` with the run config layer. The live form is the
+driver's half (#6, #14); the rotation, the vault marking and the bound are tested with a
+fake form. See `docs/VAULTS.md`.
+
 ## Repository plumbing
 
-- **Tests:** 558 collected, 555 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 581 collected, 578 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 43 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 44 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -646,7 +666,7 @@ memory that is free. See `docs/CONCURRENCY.md`. The per-worker run, shared-vault
 
 ```console
 $ pytest -q
-555 passed, 3 skipped
+578 passed, 3 skipped
 
 $ ruff check .
 All checks passed!
