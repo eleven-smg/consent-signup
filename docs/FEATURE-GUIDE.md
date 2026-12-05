@@ -284,6 +284,17 @@ than the step, and names the bound it hit. `extract_code` prefers the number clo
 and never mistakes a bare year for a code. Tests use `FakeClock`, so no test sleeps. See
 `docs/OTP.md`.
 
+## Mailbox reader (IMAP)
+
+`consent_signup.mailbox` reads a code over IMAP instead of scraping a webmail tab.
+`ImapMailbox.connect()` logs in with an app password fetched from the keyring at login time and
+selects the folder read-only; `codes_since(since, sender=...)` searches by date and sender, inspects
+at most 25 of the newest matches, and turns each message into a `Code`; `wait_for_code()` is the
+bounded poll from `docs/OTP.md`. The log records one line per scan with counts only - never a
+subject, a body or an address. `E-MAILBOX-AUTH` says "use an app password"; `E-MAILBOX-DOWN` covers
+an unreachable host. Tests inject a fake IMAP client, so no test opens a socket. See
+`docs/MAILBOX.md`.
+
 ## Email vault
 
 Two files:
@@ -570,9 +581,9 @@ See `docs/BROWSER.md`.
 
 ## Repository plumbing
 
-- **Tests:** 456 collected, 454 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 474 collected, 472 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 39 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 40 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -580,7 +591,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-454 passed, 2 skipped
+472 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -595,7 +606,7 @@ so.
 | Area | Issue |
 | --- | --- |
 | Browser automation, step map UI, take-over | #6, #8, #14, #15, #16 |
-| Live signup and the IMAP reader | #17, #27 |
+| Live signup and alias-aware code matching | #27 |
 | Proxy or VPN egress per account | #25 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
@@ -626,5 +637,6 @@ and `docs/STEPMAP.md`.
 - `docs/STEPMAP.md` - the terminal control surface, take-over and resume.
 - `docs/FAILURES.md` - one code, one plain sentence, one run state.
 - `docs/OTP.md` - lifetimes, the four failure codes and the three bounds.
+- `docs/MAILBOX.md` - the IMAP reader, the app-password steps and the log rule.
 - `docs/CLI.md` - the exit-code contract.
 - `docs/tour/onboarding.md` — a five-minute CLI walkthrough.

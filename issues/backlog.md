@@ -655,11 +655,11 @@ IMAP is smaller, testable and does not need a second tab.
 
 ## Acceptance criteria
 
-- [ ] The adapter works against a local `imaplib` fake in tests, no network
-- [ ] A code older than the step's start time is ignored (test)
-- [ ] A message body never reaches a log sink (test)
-- [ ] Auth failure produces `E-MAILBOX-AUTH` with a message a non-technical reader understands
-- [ ] Connecting and closing are covered by a teardown test
+- [x] The adapter works against a local `imaplib` fake in tests, no network
+- [x] A code older than the step's start time is ignored (test)
+- [x] A message body never reaches a log sink (test)
+- [x] Auth failure produces `E-MAILBOX-AUTH` with a message a non-technical reader understands
+- [x] Connecting and closing are covered by a teardown test
 
 ## Hints
 

@@ -160,6 +160,15 @@ FAILURES: tuple[Failure, ...] = (
         log="the step, the code and the mailbox host; never the address or the password",
     ),
     Failure(
+        code="E-MAILBOX-DOWN",
+        meaning="the mailbox could not be reached",
+        message="The mailbox could not be reached.",
+        state=RunState.PAUSED,
+        retry="after the network or the host is fixed",
+        recovery="Check the network and the mailbox host, then resume.",
+        log="the step, the code and the mailbox host; never the address or the password",
+    ),
+    Failure(
         code="E-OTP-INVALID",
         meaning="the site rejected the code",
         message="The site rejected the code.",

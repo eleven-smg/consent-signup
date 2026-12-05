@@ -12,6 +12,12 @@ versions follow [SemVer](https://semver.org/).
   and every third-party action is pinned to a commit SHA with the tag in a comment (#13).
 - `.github/dependabot.yml`: one grouped weekly pull request for Python and one for the
   actions, so the pins do not rot (#13).
+- `consent_signup.mailbox`: a `Mailbox` protocol and `ImapMailbox`, which logs in
+  with an app password fetched at connect time, selects the folder read-only, searches
+  by date and sender, bounds the scan to the newest 25 messages and logs counts only
+  (#17). `E-MAILBOX-DOWN` joins `E-MAILBOX-AUTH` for an unreachable host.
+- `docs/MAILBOX.md`: the interface, the Gmail app-password click path and the
+  read-only rule.
 - `consent_signup.otp`: a code carries its receipt time, lifetime and one use;
   `consume()` reads it once, `wait_for_code()` bounds the search by interval, total
   timeout and attempt count, and `extract_code()` prefers the number nearest a hint
