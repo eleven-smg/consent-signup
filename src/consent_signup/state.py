@@ -127,6 +127,36 @@ class Run:
         self.step = STEPS[index + 1]
         return self.step
 
+    def skip(self) -> str | None:
+        """Leave the current step without marking it complete, and move on."""
+        if self.state is not RunState.RUNNING:
+            raise TransitionError(f"cannot skip while {self.state.value!r}")
+        if self.step is None:
+            raise TransitionError("no active step to skip")
+
+        index = STEPS.index(self.step)
+        if index + 1 == len(STEPS):
+            self.step = None
+            self.transition(RunState.DONE)
+            return None
+
+        self.step = STEPS[index + 1]
+        return self.step
+
+    def enter(self, step: str) -> str:
+        """Begin at an arbitrary step, from ``idle`` or ``paused``.
+
+        The entry is recorded in the history because the step is set before the transition.
+        """
+        if step not in STEPS:
+            raise TransitionError(f"unknown step: {step!r}")
+        if self.state not in (RunState.IDLE, RunState.PAUSED):
+            raise TransitionError(f"cannot enter a step while {self.state.value!r}")
+
+        self.step = step
+        self.transition(RunState.RUNNING)
+        return step
+
     def to_checkpoint(self) -> dict[str, Any]:
         """Serialise to the checkpoint format from ``SPEC.md`` section 7."""
         return {

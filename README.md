@@ -68,10 +68,13 @@ transitions: idle -> running
   cookies and API keys, applied on write and on read.
 - `consent_signup.events` — an append-only, redacted `events.jsonl` log and a `Sensitive` wrapper
   that masks itself in `str()` and `repr()`.
-- `consent_signup.cli` — `--dry-run`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
+- `consent_signup.cli` — `--dry-run`, `--map`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
   `--usernames <usernames.txt>`, `--accounts [path]`, `--export`, `--reveal`,
   `--profile-preview <seed>`, `--egress`, `--diagnose`, `--json`, `--strict`, and a documented exit-code contract
   ([docs/CLI.md](docs/CLI.md)).
+- `consent_signup.stepmap` — `--map`, a terminal control surface for the six steps: take over one
+  row, hand it back or continue at the next step, skip, enter at any step, mark a row stuck, and
+  pause into a checkpoint on `quit` ([docs/STEPMAP.md](docs/STEPMAP.md)).
 - `consent_signup.vault` — a file-backed email queue with an atomic sidecar, expiring reservations, a
   lock file and bounded alias generation ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.aliases` — Gmail validation, delivery identity, dot streaks and seeded plus tags.
@@ -103,7 +106,7 @@ transitions: idle -> running
   page-state classifier, one unverified selector checklist and a scripted step-map rehearsal with
   take-over and resume. It never opens a browser ([docs/BROWSER.md](docs/BROWSER.md)).
 
-373 tests, no network, no browser: `pytest -q`.
+391 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in
