@@ -12,6 +12,14 @@ versions follow [SemVer](https://semver.org/).
   and every third-party action is pinned to a commit SHA with the tag in a comment (#13).
 - `.github/dependabot.yml`: one grouped weekly pull request for Python and one for the
   actions, so the pins do not rot (#13).
+- `consent_signup.concurrency`: the worker switch (`enabled` false, `workers` 1, no
+  numeric ceiling), an egress bound of one worker per live proxy
+  (`E-CONCURRENCY-PROXIES`), and a memory guard against a conservative 1200 MB per
+  worker and a 25% reserve (`E-CONCURRENCY-MEMORY`) that names the largest count that
+  fits. `--allow-memory-risk` drops the reserve after a typed `risk` and still refuses
+  above free RAM (#44).
+- `consent-signup --worker-plan WORKERS --proxy-count N [--available-mb N]
+  [--allow-memory-risk]` prints the arithmetic and starts nothing (#44).
 - `consent_signup.session`: one run, one profile, one process. `Session` creates
   `.runs/<run_id>/profile` empty, refuses to reuse a directory that holds a profile
   (`E-SESSION-EXISTS`), records the process it launched and stops only that one

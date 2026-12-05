@@ -612,11 +612,33 @@ removed  the profile, and its absence was checked
 
 See `docs/SESSION.md`. The launch itself waits on the driver (#6, #14).
 
+## Parallel workers: two measured bounds
+
+Parallelism is off by default and has no fixed worker cap. The two bounds are the ones
+that would actually stop the machine: one worker per live proxy, and free memory minus a
+25% reserve against a conservative 1200 MB per worker. Both are measured, and a refusal
+names the numbers instead of a policy.
+
+```console
+$ consent-signup --worker-plan 4 --proxy-count 10 --available-mb 32768
+concurrency  on, 4 worker(s)
+proxies      10 live
+memory       4 x 1200 MB = 4800 MB; 32768 MB available, 8192 MB reserved
+fits         yes, up to 20 worker(s) on this machine
+nothing was started
+```
+
+`E-CONCURRENCY-PROXIES` carries both counts; `E-CONCURRENCY-MEMORY` carries the estimate,
+the free memory, the reserve and the largest count that fits. `--allow-memory-risk`
+removes the reserve only after the word `risk` is typed, and still refuses above the
+memory that is free. See `docs/CONCURRENCY.md`. The per-worker run, shared-vault safety,
+`Stop all` and serialised CAPTCHA wait on the driver (#6, #14).
+
 ## Repository plumbing
 
-- **Tests:** 527 collected, 524 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 558 collected, 555 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 42 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 43 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -624,7 +646,7 @@ See `docs/SESSION.md`. The launch itself waits on the driver (#6, #14).
 
 ```console
 $ pytest -q
-524 passed, 3 skipped
+555 passed, 3 skipped
 
 $ ruff check .
 All checks passed!
@@ -643,7 +665,8 @@ so.
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
 | Onboarding and email-in-use rotation | #40, #42 |
-| Unattended mode, workers | #43, #44 |
+| Unattended mode | #43 |
+| Per-worker runs, `Stop all`, serialised CAPTCHA (the plan and both bounds work) | #44 with #6, #14 |
 | Account visibility check and the warm-up policy | #47, #48 |
 | Live `xray sample HANDLE` (fixture import works) | #6, #14 |
 | Live warm-up run (state, budget and dry-run work) | #65 |
@@ -671,5 +694,7 @@ and `docs/STEPMAP.md`.
 - `docs/OTP.md` - lifetimes, the four failure codes and the three bounds.
 - `docs/MAILBOX.md` - the IMAP reader, the app-password steps and the log rule.
 - `docs/SESSION.md` - one run, one profile, one process, and the rule behind it.
+- `docs/CONCURRENCY.md` - the worker switch, the egress bound, the memory guard and
+  the typed risk confirmation.
 - `docs/CLI.md` - the exit-code contract.
 - `docs/tour/onboarding.md` — a five-minute CLI walkthrough.

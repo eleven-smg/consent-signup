@@ -28,6 +28,8 @@ A message never contains an address, a code, a password or a token.
 | `E-SESSION-LOST` | the browser or the page is gone | The browser or the page is gone. | `paused` | once | Open the page again; one retry is allowed. |
 | `E-SESSION-EXISTS` | the run directory already holds a browser profile | That run already has a browser profile. | `paused` | after the old profile is reset or a new run id is used | Finish or reset that run, or start a new run id. |
 | `E-SESSION-BUSY` | the run already has a live process | That run is already running. | `paused` | after the live process is stopped | Stop the current process before starting another. |
+| `E-CONCURRENCY-PROXIES` | more workers were asked for than there are live proxies | There are not enough live proxies for that many workers. | `paused` | after more proxies are live or the worker count is lowered | Add proxies, or lower the worker count to the number of live proxies. |
+| `E-CONCURRENCY-MEMORY` | the worker count would not fit in the memory that is free | That many workers would not fit in this machine's free memory. | `paused` | after the worker count is lowered or memory is freed | Lower the worker count; the message names the largest count that fits. |
 | `E-VAULT-LOCKED` | the credential store is unavailable | The credential store is locked or unavailable. | `paused` | after the operator unlocks it | Unlock the system keyring, then resume. |
 
 ## What the log records
@@ -53,6 +55,8 @@ A message never contains an address, a code, a password or a token.
 | `E-SESSION-LOST` | the step, the code and the last page state; never the page text |
 | `E-SESSION-EXISTS` | the run id and the profile path; never the profile contents |
 | `E-SESSION-BUSY` | the run id and the recorded pid; never the command line |
+| `E-CONCURRENCY-PROXIES` | the worker count and the proxy count; never a proxy address or credential |
+| `E-CONCURRENCY-MEMORY` | the worker count, the estimate, the available memory and the reserve; nothing else |
 | `E-VAULT-LOCKED` | the step, the code and the store name; never a stored value |
 
 ## Timeouts

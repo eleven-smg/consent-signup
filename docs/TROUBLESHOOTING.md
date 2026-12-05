@@ -25,6 +25,8 @@ tool prints. Exit code `3` means the tool refused on purpose; it is not a crash.
 | `E-BROWSER-SELECTOR` | a step still has an unset or unverified selector | `consent-browser steps --require-ready` | the map, then the step and selector names, exit `3` | verified |
 | `E-BROWSER-UNKNOWN` | a page matched no known marker | `consent-browser classify page.json` | exit `3`, "operator must look" | verified |
 | `E-SESSION-EXISTS` | a run id already has a profile with something in it | `consent-signup --session-check <run_id>` | exit `3`, the profile path, and no deletion | verified |
+| `E-CONCURRENCY-PROXIES` | more workers were asked for than there are live proxies | `consent-signup --worker-plan <workers> --proxy-count <n>` | exit `3`, both numbers named | verified |
+| `E-CONCURRENCY-MEMORY` | the worker count would exceed free memory minus the 25% reserve | same command with `--available-mb <n>` | exit `3`, the estimate, free memory and largest safe count | verified |
 | `E-BROWSER-SCRIPT` | the rehearsal script is not readable JSON or is malformed | `consent-browser rehearse <file>` | exit `2`, the observation named | verified |
 | `pip install` or `git` hangs with the tunnel on | `HTTP(S)_PROXY` points at a local port that is not listening | print the proxy variables (below) | the local port, then `NO_PROXY` for the host | verified |
 | `playwright install` missing or the wrong browser build | the `[browser]` extra is not installed, or the browser build was removed | `python -m playwright install --dry-run` | the browser list with install locations, exit `0`, no download | verified |
@@ -186,6 +188,27 @@ The refusal is the feature: reusing a profile is how one account's cookies reach
 session. The command leaves the directory exactly as it found it. Finish the old run, or use a new
 run id; delete the directory by hand only when you have read what is in it. See
 [SESSION.md](SESSION.md).
+
+### A worker count the proxies or the RAM will not carry
+
+```console
+$ consent-signup --worker-plan 10 --proxy-count 4 --available-mb 32768
+E-CONCURRENCY-PROXIES: 10 workers were asked for but only 4 proxies are live; one worker per pinned
+proxy is the bound
+$ echo $LASTEXITCODE
+3
+```
+
+```console
+$ consent-signup --worker-plan 8 --proxy-count 10 --available-mb 4096
+E-CONCURRENCY-MEMORY: 8 workers need about 9600 MB and this machine has 4096 MB free with 1024 MB
+kept in reserve; 2 worker(s) fit
+```
+
+The egress refusal comes first because it is the cheaper fix. `--allow-memory-risk` removes the
+reserve only after the word `risk` is typed, and it still refuses above the memory that is actually
+free: a reserve is a choice, free RAM is a fact. Neither message contains a proxy address or a
+credential. See [CONCURRENCY.md](CONCURRENCY.md).
 
 ### Pending rows
 
