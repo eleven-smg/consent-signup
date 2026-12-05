@@ -12,6 +12,16 @@ versions follow [SemVer](https://semver.org/).
   and every third-party action is pinned to a commit SHA with the tag in a comment (#13).
 - `.github/dependabot.yml`: one grouped weekly pull request for Python and one for the
   actions, so the pins do not rot (#13).
+- `consent-signup --mailbox-check HOST --mailbox-user ADDRESS` proves the app password, the
+  host, TLS and the read-only selection in one step, prints counts only, and exits `3`
+  with `E-MAILBOX-AUTH` or `E-MAILBOX-DOWN` instead of retrying (#21).
+- `consent-browser steps --require-ready` prints the map and then refuses with
+  `E-BROWSER-SELECTOR` and the step's selector names while any is unverified (#21).
+- `consent_signup.passwords.MAILBOX_SECRET` names the one secret that is not an account
+  password, and `KeyringStore.get_secret(ref)` reads it, so the CLI and the reader agree on
+  `consent-signup/mailbox` (#21).
+- `docs/TROUBLESHOOTING.md`: the Playwright, mailbox and selector rows now paste output the
+  author actually produced; one row remains pending on the visible driver (#21).
 - `consent_signup.mailbox` matches a code to the exact alias that received it: `recipient=`
   compares the lowercased address against `To`, `Cc`, `Delivered-To` and `X-Original-To`,
   and exact spelling is used on purpose so `+x01` and `+x02` in one inbox never share a

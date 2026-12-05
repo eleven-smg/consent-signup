@@ -23,7 +23,7 @@ from .rehearse import (
     render_report,
     run_rehearsal,
 )
-from .selectors import SELECTORS, ready_count, selectors_for
+from .selectors import SELECTORS, ready_count, require_ready, selectors_for
 
 EXIT_OK = 0
 EXIT_USAGE = 2
@@ -39,6 +39,11 @@ def _parser() -> argparse.ArgumentParser:
 
     steps = sub.add_parser("steps", help="print the step map and the selector checklist")
     steps.add_argument("--json", action="store_true")
+    steps.add_argument(
+        "--require-ready",
+        action="store_true",
+        help="exit 3 with E-BROWSER-SELECTOR unless every selector is verified",
+    )
 
     classify_cmd = sub.add_parser("classify", help="name the state of one page signal")
     classify_cmd.add_argument("path", nargs="?", default="-", help="JSON file, or - for stdin")
@@ -78,20 +83,27 @@ def _steps(args: argparse.Namespace) -> int:
             "total": ready_count()[1],
         }
         print(json.dumps(payload, indent=2, sort_keys=True))
-        return EXIT_OK
+    else:
+        print(f"{'step':<8} {'selectors':>9} {'verified':>8}  action")
+        for step in STEPS:
+            items = selectors_for(step)
+            verified = sum(1 for item in items if item.ready)
+            print(f"{step:<8} {len(items):>9} {verified:>8}  {STEP_ACTIONS[step]}")
+        ready, total = ready_count()
+        print()
+        print(f"selectors: {ready} of {total} verified")
+        for item in SELECTORS:
+            if not item.ready:
+                print(f"  unverified  {item.step:<8} {item.name:<16} {item.description}")
+        print("a live drive is refused until every selector is recorded on a real page (#14)")
 
-    print(f"{'step':<8} {'selectors':>9} {'verified':>8}  action")
-    for step in STEPS:
-        items = selectors_for(step)
-        verified = sum(1 for item in items if item.ready)
-        print(f"{step:<8} {len(items):>9} {verified:>8}  {STEP_ACTIONS[step]}")
-    ready, total = ready_count()
-    print()
-    print(f"selectors: {ready} of {total} verified")
-    for item in SELECTORS:
-        if not item.ready:
-            print(f"  unverified  {item.step:<8} {item.name:<16} {item.description}")
-    print("a live drive is refused until every selector is recorded on a real page (#14)")
+    if args.require_ready:
+        try:
+            for step in STEPS:
+                require_ready(step)
+        except BrowserError as exc:
+            print(f"{exc}", file=sys.stderr)
+            return EXIT_REFUSED
     return EXIT_OK
 
 

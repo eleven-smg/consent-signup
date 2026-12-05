@@ -303,8 +303,10 @@ at most 25 of the newest matches, and turns each message into a `Code`; `recipie
 exact plus-alias or dot-streak spelling from the `To:` header, so two aliases in one inbox never
 share a code; `wait_for_code()` is the bounded poll from `docs/OTP.md`. The log records one line per scan with counts only - never a
 subject, a body or an address. `E-MAILBOX-AUTH` says "use an app password"; `E-MAILBOX-DOWN` covers
-an unreachable host. Tests inject a fake IMAP client, so no test opens a socket. See
-`docs/MAILBOX.md`.
+an unreachable host. `consent-signup --mailbox-check HOST --mailbox-user ADDRESS` proves the app
+password, the host and the read-only selection in one step, printing counts only, and exits `3` with
+`E-MAILBOX-AUTH` or `E-MAILBOX-DOWN` instead of retrying. Tests inject a fake IMAP client, so no
+test opens a socket. See `docs/MAILBOX.md`.
 
 ## Email vault
 
@@ -592,7 +594,7 @@ See `docs/BROWSER.md`.
 
 ## Repository plumbing
 
-- **Tests:** 492 collected, 490 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 499 collected, 497 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
 - **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 41 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
@@ -602,7 +604,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-490 passed, 2 skipped
+497 passed, 2 skipped
 
 $ ruff check .
 All checks passed!

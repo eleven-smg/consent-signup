@@ -61,6 +61,26 @@ Gmail refuses your normal account password over IMAP. It wants an **app password
 5. Store it in the OS keyring, not in a text file. The error message says "use an app password"
    because that is the single most common setup problem.
 
+```console
+$ python -c "import keyring; keyring.set_password('consent-signup', 'mailbox', '<app password>')"
+```
+
+The ref is `consent-signup/mailbox`, the same one `consent_signup.passwords.MAILBOX_SECRET` names, so
+the CLI and the code never disagree about where the secret lives.
+
+## Check it before the first run
+
+```console
+$ consent-signup --mailbox-check imap.gmail.com --mailbox-user you@gmail.com
+mailbox ok: imap.gmail.com INBOX, 0 code(s) in the last 10 minutes
+```
+
+That command proves the app password, the host name, TLS and the read-only selection in one step,
+and it prints counts only. `--mailbox-folder NAME` changes the folder. A refused login is
+`E-MAILBOX-AUTH` and an unreachable host is `E-MAILBOX-DOWN`; both exit `3`, because a wrong password
+does not become right on a retry. The check reads the secret from the keyring, so it never appears in
+a command line, a shell history or a log.
+
 ## Matching the alias
 
 One Gmail inbox receives every spelling: `devine@gmail.com`, `devine+x01@gmail.com` and
@@ -113,4 +133,6 @@ neither is logged, and a test asserts that a body string cannot reach a log sink
 `tests/test_mailbox.py` injects a fake client through `factory` and never imports a socket. It
 covers a plain-text message, an HTML message, a non-UTF-8 body, a message older than the step, the
 sender and date in the search criterion, the `max_messages` bound, the read-only selection, login
-failure, an unreachable host, teardown, and the log-sink rule.
+failure, an unreachable host, teardown, the log-sink rule, and the alias matching. Six more tests
+cover `--mailbox-check`: the success line with counts only, the keyring ref it reads, a missing
+address, a missing secret with the store hint, a refused login, and an unreachable host.

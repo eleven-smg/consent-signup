@@ -333,6 +333,16 @@ def test_cli_steps_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert [item["step"] for item in payload["steps"]] == list(STEPS)
 
 
+def test_cli_steps_refuses_when_a_selector_is_unverified(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert browser_main(["steps", "--require-ready"]) == 3
+    captured = capsys.readouterr()
+    assert "0 of 15 verified" in captured.out
+    assert captured.err.startswith("E-BROWSER-SELECTOR:")
+    assert "record them on a live page" in captured.err
+
+
 def test_cli_classify_reads_a_file(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     path = tmp_path / "signal.json"
     path.write_text(json.dumps({"text": "Verify you are human"}), encoding="utf-8")

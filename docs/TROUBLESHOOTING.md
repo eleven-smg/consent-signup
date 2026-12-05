@@ -22,12 +22,12 @@ tool prints. Exit code `3` means the tool refused on purpose; it is not a crash.
 | `E-WARMUP-STATE` | corrupt or hand-edited warm-up state | `consent-warmup status --plan <file> --account <id>` | exit `3`, never a fresh start | verified |
 | `E-WARMUP-BUDGET` | state or adapter claims more than the day allows | same `run --dry-run` | exit `3`, the day's limit named | verified |
 | `E-BROWSER-NO-DRIVER` | `drive` was called; the live browser layer is not built | `consent-browser drive` | exit `3`, #6/#14 named | verified |
-| `E-BROWSER-SELECTOR` | a step still has an unset or unverified selector | `consent-browser steps` | the step and selector names, exit `3` | verified |
+| `E-BROWSER-SELECTOR` | a step still has an unset or unverified selector | `consent-browser steps --require-ready` | the map, then the step and selector names, exit `3` | verified |
 | `E-BROWSER-UNKNOWN` | a page matched no known marker | `consent-browser classify page.json` | exit `3`, "operator must look" | verified |
 | `E-BROWSER-SCRIPT` | the rehearsal script is not readable JSON or is malformed | `consent-browser rehearse <file>` | exit `2`, the observation named | verified |
 | `pip install` or `git` hangs with the tunnel on | `HTTP(S)_PROXY` points at a local port that is not listening | print the proxy variables (below) | the local port, then `NO_PROXY` for the host | verified |
-| `playwright install` missing or the wrong browser build | browser extra not installed | `python -m playwright install --dry-run` | the browser list, no download | pending #17 |
-| Mailbox auth rejected | an account password was used instead of an app password | adapter check from #18 | `AUTHENTICATIONFAILED`, not a timeout | pending #18 |
+| `playwright install` missing or the wrong browser build | the `[browser]` extra is not installed, or the browser build was removed | `python -m playwright install --dry-run` | the browser list with install locations, exit `0`, no download | verified |
+| Mailbox sign-in rejected (`E-MAILBOX-AUTH`) | an account password was used instead of an app password, or the app password was revoked | `consent-signup --mailbox-check imap.gmail.com --mailbox-user <address>` | `mailbox ok: ...`, or exit `3` with `E-MAILBOX-AUTH` | verified |
 | A step sits in `waiting` with no challenge visible | no live page yet, or a selector drift | step map from #6 | the step, its state and the last event | pending #6, #14 |
 
 ## Details
@@ -121,11 +121,74 @@ $ export HTTPS_PROXY=          # bash, this shell only
 
 Or add the host to `NO_PROXY`. Never uninstall the tunnel to fix one command.
 
+### Playwright and the browser build
+
+```console
+$ python -m playwright install --dry-run
+Chrome for Testing 151.0.7922.34 (playwright chromium v1234)
+  Install location:    C:\Users\Devine\AppData\Local\ms-playwright\chromium-1234
+  Download url:        https://cdn.playwright.dev/builds/cft/151.0.7922.34/win64/chrome-win64.zip
+
+Chrome Headless Shell 151.0.7922.34 (playwright chromium-headless-shell v1234)
+...
+$ echo $LASTEXITCODE
+0
+```
+
+32 lines on the author's machine, no download. If the command instead says the module is missing, the
+`[browser]` extra was never installed: `pip install -e '.[browser]'`, then run it again. A build
+listed here is not a build downloaded; `--dry-run` only prints the plan, which is why it is safe to
+run before deciding.
+
+### Mailbox sign-in rejected
+
+```console
+$ consent-signup --mailbox-check imap.gmail.com --mailbox-user nobody.consent.signup@gmail.com
+E-MAILBOX-AUTH: The mailbox refused the sign-in. Use an app password for the mailbox, not the account
+password, then resume.
+$ echo $LASTEXITCODE
+3
+```
+
+A refused login is not retried: a wrong password does not become right on the second try. Store the
+app password once, in the OS keyring and nowhere else:
+
+```console
+$ python -c "import keyring; keyring.set_password('consent-signup', 'mailbox', '<app password>')"
+$ consent-signup --mailbox-check imap.gmail.com --mailbox-user you@gmail.com
+mailbox ok: imap.gmail.com INBOX, 0 code(s) in the last 10 minutes
+```
+
+An unreachable host is the other half, and it is a different sentence on purpose:
+
+```console
+$ consent-signup --mailbox-check imap.invalid.example --mailbox-user you@gmail.com
+E-MAILBOX-DOWN: The mailbox could not be reached. Check the host and the network, then resume.
+$ echo $LASTEXITCODE
+3
+```
+
+Neither message contains the address, the password or a code. The app-password click path is in
+[MAILBOX.md](MAILBOX.md).
+
 ### Pending rows
 
-The browser rows are listed with the issue that makes them runnable. Until then the honest answer is
-"not built yet", and the [feature guide](FEATURE-GUIDE.md#not-built-yet) is the source of truth.
-When #17, #18, #6 or #14 land, replace the pending row with the real command and paste its output.
+One row remains: a step that sits in `waiting` with no challenge visible needs the live step map, and
+the live step map needs the visible driver (#6, #14). Until then the honest answer is "not built
+yet", and the [feature guide](FEATURE-GUIDE.md#not-built-yet) is the source of truth. The terminal
+map answers the neighbouring question today:
+
+```console
+$ consent-browser steps --require-ready
+step     selectors verified  action
+email            2        0  fill the address field and continue
+...
+selectors: 0 of 15 verified
+E-BROWSER-SELECTOR: step 'email' still has unverified selector(s): email_input, email_continue;
+record them on a live page before driving (#14)
+$ echo $LASTEXITCODE
+3
+```
 
 ## What to attach to a bug report
 

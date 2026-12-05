@@ -16,6 +16,7 @@ from consent_signup.mailbox import (
     extract_code_for,
 )
 from consent_signup.otp import OtpTimeout
+from consent_signup.passwords import PasswordError
 
 START = "Sat, 05 Dec 2026 12:00:00 +0000"
 
@@ -365,3 +366,99 @@ def test_two_aliases_in_one_inbox_do_not_share_a_code() -> None:
     second = box.codes_since(since(clock), recipient="devine+x02@gmail.com")
     assert [code.consume() for code in first] == ["111111"]
     assert [code.consume() for code in second] == ["222222"]
+
+
+# ---------------------------------------------------------------- the pre-flight check
+
+
+class FakeStore:
+    def __init__(self, password: str | None = "app-password") -> None:
+        self.password = password
+        self.asked: list[str] = []
+
+    def get_secret(self, ref: str) -> str:
+        self.asked.append(ref)
+        if self.password is None:
+            raise PasswordError(
+                "no secret stored at consent-signup/mailbox", code="E-VAULT-NO-PASSWORD"
+            )
+        return self.password
+
+
+def check(
+    fake: FakeImap | None,
+    clock: FakeClock,
+    *,
+    user: str = "someone@example.com",
+    store: FakeStore | None = None,
+    capsys: pytest.CaptureFixture[str] | None = None,
+) -> tuple[int, str, str]:
+    from consent_signup.cli import mailbox_check
+
+    def factory(host: str, port: int) -> FakeImap:
+        if fake is None:
+            raise OSError("connection refused")
+        return fake
+
+    code = mailbox_check(
+        "imap.example.com",
+        user=user,
+        factory=factory,
+        clock=clock,
+        store=store or FakeStore(),
+    )
+    captured = capsys.readouterr() if capsys is not None else None
+    return code, captured.out if captured else "", captured.err if captured else ""
+
+
+def test_the_check_passes_and_prints_counts_only(capsys: pytest.CaptureFixture[str]) -> None:
+    clock = FakeClock()
+    fake = FakeImap([message(1)])
+    code, out, err = check(fake, clock, capsys=capsys)
+    assert code == 0
+    assert out.strip() == "mailbox ok: imap.example.com INBOX, 1 code(s) in the last 10 minutes"
+    assert err == ""
+    assert "123456" not in out + err
+    assert fake.logged_out is True
+
+
+def test_the_check_reads_the_mailbox_secret_from_the_keyring(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    clock = FakeClock()
+    store = FakeStore()
+    code, _, _ = check(FakeImap(), clock, store=store, capsys=capsys)
+    assert code == 0
+    assert store.asked == ["consent-signup/mailbox"]
+
+
+def test_the_check_refuses_without_an_address(capsys: pytest.CaptureFixture[str]) -> None:
+    code, out, err = check(FakeImap(), FakeClock(), user="  ", capsys=capsys)
+    assert code == 2
+    assert "--mailbox-user" in err
+    assert out == ""
+
+
+def test_the_check_says_how_to_store_a_missing_password(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = check(FakeImap(), FakeClock(), store=FakeStore(password=None), capsys=capsys)
+    assert code == 3
+    assert "E-VAULT-NO-PASSWORD" in err
+    assert "keyring.set_password" in err
+
+
+def test_a_wrong_password_is_refused_with_the_app_password_hint(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    clock = FakeClock()
+    fake = FakeImap(refuse_login=True)
+    code, out, err = check(fake, clock, store=FakeStore("not-the-app-password"), capsys=capsys)
+    assert code == 3
+    assert err.startswith("E-MAILBOX-AUTH:")
+    assert "app password" in err
+    assert "not-the-app-password" not in out + err
+
+
+def test_an_unreachable_host_is_refused(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = check(None, FakeClock(), capsys=capsys)
+    assert code == 3
+    assert err.startswith("E-MAILBOX-DOWN:")
