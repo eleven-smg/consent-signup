@@ -12,6 +12,8 @@ before any selector is chosen.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from dataclasses import field as dc_field
+from enum import Enum
 from typing import Any
 
 from ..state import STEPS
@@ -19,6 +21,25 @@ from .errors import E_BROWSER_SELECTOR, BrowserError
 
 #: How a selector will eventually be written down.
 KINDS: frozenset[str] = frozenset({"css", "text", "role", "label"})
+
+
+class Confidence(str, Enum):
+    """How a field was identified, from best to last resort (#9)."""
+
+    STABLE = "stable"
+    LANDMARK = "landmark"
+    TEXT = "text"
+
+
+#: The order the resolver tries. ``landmark`` needs page geometry, so it waits for the driver.
+CONFIDENCE_ORDER: tuple[Confidence, ...] = (
+    Confidence.STABLE,
+    Confidence.LANDMARK,
+    Confidence.TEXT,
+)
+
+#: A locale whose visible labels the project has actually tested. Any other locale stops.
+TESTED_LOCALES: frozenset[str] = frozenset({"en", "fr"})
 
 
 @dataclass(frozen=True)
@@ -77,6 +98,133 @@ SELECTORS: tuple[Selector, ...] = (
     Selector("profile", "profile_save", "css", "the save button in the profile editor"),
     Selector("review", "review_done", "css", "the signed-in marker that ends the run"),
 )
+
+
+@dataclass(frozen=True)
+class FieldRule:
+    """One way to recognise one field, at one confidence level (#9).
+
+    A field has more than one entry when it has more than one way to be found: a stable rule and a
+    text rule. The resolver tries ``stable`` first and never lets a label override an attribute.
+    """
+
+    field: str
+    confidence: Confidence
+    autocomplete: tuple[str, ...] = ()
+    names: tuple[str, ...] = ()
+    types: tuple[str, ...] = ()
+    testids: tuple[str, ...] = ()
+    roles: tuple[str, ...] = ()
+    labels: dict[str, tuple[str, ...]] = dc_field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.field.strip():
+            raise ValueError("a field rule needs a field name")
+        if self.confidence is Confidence.LANDMARK:
+            raise ValueError("landmark rules need page geometry and are not written down yet")
+        if self.confidence is Confidence.TEXT:
+            if not self.labels:
+                raise ValueError(f"text rule for {self.field!r} needs at least one locale")
+            unknown = set(self.labels) - TESTED_LOCALES
+            if unknown:
+                raise ValueError(
+                    f"text rule for {self.field!r} names untested locale(s): "
+                    + ", ".join(sorted(unknown))
+                )
+        elif not (self.autocomplete or self.names or self.types or self.testids or self.roles):
+            raise ValueError(f"stable rule for {self.field!r} has no attribute to match")
+
+    @property
+    def kind(self) -> str:
+        """Which selector family this rule belongs to, for a reviewer."""
+        if self.confidence is Confidence.TEXT:
+            return "label"
+        if self.autocomplete or self.names or self.types:
+            return "css"
+        return "role"
+
+
+#: One entry per field per confidence. This table is the only place a field attribute or a
+#: localised label is written down; ``fields.py`` only compares against it.
+FIELD_RULES: tuple[FieldRule, ...] = (
+    FieldRule(
+        "email",
+        Confidence.STABLE,
+        autocomplete=("email",),
+        names=("email", "email_address", "user_email", "e-mail"),
+        types=("email",),
+        testids=("email", "signup-email"),
+    ),
+    FieldRule(
+        "email",
+        Confidence.TEXT,
+        labels={
+            "en": ("email address", "email", "e-mail"),
+            "fr": ("adresse e-mail", "adresse email", "courriel"),
+        },
+    ),
+    FieldRule(
+        "password",
+        Confidence.STABLE,
+        autocomplete=("new-password", "current-password"),
+        names=("password", "passwd", "new_password"),
+        types=("password",),
+        testids=("password", "signup-password"),
+    ),
+    FieldRule(
+        "password",
+        Confidence.TEXT,
+        labels={"en": ("password",), "fr": ("mot de passe",)},
+    ),
+    FieldRule(
+        "code",
+        Confidence.STABLE,
+        autocomplete=("one-time-code",),
+        names=("code", "otp", "verification_code", "verification-code"),
+        testids=("code", "otp", "verification-code"),
+    ),
+    FieldRule(
+        "code",
+        Confidence.TEXT,
+        labels={
+            "en": ("verification code", "code"),
+            "fr": ("code de verification", "code"),
+        },
+    ),
+    FieldRule(
+        "display_name",
+        Confidence.STABLE,
+        autocomplete=("name", "nickname"),
+        names=("display_name", "display-name", "nickname", "name"),
+        testids=("display-name", "name"),
+    ),
+    FieldRule(
+        "display_name",
+        Confidence.TEXT,
+        labels={"en": ("display name", "name"), "fr": ("nom d'affichage", "nom")},
+    ),
+    FieldRule(
+        "bio",
+        Confidence.STABLE,
+        names=("bio", "about", "description"),
+        testids=("bio", "about"),
+    ),
+    FieldRule(
+        "bio",
+        Confidence.TEXT,
+        labels={"en": ("bio", "about you"), "fr": ("a propos de vous", "bio")},
+    ),
+)
+
+
+def rules_for(field_name: str) -> tuple[FieldRule, ...]:
+    """Every rule for one field, best confidence first."""
+    return tuple(rule for rule in FIELD_RULES if rule.field == field_name)
+
+
+def known_fields() -> tuple[str, ...]:
+    """The field names the registry knows, in table order and without repeats."""
+    return tuple(dict.fromkeys(rule.field for rule in FIELD_RULES))
 
 
 def selectors_for(step: str) -> tuple[Selector, ...]:

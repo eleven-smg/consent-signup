@@ -564,6 +564,33 @@ day  follows  likes  total  browse  slots
 
 See `docs/WARMUP.md`.
 
+## Fields are found by attribute, not by label
+
+The audited tools match visible Japanese text, hardcode a country name, or click by screen
+coordinates; all three break on the first locale change or A/B test. The registry resolves a
+field in a fixed order: stable attributes (`autocomplete`, `name`, `type`, `data-testid`,
+role), then a landmark (needs geometry, waits for the driver), then a label from a per-locale
+table that exists only for `en` and `fr`.
+
+```console
+$ consent-browser fields tests/fixtures/signup-fr.json
+field          confidence  evidence
+email          stable      autocomplete=email
+password       stable      autocomplete=new-password
+code           stable      name=code
+display_name   text        label~"nom d'affichage"
+bio            text        label~'a propos de vous'
+locale fr, 5 field(s) found
+```
+
+An unknown page, two inputs that look like one field, or one input that matches two fields
+stops with `E-SELECTOR-MOVED` and exits `3`; `--require email,password` makes a partial result
+a refusal. There is no best guess and no blind click. A stable attribute always beats a
+misleading label, text matching ignores case and accents, and an untested locale never falls
+through to labels. A `landmark` rule cannot be constructed until the driver supplies geometry.
+The registry in `browser/selectors.py` is the only place a field attribute or label is written
+down; `browser/fields.py` only compares against it.
+
 ## Browser layer, offline half: `consent-browser`
 
 The visible browser layer itself is #6. What exists is the testable part: a page state named from
@@ -585,6 +612,8 @@ a live drive is refused until every selector is recorded on a real page (#14)
 - `consent-browser rehearse docs/tour/page-script.json` walks the six steps, pauses at a
   challenge, resumes when the next observation shows it cleared, and refuses a second challenge
   at the same step instead of retrying through it.
+- `consent-browser fields page.json --require email,password` resolves the fields on a page
+  description without reading their labels, and stops with `E-SELECTOR-MOVED` when it cannot.
 - `consent-browser drive` refuses with `E-BROWSER-NO-DRIVER`: no browser is launched, no selector
   is verified, and a guess cannot become automation.
 - The selector checklist is 15 entries, all unverified until the #14 live pass; a selector cannot
@@ -656,9 +685,9 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 581 collected, 578 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 614 collected, 611 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 44 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 45 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -666,7 +695,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-578 passed, 3 skipped
+611 passed, 3 skipped
 
 $ ruff check .
 All checks passed!

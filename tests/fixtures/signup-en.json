@@ -1,0 +1,31 @@
+{
+  "locale": "en",
+  "url": "https://example.test/signup",
+  "note": "Hand-written field descriptors, not a captured page. No session data, credentials or personal data.",
+  "fields": [
+    {
+      "name": "email",
+      "type": "email",
+      "autocomplete": "email",
+      "label": "Email address"
+    },
+    {
+      "name": "password",
+      "type": "password",
+      "autocomplete": "new-password",
+      "label": "Password"
+    },
+    {
+      "name": "display_name",
+      "autocomplete": "nickname",
+      "label": "Display name"
+    },
+    {
+      "name": "verification_code",
+      "label": "Verification code"
+    },
+    {
+      "label": "Tell us about you"
+    }
+  ]
+}

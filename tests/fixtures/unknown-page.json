@@ -1,0 +1,17 @@
+{
+  "locale": "en",
+  "url": "https://example.test/preferences",
+  "note": "A page the registry does not know. It must stop, not guess.",
+  "fields": [
+    {
+      "name": "favourite_colour",
+      "type": "text",
+      "label": "Favourite colour"
+    },
+    {
+      "name": "newsletter",
+      "type": "checkbox",
+      "label": "Send me the newsletter"
+    }
+  ]
+}

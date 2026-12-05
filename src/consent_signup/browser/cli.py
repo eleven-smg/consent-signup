@@ -15,6 +15,7 @@ from typing import Any
 
 from ..state import STEPS
 from .errors import E_BROWSER_SCRIPT, BrowserError
+from .fields import Field, FieldMoved, render_matches, require, resolve
 from .pages import PageSignal, classify, render_verdict
 from .rehearse import (
     STEP_ACTIONS,
@@ -52,6 +53,16 @@ def _parser() -> argparse.ArgumentParser:
     rehearse = sub.add_parser("rehearse", help="walk a scripted page sequence")
     rehearse.add_argument("path", help="rehearsal script JSON")
     rehearse.add_argument("--json", action="store_true")
+
+    fields_cmd = sub.add_parser("fields", help="resolve page fields without reading their labels")
+    fields_cmd.add_argument("path", nargs="?", default="-", help="JSON file, or - for stdin")
+    fields_cmd.add_argument("--locale", default="", help="override the locale in the file")
+    fields_cmd.add_argument(
+        "--require",
+        default="",
+        help="comma-separated field names that must be found, e.g. email,password",
+    )
+    fields_cmd.add_argument("--json", action="store_true")
 
     sub.add_parser("drive", help="refuse: the live driver is not built (#6/#14)")
     return parser
@@ -137,6 +148,48 @@ def _rehearse(args: argparse.Namespace) -> int:
     return EXIT_OK if report.ok else EXIT_REFUSED
 
 
+def _fields(args: argparse.Namespace) -> int:
+    try:
+        payload = _read_json(args.path)
+        if isinstance(payload, dict):
+            locale = args.locale or str(payload.get("locale", "en"))
+            raw = payload.get("fields", [])
+        else:
+            locale = args.locale or "en"
+            raw = payload
+        if not isinstance(raw, list):
+            raise ValueError("fields must be a list")
+        fields = [Field.from_dict(item) for item in raw]
+        names = tuple(name.strip() for name in args.require.split(",") if name.strip())
+        matches = (
+            require(fields, locale=locale, names=names) if names else resolve(fields, locale=locale)
+        )
+    except ValueError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+    except FieldMoved as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except BrowserError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "locale": locale,
+                    "fields": {name: match.to_dict() for name, match in matches.items()},
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
+    else:
+        print(render_matches(matches, locale=locale))
+    return EXIT_OK
+
+
 def _drive() -> int:
     print(refuse_live_drive(), file=sys.stderr)
     return EXIT_REFUSED
@@ -150,6 +203,8 @@ def main(argv: list[str] | None = None) -> int:
         return _classify(args)
     if args.command == "rehearse":
         return _rehearse(args)
+    if args.command == "fields":
+        return _fields(args)
     return _drive()
 
 

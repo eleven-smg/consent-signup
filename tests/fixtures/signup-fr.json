@@ -1,0 +1,30 @@
+{
+  "locale": "fr",
+  "url": "https://example.test/inscription",
+  "note": "Hand-written field descriptors, not a captured page. No session data, credentials or personal data.",
+  "fields": [
+    {
+      "name": "courriel",
+      "type": "email",
+      "autocomplete": "email",
+      "label": "Adresse e-mail"
+    },
+    {
+      "name": "mot_de_passe",
+      "type": "password",
+      "autocomplete": "new-password",
+      "label": "Mot de passe"
+    },
+    {
+      "name": "nom_affichage",
+      "label": "Nom d'affichage"
+    },
+    {
+      "name": "code",
+      "label": "Code de vérification"
+    },
+    {
+      "label": "À propos de vous"
+    }
+  ]
+}

@@ -12,6 +12,13 @@ versions follow [SemVer](https://semver.org/).
   and every third-party action is pinned to a commit SHA with the tag in a comment (#13).
 - `.github/dependabot.yml`: one grouped weekly pull request for Python and one for the
   actions, so the pins do not rot (#13).
+- `consent_signup.browser.fields`: locale-independent field resolution. Stable attributes
+  (`autocomplete`, `name`, `type`, `data-testid`, role) win over labels; a per-locale table
+  covers `en` and `fr` only; an ambiguous, unknown or untested-locale page stops with
+  `E-SELECTOR-MOVED` instead of guessing. The landmark tier is reserved until the driver can
+  supply geometry. `consent-browser fields` exposes it, with `--require` and `--json` (#9).
+- `consent_signup.browser.selectors.FieldRule`: one rule per field per confidence, and the
+  only place a field attribute or label is written down (#9).
 - `consent_signup.signup_email`: the email step rotates on a registered address. The
   classifier names `email-in-use`; the address is marked `failed` with reason
   `registered`, the next one is reserved and submitted inside the same step, and three

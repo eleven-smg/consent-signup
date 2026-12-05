@@ -496,13 +496,37 @@ names the largest count that fits. `--allow-memory-risk` drops the reserve only 
 
 ---
 
-## 20. Run the suite
+## 20. Resolve a field without reading its label
+
+Two pages, two locales, the same five fields:
+
+```console
+$ consent-browser fields tests/fixtures/signup-en.json
+$ consent-browser fields tests/fixtures/signup-fr.json
+```
+
+Expected each time: a `field / confidence / evidence` table and
+`locale en, 5 field(s) found` (then `fr`). The email, password and code fields resolve as
+`stable` from their attributes; `display_name` and `bio` fall back to `text` in French.
+
+Now a page the registry does not know, with two fields required:
+
+```console
+$ consent-browser fields tests/fixtures/unknown-page.json --require email,password
+```
+
+Expected: `E-SELECTOR-MOVED: could not find 'email', 'password' on the page (locale 'en');`
+and exit `3`. Nothing was guessed and nothing was clicked.
+
+---
+
+## 21. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `578 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
+Expected: `611 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -510,12 +534,12 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 44 source
+Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 45 source
 files`. The file count depends on what is in your checkout, so only the three verdicts matter.
 
 ---
 
-## 21. Clean up
+## 22. Clean up
 
 ```console
 $ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
@@ -541,6 +565,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a warm-up budget that cannot exceed its ceilings,
 - a warm-up runner core that resumes without repeating a slot and refuses to overspend,
 - a page state named from what the page says, and a take-over that pauses instead of retrying,
+- fields found by attribute in two locales, with an unknown page stopping instead of guessing,
 - a run profile that starts empty and is removed on exit, with no system-wide kill anywhere,
 - a worker plan bounded by live proxies and measured RAM, with no fixed cap,
 - a terminal step map where take-over, handback, continue and skip move the run exactly once,
