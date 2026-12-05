@@ -86,7 +86,8 @@ transitions: idle -> running
 - `consent_signup.accounts` — an append-only account record that stores a keyring reference, never a
   password, and folds to the latest state per account ([docs/ACCOUNTS.md](docs/ACCOUNTS.md)).
 - `consent_signup.passwords` — generated passwords or a supplied pool assigned in shuffled rounds,
-  reuse on by default, values in the OS keyring ([docs/VAULTS.md](docs/VAULTS.md)).
+  reuse on by default, values in the OS keyring, and a plaintext fallback refused
+  ([docs/VAULT.md](docs/VAULT.md)).
 - `consent_signup.usernames` — a resumable name queue with a cursor by name, taken-name skipping and
   a seeded generator for when the list runs out ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.profiles` — deterministic display name, birthdate, bio and avatar from local files,
@@ -111,7 +112,7 @@ transitions: idle -> running
   page-state classifier, one unverified selector checklist and a scripted step-map rehearsal with
   take-over and resume. It never opens a browser ([docs/BROWSER.md](docs/BROWSER.md)).
 
-422 tests, no network, no browser: `pytest -q`.
+424 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

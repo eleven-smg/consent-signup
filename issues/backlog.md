@@ -184,10 +184,10 @@ Write `docs/VAULT.md` covering:
 
 ## Acceptance criteria
 
-- [ ] `docs/VAULT.md` exists and is referenced from `PRIVACY.md`
-- [ ] An ADR records the backend choice and the rejected alternatives
-- [ ] There is a worked example of adding, using and revoking a record
-- [ ] The design stores no secret in `.runs/`
+- [x] `docs/VAULT.md` exists and is referenced from `PRIVACY.md`
+- [x] An ADR records the backend choice and the rejected alternatives
+- [x] There is a worked example of adding, using and revoking a record
+- [x] The design stores no secret in `.runs/`
 
 ## Hints
 
