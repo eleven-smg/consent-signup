@@ -411,10 +411,10 @@ Also specify how the assistant reports "I do not recognise this page" — it mus
 
 ## Acceptance criteria
 
-- [ ] A selector registry exists with one entry per field, each with its confidence level
-- [ ] Fixture tests cover at least two locales for the signup page
-- [ ] An unknown page produces `E-SELECTOR-MOVED`, never a blind click
-- [ ] The registry is the only place a selector string appears
+- [x] A selector registry exists with one entry per field, each with its confidence level
+- [x] Fixture tests cover at least two locales for the signup page
+- [x] An unknown page produces `E-SELECTOR-MOVED`, never a blind click
+- [x] The registry is the only place a selector string appears
 
 ## Hints
 

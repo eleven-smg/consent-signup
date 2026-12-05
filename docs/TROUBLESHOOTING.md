@@ -22,6 +22,7 @@ tool prints. Exit code `3` means the tool refused on purpose; it is not a crash.
 | `E-WARMUP-STATE` | corrupt or hand-edited warm-up state | `consent-warmup status --plan <file> --account <id>` | exit `3`, never a fresh start | verified |
 | `E-WARMUP-BUDGET` | state or adapter claims more than the day allows | same `run --dry-run` | exit `3`, the day's limit named | verified |
 | `E-BROWSER-NO-DRIVER` | `drive` was called; the live browser layer is not built | `consent-browser drive` | exit `3`, #6/#14 named | verified |
+| `E-SELECTOR-MOVED` | a field could not be identified unambiguously | `consent-browser fields tests/fixtures/unknown-page.json --require email,password` | `E-SELECTOR-MOVED: could not find 'email', 'password' on the page (locale 'en')`, exit `3` | verified |
 | `E-BROWSER-SELECTOR` | a step still has an unset or unverified selector | `consent-browser steps --require-ready` | the map, then the step and selector names, exit `3` | verified |
 | `E-BROWSER-UNKNOWN` | a page matched no known marker | `consent-browser classify page.json` | exit `3`, "operator must look" | verified |
 | `E-SESSION-EXISTS` | a run id already has a profile with something in it | `consent-signup --session-check <run_id>` | exit `3`, the profile path, and no deletion | verified |
