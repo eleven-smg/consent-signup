@@ -20,8 +20,10 @@ A message never contains an address, a code, a password or a token.
 | `E-CHALLENGE-PRESENT` | a human challenge is blocking the step | The site is asking for a human check. | `takeover` | never automatically | Finish the check yourself, then continue. The tool will not solve it. |
 | `E-SELECTOR-MOVED` | a required field could not be found | A field the tool expected is not on the page. | `takeover` | never automatically | Finish this step by hand, then continue; the field list needs an update. |
 | `E-MAILBOX-AUTH` | the mailbox rejected the sign-in | The mailbox refused the sign-in. | `paused` | after the operator fixes the mailbox | Use an app password for the mailbox, then resume. |
-| `E-OTP-EXPIRED` | the code arrived after its window | The code arrived after its window closed. | `paused` | after a new code is requested | Ask the site for a new code, then resume. |
 | `E-OTP-INVALID` | the site rejected the code | The site rejected the code. | `paused` | after the operator checks the newest message | Check the newest message and enter the code again. |
+| `E-OTP-EXPIRED` | the code arrived after its window | The code arrived after its window closed. | `paused` | after a new code is requested | Ask the site for a new code, then resume. |
+| `E-OTP-TIMEOUT` | no code arrived inside the time allowed | No code arrived in time. | `paused` | after the operator asks for a new code | Ask the site to send a new code, then resume. |
+| `E-OTP-CONSUMED` | the same code was offered a second time | That code has already been used. | `paused` | after a new code arrives | Wait for a new code; an old one cannot be reused. |
 | `E-SESSION-LOST` | the browser or the page is gone | The browser or the page is gone. | `paused` | once | Open the page again; one retry is allowed. |
 | `E-VAULT-LOCKED` | the credential store is unavailable | The credential store is locked or unavailable. | `paused` | after the operator unlocks it | Unlock the system keyring, then resume. |
 
@@ -40,8 +42,10 @@ A message never contains an address, a code, a password or a token.
 | `E-CHALLENGE-PRESENT` | the step, the code and the page state; never the challenge contents |
 | `E-SELECTOR-MOVED` | the step, the code and the field name; never the page text |
 | `E-MAILBOX-AUTH` | the step, the code and the mailbox host; never the address or the password |
-| `E-OTP-EXPIRED` | the step, the code and how late it was; never the code |
 | `E-OTP-INVALID` | the step, the code and the attempt count; never the code |
+| `E-OTP-EXPIRED` | the step, the code and how late it was; never the code |
+| `E-OTP-TIMEOUT` | the step, the code, the look count and the time spent; never the code |
+| `E-OTP-CONSUMED` | the step, the code and the number of uses; never the code |
 | `E-SESSION-LOST` | the step, the code and the last page state; never the page text |
 | `E-VAULT-LOCKED` | the step, the code and the store name; never a stored value |
 

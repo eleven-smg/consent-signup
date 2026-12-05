@@ -684,10 +684,10 @@ Every audited repo either hardcodes a sleep before reading the inbox or retries 
 
 ## Acceptance criteria
 
-- [ ] Expired vs invalid are separate codes with separate messages (test each)
-- [ ] Polling respects all three bounds (test with `FakeClock`)
-- [ ] A second read of the same value is refused, so a retry cannot replay a consumed code
-- [ ] No test sleeps for real time
+- [x] Expired vs invalid are separate codes with separate messages (test each)
+- [x] Polling respects all three bounds (test with `FakeClock`)
+- [x] A second read of the same value is refused, so a retry cannot replay a consumed code
+- [x] No test sleeps for real time
 
 ## Hints
 
