@@ -460,7 +460,25 @@ does not call a model. See `docs/XRAY.md`.
 
 ---
 
-## 18. Run the suite
+## 18. Prove a run directory is fresh and gone
+
+```console
+$ consent-signup --session-check demo
+run      .runs/demo
+profile  .runs/demo/profile
+empty    yes
+removed  the profile, and its absence was checked
+```
+
+Run the same command again: it succeeds, because the first one removed the profile instead of
+leaving it for the next run to inherit. A directory that still holds a profile is refused with
+`E-SESSION-EXISTS` rather than reused, which is what keeps one account's cookies out of the next
+account's session. `--keep-profile` keeps it for debugging, and the docs say plainly that it then
+holds live session cookies.
+
+---
+
+## 19. Run the suite
 
 ```console
 $ pytest -q
@@ -479,7 +497,7 @@ files`. The file count depends on what is in your checkout, so only the three ve
 
 ---
 
-## 19. Clean up
+## 20. Clean up
 
 ```console
 $ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
@@ -505,6 +523,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a warm-up budget that cannot exceed its ceilings,
 - a warm-up runner core that resumes without repeating a slot and refuses to overspend,
 - a page state named from what the page says, and a take-over that pauses instead of retrying,
+- a run profile that starts empty and is removed on exit, with no system-wide kill anywhere,
 - a terminal step map where take-over, handback, continue and skip move the run exactly once,
 - a consent gate where one confirmation covers one move, once, for two minutes,
 - a failure taxonomy where every code has one plain sentence and exactly one run state,
