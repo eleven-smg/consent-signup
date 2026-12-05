@@ -12,6 +12,12 @@ versions follow [SemVer](https://semver.org/).
   and every third-party action is pinned to a commit SHA with the tag in a comment (#13).
 - `.github/dependabot.yml`: one grouped weekly pull request for Python and one for the
   actions, so the pins do not rot (#13).
+- `consent_signup.visibility`: four read-only visibility checks (`search-ban`,
+  `suggestion-ban`, `ghost-ban`, `deboosting`) returning `clear`/`restricted`/`unknown`,
+  with account status mapping, the 15-minute post-age rule, the 7-day reply window,
+  sensitive-media handling, double measurement before a restriction is published, a
+  score that excludes `unknown`, health bands for the warm-up gate, and a jittered 24-hour
+  cache. No write action exists (#47).
 - `consent_signup.browser.fields`: locale-independent field resolution. Stable attributes
   (`autocomplete`, `name`, `type`, `data-testid`, role) win over labels; a per-locale table
   covers `en` and `fr` only; an ambiguous, unknown or untested-locale page stops with

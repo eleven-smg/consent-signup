@@ -114,6 +114,10 @@ transitions: idle -> running
   labels second, `E-SELECTOR-MOVED` instead of a guess), one unverified selector checklist and a
   scripted step-map rehearsal with take-over and resume. It never opens a browser
   ([docs/BROWSER.md](docs/BROWSER.md)).
+- `consent_signup.visibility` — a visibility check, not a "shadowban" verdict: four
+  read-only checks return `clear`, `restricted` or `unknown`, a restriction is re-tested
+  before it is published, the score excludes `unknown`, and one check per account per day
+  is jittered ([docs/HEALTH.md](docs/HEALTH.md)).
 - `consent_signup.mailbox` — an IMAP reader that logs in with an app password at connect time,
   selects the folder read-only and matches a code to the exact alias that received it
   ([docs/MAILBOX.md](docs/MAILBOX.md)).
@@ -126,7 +130,7 @@ transitions: idle -> running
   by measured free memory instead of a fixed cap, with the arithmetic printed before
   anything starts ([docs/CONCURRENCY.md](docs/CONCURRENCY.md)).
 
-614 tests, no network, no browser: `pytest -q`.
+679 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

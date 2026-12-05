@@ -520,13 +520,29 @@ and exit `3`. Nothing was guessed and nothing was clicked.
 
 ---
 
-## 21. Run the suite
+## 21. Read a visibility check
+
+The check is a library today; the driver supplies the observations. Run its tests to see
+the rules in action:
+
+```console
+$ pytest tests/test_visibility.py -q
+```
+
+Expected: `65 passed`. The tests cover a post younger than 15 minutes being ignored, a
+restriction that only publishes when it reproduces, `unknown` being excluded from the
+score, sensitive media turning `search-ban` into `unknown`, and the jittered 24-hour
+cache.
+
+---
+
+## 22. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `611 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
+Expected: `676 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -534,12 +550,12 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 45 source
+Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 46 source
 files`. The file count depends on what is in your checkout, so only the three verdicts matter.
 
 ---
 
-## 22. Clean up
+## 23. Clean up
 
 ```console
 $ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
@@ -566,6 +582,8 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a warm-up runner core that resumes without repeating a slot and refuses to overspend,
 - a page state named from what the page says, and a take-over that pauses instead of retrying,
 - fields found by attribute in two locales, with an unknown page stopping instead of guessing,
+- a visibility check that reports signals, confirms before publishing and keeps `unknown`
+  distinct,
 - a run profile that starts empty and is removed on exit, with no system-wide kill anywhere,
 - a worker plan bounded by live proxies and measured RAM, with no fixed cap,
 - a terminal step map where take-over, handback, continue and skip move the run exactly once,
