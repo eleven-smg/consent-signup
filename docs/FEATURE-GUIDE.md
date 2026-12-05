@@ -592,11 +592,31 @@ a live drive is refused until every selector is recorded on a real page (#14)
 
 See `docs/BROWSER.md`.
 
+## Session isolation: `consent_signup.session`
+
+Each run gets `.runs/<run_id>/profile`, created empty, used by that run only, and removed on reset
+and on exit - on normal exit, on exception and on Ctrl-C, through one context manager. A directory
+that already holds a profile is refused with `E-SESSION-EXISTS` instead of reused, because reuse is
+how one account's cookies reach the next account's session. The launched process is recorded and
+stopped by object, never by name: a test walks `src/` and fails on `taskkill`, `pkill` or `killall`,
+and a planted kill proves the scan works. `--keep-profile` keeps the directory for debugging, and the
+docs say plainly that it then holds live session cookies.
+
+```console
+$ consent-signup --session-check demo
+run      .runs/demo
+profile  .runs/demo/profile
+empty    yes
+removed  the profile, and its absence was checked
+```
+
+See `docs/SESSION.md`. The launch itself waits on the driver (#6, #14).
+
 ## Repository plumbing
 
-- **Tests:** 499 collected, 497 pass, 2 platform skips (POSIX permission bits on Windows, and one
-  browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 41 source modules.
+- **Tests:** 527 collected, 524 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+  and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 42 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -604,7 +624,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-497 passed, 2 skipped
+524 passed, 3 skipped
 
 $ ruff check .
 All checks passed!
@@ -618,7 +638,7 @@ so.
 
 | Area | Issue |
 | --- | --- |
-| Browser automation, step map UI, take-over | #6, #8, #14, #16 |
+| Browser automation, step map UI, take-over | #6, #8, #14 |
 | Proxy or VPN egress per account | #25 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
@@ -650,5 +670,6 @@ and `docs/STEPMAP.md`.
 - `docs/FAILURES.md` - one code, one plain sentence, one run state.
 - `docs/OTP.md` - lifetimes, the four failure codes and the three bounds.
 - `docs/MAILBOX.md` - the IMAP reader, the app-password steps and the log rule.
+- `docs/SESSION.md` - one run, one profile, one process, and the rule behind it.
 - `docs/CLI.md` - the exit-code contract.
 - `docs/tour/onboarding.md` — a five-minute CLI walkthrough.

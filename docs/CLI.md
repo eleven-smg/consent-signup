@@ -1,6 +1,6 @@
 # Command line
 
-Eleven commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
+Twelve commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
 refused" from "the tool broke", this page is the answer.
 
 ```console
@@ -15,6 +15,7 @@ $ consent-signup --profile-preview <seed> [--data-dir data] [--json]
 $ consent-signup export <run_id> [--out PATH] [--since T] [--step STEP]
 $ consent-signup --egress [data/egress.state.json]
 $ consent-signup --mailbox-check imap.gmail.com --mailbox-user <address>
+$ consent-signup --session-check <run_id> [--keep-profile]
 $ consent-signup --diagnose RUN_ID
 $ python -m consent_signup --dry-run
 ```
@@ -209,6 +210,22 @@ the folder read-only and scans the last 10 minutes. Only counts are printed; the
 password and any code stay out of the output. `--mailbox-folder NAME` changes the folder (default
 `INBOX`). A refused login is `E-MAILBOX-AUTH` and an unreachable host is `E-MAILBOX-DOWN`, both exit
 code `3`, because retrying a wrong password only hides the cause. See `docs/MAILBOX.md`.
+
+## `--session-check RUN_ID` - a fresh profile, then gone
+
+```console
+$ consent-signup --session-check demo
+run      .runs/demo
+profile  .runs/demo/profile
+empty    yes
+removed  the profile, and its absence was checked
+```
+
+Creates the run directory and an empty profile, prints where they are, and removes the profile
+again. Nothing is launched. A profile that already holds something is refused with `E-SESSION-EXISTS`
+and left untouched, exit code `3`. `--keep-profile` keeps the directory for debugging and prints the
+privacy consequence; a kept profile holds live session cookies, so delete it before sharing anything.
+See `docs/SESSION.md`.
 
 ## `--diagnose RUN_ID` - the newest failure bundle
 

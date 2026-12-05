@@ -26,6 +26,8 @@ A message never contains an address, a code, a password or a token.
 | `E-OTP-TIMEOUT` | no code arrived inside the time allowed | No code arrived in time. | `paused` | after the operator asks for a new code | Ask the site to send a new code, then resume. |
 | `E-OTP-CONSUMED` | the same code was offered a second time | That code has already been used. | `paused` | after a new code arrives | Wait for a new code; an old one cannot be reused. |
 | `E-SESSION-LOST` | the browser or the page is gone | The browser or the page is gone. | `paused` | once | Open the page again; one retry is allowed. |
+| `E-SESSION-EXISTS` | the run directory already holds a browser profile | That run already has a browser profile. | `paused` | after the old profile is reset or a new run id is used | Finish or reset that run, or start a new run id. |
+| `E-SESSION-BUSY` | the run already has a live process | That run is already running. | `paused` | after the live process is stopped | Stop the current process before starting another. |
 | `E-VAULT-LOCKED` | the credential store is unavailable | The credential store is locked or unavailable. | `paused` | after the operator unlocks it | Unlock the system keyring, then resume. |
 
 ## What the log records
@@ -49,6 +51,8 @@ A message never contains an address, a code, a password or a token.
 | `E-OTP-TIMEOUT` | the step, the code, the look count and the time spent; never the code |
 | `E-OTP-CONSUMED` | the step, the code and the number of uses; never the code |
 | `E-SESSION-LOST` | the step, the code and the last page state; never the page text |
+| `E-SESSION-EXISTS` | the run id and the profile path; never the profile contents |
+| `E-SESSION-BUSY` | the run id and the recorded pid; never the command line |
 | `E-VAULT-LOCKED` | the step, the code and the store name; never a stored value |
 
 ## Timeouts

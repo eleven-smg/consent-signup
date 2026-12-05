@@ -50,6 +50,7 @@ from .mailbox import ImapMailbox, MailboxError
 from .passwords import MAILBOX_SECRET, KeyringStore, PasswordError
 from .profiles import ProfileBuilder, ProfileError, age_on
 from .redact import redact_mapping
+from .session import DEFAULT_ROOT, Session, SessionError, spawn
 from .state import STEPS, Run, TransitionError
 from .stepmap import DEFAULT_MAP_PATH, console
 from .usernames import AVAILABLE, UsernameError, UsernameVault
@@ -171,6 +172,16 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="NAME",
         default="INBOX",
         help="with --mailbox-check, the folder to select (default: INBOX)",
+    )
+    parser.add_argument(
+        "--session-check",
+        metavar="RUN_ID",
+        help="create a fresh run profile, print its paths, then remove it",
+    )
+    parser.add_argument(
+        "--keep-profile",
+        action="store_true",
+        help="with --session-check, keep the profile for inspection (it holds cookies)",
     )
     parser.add_argument(
         "--json",
@@ -481,6 +492,42 @@ def mailbox_check(
     return EXIT_OK
 
 
+def session_check(
+    run_id: str,
+    *,
+    runs_dir: Path = DEFAULT_ROOT,
+    keep_profile: bool = False,
+    launcher: Any = spawn,
+) -> int:
+    """Create a fresh run profile, show where it is, and remove it again.
+
+    Nothing is launched: this is the directory half of isolation, the half that can be checked
+    before the driver exists.
+    """
+    try:
+        with Session(
+            run_id,
+            root=runs_dir,
+            keep_profile=keep_profile,
+            launcher=launcher,
+        ) as session:
+            print(f"run      {session.run_dir}")
+            print(f"profile  {session.profile}")
+            print(f"empty    {'yes' if not any(session.profile.iterdir()) else 'no'}")
+    except SessionError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except ValueError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    if keep_profile:
+        print("kept     the profile is still there; it holds cookies and history, so delete it")
+    else:
+        print("removed  the profile, and its absence was checked")
+    return EXIT_OK
+
+
 def export_events(
     run: str,
     *,
@@ -693,6 +740,17 @@ def main(argv: list[str] | None = None) -> int:
             user=args.mailbox_user or "",
             folder=args.mailbox_folder,
         )
+
+    if args.session_check:
+        return session_check(
+            args.session_check,
+            runs_dir=Path(args.runs_dir),
+            keep_profile=args.keep_profile,
+        )
+
+    if args.keep_profile:
+        print("--keep-profile only applies to --session-check", file=sys.stderr)
+        return EXIT_USAGE
 
     if args.diagnose:
         return diagnose(args.diagnose, Path(args.runs_dir))

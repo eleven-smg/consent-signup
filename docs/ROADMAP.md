@@ -42,7 +42,7 @@ typing and the operator making every decision.
 - [ ] Single tested source of truth for selectors — #14 (one 15-entry checklist landed, all
   unverified; values are recorded on a live page)
 - [x] Bounded waits replace every sleep — #15
-- [ ] Per-run session isolation — #16
+- [x] Per-run session isolation — #16
 - [x] Account record with a credential reference — #37
 - [x] Password generation and optional pool rotation — #38
 - [x] Profile fields from local sources — #39

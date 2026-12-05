@@ -12,6 +12,16 @@ versions follow [SemVer](https://semver.org/).
   and every third-party action is pinned to a commit SHA with the tag in a comment (#13).
 - `.github/dependabot.yml`: one grouped weekly pull request for Python and one for the
   actions, so the pins do not rot (#13).
+- `consent_signup.session`: one run, one profile, one process. `Session` creates
+  `.runs/<run_id>/profile` empty, refuses to reuse a directory that holds a profile
+  (`E-SESSION-EXISTS`), records the process it launched and stops only that one
+  (`E-SESSION-BUSY` for a second live launch), and tears down on exit, exception and
+  Ctrl-C through one context manager. `reset()` checks the profile is gone (#16).
+- `consent-signup --session-check RUN_ID [--keep-profile]` proves the directory half on
+  the operator's machine and gives the debugging switch a home; a kept profile holds live
+  session cookies, which `docs/PRIVACY.md` now states (#16).
+- A test fails on `taskkill`, `pkill` or `killall` anywhere in `src/`, with a planted kill
+  proving the scan works (#16).
 - `consent-signup --mailbox-check HOST --mailbox-user ADDRESS` proves the app password, the
   host, TLS and the read-only selection in one step, prints counts only, and exits `3`
   with `E-MAILBOX-AUTH` or `E-MAILBOX-DOWN` instead of retrying (#21).
