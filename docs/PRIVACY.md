@@ -9,16 +9,22 @@ telemetry, no analytics and no account with this project.
 | --- | --- | --- |
 | Run checkpoints (state, step, history) | `.runs/<run_id>/checkpoint.json` | until the operator deletes the run |
 | Connection details for a mailbox (host, port, username) | local vault | until revoked |
-| Mailbox password or app password | OS keyring, key `consent-signup/<address>` | until revoked |
+| Mailbox app password | OS keyring, key `consent-signup/mailbox` | until revoked |
 | CAPTCHA solver API key (only if `captcha.solve = auto`) | OS keyring, key `consent-signup/captcha` | until revoked |
 | Account record (platform, username, alias, status, health, stage) | `data/accounts.jsonl` | until the operator deletes it |
 | Password for a created account | OS keyring, key `consent-signup/accounts/<id>/password` | until revoked |
 | Email queue and its history | `data/emails.txt`, `data/emails.state.json` | until the operator deletes them |
 | Password pool and its assignment history | `data/passwords.txt`, `data/passwords.state.json` | until the operator deletes them |
 | Redacted JSONL event log | `.runs/<run_id>/events.jsonl` | until the operator deletes the run |
+| Browser profile: cookies, cache, history, local storage | `.runs/<run_id>/profile` | deleted on reset and on exit, unless `--keep-profile` |
 
 Nothing is written outside the working directory except the keyring entry. A run directory is
-created with the owner's permissions and contains no HTML dumps, screenshots or session storage.
+created with the owner's permissions and contains no HTML dumps and no screenshots.
+
+The profile is the one place a cookie lives, and it is per run: `.runs/<run_id>/profile` is
+created empty, used by that run only, and removed on reset and on exit. The removal is checked,
+not assumed. `--keep-profile` keeps it for debugging, and then deleting it is the operator's job;
+a kept profile holds live session cookies for every account that run touched.
 
 `data/accounts.jsonl` is personal data: it names accounts and the addresses they used. It is
 append-only, owner-only, and never contains a password or a TOTP secret — only a keyring reference
@@ -35,7 +41,9 @@ missing, is in [THREAT-MODEL.md](THREAT-MODEL.md).
 - A password or TOTP secret inside a checkpoint, event log, account record, CSV export or the email
   queue. Passwords live only in the OS keyring, addressable by `password_ref`.
 - OTPs, after the step completes.
-- Cookies, `auth_token`, `ct0`, `kdt`, session storage, or browser profiles.
+- Cookies, `auth_token`, `ct0`, `kdt` or session storage **outside** `.runs/<run_id>/profile`,
+  and any copy of a profile in a checkpoint, an event log, a diagnostics bundle, a CSV export or
+  a commit.
 - CAPTCHA tokens or solver API keys.
 - Any copy of a message body beyond the extracted code.
 

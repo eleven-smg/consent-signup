@@ -24,6 +24,7 @@ tool prints. Exit code `3` means the tool refused on purpose; it is not a crash.
 | `E-BROWSER-NO-DRIVER` | `drive` was called; the live browser layer is not built | `consent-browser drive` | exit `3`, #6/#14 named | verified |
 | `E-BROWSER-SELECTOR` | a step still has an unset or unverified selector | `consent-browser steps --require-ready` | the map, then the step and selector names, exit `3` | verified |
 | `E-BROWSER-UNKNOWN` | a page matched no known marker | `consent-browser classify page.json` | exit `3`, "operator must look" | verified |
+| `E-SESSION-EXISTS` | a run id already has a profile with something in it | `consent-signup --session-check <run_id>` | exit `3`, the profile path, and no deletion | verified |
 | `E-BROWSER-SCRIPT` | the rehearsal script is not readable JSON or is malformed | `consent-browser rehearse <file>` | exit `2`, the observation named | verified |
 | `pip install` or `git` hangs with the tunnel on | `HTTP(S)_PROXY` points at a local port that is not listening | print the proxy variables (below) | the local port, then `NO_PROXY` for the host | verified |
 | `playwright install` missing or the wrong browser build | the `[browser]` extra is not installed, or the browser build was removed | `python -m playwright install --dry-run` | the browser list with install locations, exit `0`, no download | verified |
@@ -170,6 +171,21 @@ $ echo $LASTEXITCODE
 
 Neither message contains the address, the password or a code. The app-password click path is in
 [MAILBOX.md](MAILBOX.md).
+
+### A run id that already has a profile
+
+```console
+$ consent-signup --session-check demo
+E-SESSION-EXISTS: .runs/demo/profile already holds a browser profile; finish or reset that run
+first, or start a new run id
+$ echo $LASTEXITCODE
+3
+```
+
+The refusal is the feature: reusing a profile is how one account's cookies reach the next account's
+session. The command leaves the directory exactly as it found it. Finish the old run, or use a new
+run id; delete the directory by hand only when you have read what is in it. See
+[SESSION.md](SESSION.md).
 
 ### Pending rows
 

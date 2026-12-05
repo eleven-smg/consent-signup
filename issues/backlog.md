@@ -624,11 +624,11 @@ A wait that cannot fail is a hang with extra steps. If you cannot name the condi
 
 ## Acceptance criteria
 
-- [ ] Two sequential runs cannot see each other's cookies (test)
+- [x] Two sequential runs cannot see each other's cookies (test)
 - [ ] Killing the run leaves no orphan browser process (test, Windows and POSIX)
-- [ ] No `taskkill`, `pkill` or `killall` anywhere in the tree
-- [ ] Profile directory is removed on reset and its absence is asserted
-- [ ] `PRIVACY.md` describes exactly what a profile directory contains
+- [x] No `taskkill`, `pkill` or `killall` anywhere in the tree
+- [x] Profile directory is removed on reset and its absence is asserted
+- [x] `PRIVACY.md` describes exactly what a profile directory contains
 
 ## Hints
 
