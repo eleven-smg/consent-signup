@@ -216,7 +216,7 @@ def test_a_plain_text_message_yields_a_code() -> None:
     box = mailbox(fake, clock)
     codes = box.codes_since(since(clock))
     assert len(codes) == 1
-    assert codes[0].consume() == "123456"
+    assert codes[0].consume(now=clock.now()) == "123456"
     assert codes[0].source == "imap:INBOX"
     assert codes[0].expires_at - codes[0].received_at == timedelta(minutes=10)
 
@@ -225,7 +225,7 @@ def test_an_html_message_yields_a_code() -> None:
     clock = FakeClock()
     fake = FakeImap([message(1, body="<p>Code: <b>445566</b></p>", content_type="text/html")])
     box = mailbox(fake, clock)
-    assert [code.consume() for code in box.codes_since(since(clock))] == ["445566"]
+    assert [code.consume(now=clock.now()) for code in box.codes_since(since(clock))] == ["445566"]
 
 
 def test_a_message_without_a_code_yields_nothing() -> None:
@@ -263,7 +263,7 @@ def test_a_non_utf8_body_is_decoded() -> None:
     clock = FakeClock()
     fake = FakeImap([message(1, body="Bonjour, votre code est 778812.", charset="latin-1")])
     box = mailbox(fake, clock)
-    assert [code.consume() for code in box.codes_since(since(clock))] == ["778812"]
+    assert [code.consume(now=clock.now()) for code in box.codes_since(since(clock))] == ["778812"]
 
 
 def test_the_body_never_reaches_a_log_sink(caplog: pytest.LogCaptureFixture) -> None:
@@ -286,7 +286,7 @@ def test_waiting_returns_a_fresh_code_without_sleeping() -> None:
     fake = FakeImap([message(1)])
     box = mailbox(fake, clock)
     code = box.wait_for_code(since(clock), timeout=10, interval=2, attempts=5)
-    assert code.consume() == "123456"
+    assert code.consume(now=clock.now()) == "123456"
     assert clock.sleeps == []
 
 
@@ -318,7 +318,7 @@ def test_a_code_is_matched_to_the_exact_alias_that_received_it() -> None:
     fake = FakeImap([message(1, to="devine+x01@gmail.com")])
     box = mailbox(fake, clock)
     found = box.codes_since(since(clock), recipient="devine+x01@gmail.com")
-    assert [code.consume() for code in found] == ["123456"]
+    assert [code.consume(now=clock.now()) for code in found] == ["123456"]
 
     other = box.codes_since(since(clock), recipient="devine+x02@gmail.com")
     assert list(other) == []
@@ -350,7 +350,7 @@ def test_a_generated_alias_is_readable_by_the_same_inbox() -> None:
     fake = FakeImap([message(1, to=alias, body="Your verification code is 556677.")])
     box = mailbox(fake, clock)
     found = box.codes_since(since(clock), recipient=alias)
-    assert [code.consume() for code in found] == ["556677"]
+    assert [code.consume(now=clock.now()) for code in found] == ["556677"]
 
 
 def test_two_aliases_in_one_inbox_do_not_share_a_code() -> None:
@@ -364,8 +364,8 @@ def test_two_aliases_in_one_inbox_do_not_share_a_code() -> None:
     box = mailbox(fake, clock)
     first = box.codes_since(since(clock), recipient="devine+x01@gmail.com")
     second = box.codes_since(since(clock), recipient="devine+x02@gmail.com")
-    assert [code.consume() for code in first] == ["111111"]
-    assert [code.consume() for code in second] == ["222222"]
+    assert [code.consume(now=clock.now()) for code in first] == ["111111"]
+    assert [code.consume(now=clock.now()) for code in second] == ["222222"]
 
 
 # ---------------------------------------------------------------- the pre-flight check
