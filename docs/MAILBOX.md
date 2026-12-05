@@ -17,8 +17,8 @@ that consumes the code is part of the browser layer
 | Method | What it does |
 | --- | --- |
 | `connect()` | Open TLS, log in, select the folder **read-only** |
-| `codes_since(since, sender=None)` | Every code in messages at or after `since`, newest last |
-| `wait_for_code(since, sender=None, timeout=, interval=, attempts=)` | Poll until a fresh code arrives, or raise the typed error |
+| `codes_since(since, sender=None, recipient=None)` | Every code in messages at or after `since`, newest last |
+| `wait_for_code(since, sender=None, recipient=None, timeout=, interval=, attempts=)` | Poll until a fresh code arrives, or raise the typed error |
 | `close()` | Close and log out; safe to call twice |
 
 `Mailbox` is a protocol, so the rest of the code never imports `imaplib` and a test never opens a
@@ -61,6 +61,23 @@ Gmail refuses your normal account password over IMAP. It wants an **app password
 5. Store it in the OS keyring, not in a text file. The error message says "use an app password"
    because that is the single most common setup problem.
 
+## Matching the alias
+
+One Gmail inbox receives every spelling: `devine@gmail.com`, `devine+x01@gmail.com` and
+`d.e.v.in.e@gmail.com`. The `To:` header keeps the spelling the site used, so `recipient=` matches on
+the **exact address**, lowercased:
+
+```python
+code = box.wait_for_code(step_started_at, sender="noreply@x.com", recipient="devine+x01@gmail.com")
+```
+
+Exact spelling, not the delivery identity, is the point: `devine+x01@` and `devine+x02@` share one
+inbox, and matching by identity would hand the first code to whichever account asked first. `To:`,
+`Cc:`, `Delivered-To:` and `X-Original-To:` are all read, and the match is case-insensitive.
+
+If a site rewrites the recipient header, leave `recipient` out and match on `sender` and `since`
+instead. The reader never guesses.
+
 ## Bounds and codes
 
 The wait is the one from [OTP.md](OTP.md): interval, total timeout and attempt count, all enforced,
@@ -89,8 +106,6 @@ neither is logged, and a test asserts that a body string cannot reach a log sink
 
 ## What is not built yet
 
-- Matching a code to the exact plus-alias or dot-streak that received it (#27). The reader already
-  works on one inbox; the `To:` header is where the alias is preserved.
 - Filling the form and handling the site's rejection of a code (#6, #14).
 
 ## How it is tested

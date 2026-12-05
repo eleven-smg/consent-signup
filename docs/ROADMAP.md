@@ -35,7 +35,7 @@ typing and the operator making every decision.
 - [ ] CAPTCHA solving extension, saved toggle until switched off — #33
 - [ ] One browser identity per account — #34
 - [x] Email vault: pre-provisioned addresses consumed in order — #26
-- [ ] Gmail alias-aware OTP reader on one inbox — #27
+- [x] Gmail alias-aware OTP reader on one inbox — #27
 - [ ] Plus-alias / dot-streak generation wired into a run — #28 (generator and vault hand-off landed)
 - [x] Username vault with taken-name skipping — #29
 - [x] Username generation from a base name — #30

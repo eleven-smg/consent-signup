@@ -79,6 +79,7 @@ def message(
     number: int,
     *,
     sender: str = "noreply@x.com",
+    to: str = "someone@example.com",
     subject: str = "Your code",
     body: str = "Your verification code is 123456.",
     date: str = START,
@@ -87,7 +88,7 @@ def message(
 ) -> tuple[int, bytes]:
     raw = (
         f"From: {sender}\r\n"
-        "To: someone@example.com\r\n"
+        f"To: {to}\r\n"
         f"Subject: {subject}\r\n"
         f"Date: {date}\r\n"
         "MIME-Version: 1.0\r\n"
@@ -306,3 +307,61 @@ def test_the_subject_wins_over_an_older_code_in_the_body() -> None:
 def test_every_mailbox_code_exists_in_the_taxonomy() -> None:
     assert lookup("E-MAILBOX-AUTH").code == "E-MAILBOX-AUTH"
     assert lookup("E-MAILBOX-DOWN").code == "E-MAILBOX-DOWN"
+
+
+# ---------------------------------------------------------------- alias matching
+
+
+def test_a_code_is_matched_to_the_exact_alias_that_received_it() -> None:
+    clock = FakeClock()
+    fake = FakeImap([message(1, to="devine+x01@gmail.com")])
+    box = mailbox(fake, clock)
+    found = box.codes_since(since(clock), recipient="devine+x01@gmail.com")
+    assert [code.consume() for code in found] == ["123456"]
+
+    other = box.codes_since(since(clock), recipient="devine+x02@gmail.com")
+    assert list(other) == []
+
+
+def test_a_dot_streak_matches_its_exact_spelling_only() -> None:
+    clock = FakeClock()
+    fake = FakeImap([message(1, to="d.e.v.in.e@gmail.com")])
+    box = mailbox(fake, clock)
+    assert list(box.codes_since(since(clock), recipient="d.e.v.in.e@gmail.com"))
+    assert list(box.codes_since(since(clock), recipient="devine@gmail.com")) == []
+
+
+def test_alias_matching_is_case_insensitive() -> None:
+    clock = FakeClock()
+    fake = FakeImap([message(1, to="Devine+X01@Gmail.com")])
+    box = mailbox(fake, clock)
+    assert list(box.codes_since(since(clock), recipient="devine+x01@gmail.com"))
+
+
+def test_a_generated_alias_is_readable_by_the_same_inbox() -> None:
+    from consent_signup.aliases import AliasGenerator
+
+    alias = AliasGenerator("devine@gmail.com", seed=7).next_alias()
+    assert alias is not None
+    assert alias != "devine@gmail.com"
+
+    clock = FakeClock()
+    fake = FakeImap([message(1, to=alias, body="Your verification code is 556677.")])
+    box = mailbox(fake, clock)
+    found = box.codes_since(since(clock), recipient=alias)
+    assert [code.consume() for code in found] == ["556677"]
+
+
+def test_two_aliases_in_one_inbox_do_not_share_a_code() -> None:
+    clock = FakeClock()
+    fake = FakeImap(
+        [
+            message(1, to="devine+x01@gmail.com", body="Your code is 111111."),
+            message(2, to="devine+x02@gmail.com", body="Your code is 222222."),
+        ]
+    )
+    box = mailbox(fake, clock)
+    first = box.codes_since(since(clock), recipient="devine+x01@gmail.com")
+    second = box.codes_since(since(clock), recipient="devine+x02@gmail.com")
+    assert [code.consume() for code in first] == ["111111"]
+    assert [code.consume() for code in second] == ["222222"]
