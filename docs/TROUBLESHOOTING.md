@@ -27,6 +27,8 @@ tool prints. Exit code `3` means the tool refused on purpose; it is not a crash.
 | `E-SESSION-EXISTS` | a run id already has a profile with something in it | `consent-signup --session-check <run_id>` | exit `3`, the profile path, and no deletion | verified |
 | `E-CONCURRENCY-PROXIES` | more workers were asked for than there are live proxies | `consent-signup --worker-plan <workers> --proxy-count <n>` | exit `3`, both numbers named | verified |
 | `E-CONCURRENCY-MEMORY` | the worker count would exceed free memory minus the 25% reserve | same command with `--available-mb <n>` | exit `3`, the estimate, free memory and largest safe count | verified |
+| `E-EMAIL-IN-USE` | three addresses in a row were already registered | `pytest tests/test_signup_email.py -k three_collisions` | `1 passed`; the step paused with a masked list | verified (test; no CLI surface yet) |
+| `E-VAULT-EXHAUSTED` | the email queue has no usable address left | `pytest tests/test_signup_email.py -k empty_vault` | `1 passed`; a typed refusal, not a crash | verified (test; no CLI surface yet) |
 | `E-BROWSER-SCRIPT` | the rehearsal script is not readable JSON or is malformed | `consent-browser rehearse <file>` | exit `2`, the observation named | verified |
 | `pip install` or `git` hangs with the tunnel on | `HTTP(S)_PROXY` points at a local port that is not listening | print the proxy variables (below) | the local port, then `NO_PROXY` for the host | verified |
 | `playwright install` missing or the wrong browser build | the `[browser]` extra is not installed, or the browser build was removed | `python -m playwright install --dry-run` | the browser list with install locations, exit `0`, no download | verified |
@@ -209,6 +211,19 @@ The egress refusal comes first because it is the cheaper fix. `--allow-memory-ri
 reserve only after the word `risk` is typed, and it still refuses above the memory that is actually
 free: a reserve is a choice, free RAM is a fact. Neither message contains a proxy address or a
 credential. See [CONCURRENCY.md](CONCURRENCY.md).
+
+### Every address was already registered
+
+```console
+$ pytest tests/test_signup_email.py -k three_collisions
+1 passed, 22 deselected
+```
+
+The email step is a library contract today, so the reproduction is a test rather than a command.
+Three collisions (the default bound) mark each address `failed` with reason `registered` and pause
+with `E-EMAIL-IN-USE`; the message lists the addresses masked, never in full. The step never probes
+a password-reset or account-existence endpoint, and a test asserts that the only page it opens is the
+signup form. See [VAULTS.md](VAULTS.md#an-already-registered-address).
 
 ### Pending rows
 

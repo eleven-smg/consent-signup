@@ -117,11 +117,14 @@ transitions: idle -> running
   ([docs/MAILBOX.md](docs/MAILBOX.md)).
 - `consent_signup.session` — one run, one profile directory, one process, torn down on every path,
   with a test that fails on a system-wide kill ([docs/SESSION.md](docs/SESSION.md)).
+- `consent_signup.signup_email` — a registered address costs one address, not one run: the
+  email step marks it `failed` with reason `registered`, reserves the next one and pauses
+  after three collisions ([docs/VAULTS.md](docs/VAULTS.md)).
 - `consent_signup.concurrency` — parallel workers off by default, bounded by live proxies and
   by measured free memory instead of a fixed cap, with the arithmetic printed before
   anything starts ([docs/CONCURRENCY.md](docs/CONCURRENCY.md)).
 
-558 tests, no network, no browser: `pytest -q`.
+581 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

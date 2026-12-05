@@ -53,6 +53,7 @@ record them on a live page before driving (#14)
 | `challenge` | "verify you are human", "unusual activity", "captcha" | yes |
 | `checkpoint` | "verify your identity", "enter your phone number to continue" | yes |
 | `rate-limited` | "too many requests", "try again later" | yes |
+| `email-in-use` | "this email is already in use", "already registered" | no |
 | `verify-code` | "enter the code", "check your email" | no |
 | `signup-form` | "create your account", "phone, email, or username" | no |
 | `profile-form` | "edit profile", "add your bio" | no |

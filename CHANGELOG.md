@@ -12,6 +12,16 @@ versions follow [SemVer](https://semver.org/).
   and every third-party action is pinned to a commit SHA with the tag in a comment (#13).
 - `.github/dependabot.yml`: one grouped weekly pull request for Python and one for the
   actions, so the pins do not rot (#13).
+- `consent_signup.signup_email`: the email step rotates on a registered address. The
+  classifier names `email-in-use`; the address is marked `failed` with reason
+  `registered`, the next one is reserved and submitted inside the same step, and three
+  collisions (configurable) pause with `E-EMAIL-IN-USE` and a masked list. An address on
+  a confirmed account is marked `used` and never submitted. No reset or existence probe
+  exists (#42).
+- `consent_signup.vault.Entry.reason`: a failed email records why, and the reason
+  survives a reload (#42).
+- `consent_signup.redact.mask_address`: one mask helper, used by the CLI and the email
+  step.
 - `consent_signup.concurrency`: the worker switch (`enabled` false, `workers` 1, no
   numeric ceiling), an egress bound of one worker per live proxy
   (`E-CONCURRENCY-PROXIES`), and a memory guard against a conservative 1200 MB per

@@ -51,7 +51,11 @@ de.vine+x02@gmail.com
 | `available` | untouched, next in line | no |
 | `reserved` | claimed by a run, with `reserved_until` | until the reservation expires |
 | `used` | an account exists with this address | yes |
-| `failed` | the site rejected it, or the run gave up | yes |
+| `failed` | the site rejected it, or the run gave up; `reason` says which | yes |
+
+A failed email carries a `reason` when the tool knows one. Today the only reason is
+`registered`: the platform said the address was already in use, so the email step marked
+it and moved to the next address (#42). See [An already-registered address](#an-already-registered-address).
 
 A reservation lasts 10 minutes (`reserve_ttl`). If a run is killed mid-signup, the address returns
 to the queue after the expiry instead of being burned forever.
@@ -67,6 +71,28 @@ share a mailbox; doing that would allow exactly one account per Gmail.
 
 `aliases.GmailAddress.identity` still exists, because matching an incoming message to the address
 that was used needs the delivery identity, not the spelling. That is the only place it belongs.
+
+### An already-registered address
+
+The signup form is the only oracle. The tool never probes a password-reset or
+account-existence endpoint: that is enumeration, it is noisy, and it looks like an attack.
+It submits an address to the signup form, reads the page state, and acts on that.
+
+| Outcome | What happens |
+| --- | --- |
+| `email-in-use` | the address is marked `failed` with reason `registered`, and the next address is reserved and submitted **inside the same step** |
+| any other state | the reserved address is handed back to the step layer; the caller decides what it means |
+| no usable address left | `E-VAULT-EXHAUSTED`, pause; add addresses or let the alias generator fill the queue |
+| bound reached | `E-EMAIL-IN-USE`, pause with a masked list of the addresses tried |
+
+`email.max_address_attempts` defaults to **3**. Three collisions mean the queue is
+unhealthy, so the step pauses instead of spending the whole vault. The count is a
+constructor argument today (`EmailStep(vault, max_attempts=3)`) and becomes a config key
+with the run config layer.
+
+An address already attached to a confirmed account is never submitted again: the step
+marks it `used` with that account id and picks the next one. Both `email` and `alias_used`
+on the account record count.
 
 ### When the list runs out
 

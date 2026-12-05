@@ -16,6 +16,18 @@ from typing import Any
 #: Replacement token. A single token, so redaction is idempotent.
 MASK = "[redacted]"
 
+
+def mask_address(address: str) -> str:
+    """Keep the first character and the domain, mask the rest of the local part.
+
+    Enough for an operator to recognise which address a run used; not enough to reconstruct it
+    from a screenshot or a pasted report.
+    """
+    local, _, domain = address.partition("@")
+    head = local[:1] or "x"
+    return f"{head}{'*' * max(len(local) - 1, 1)}@{domain}"
+
+
 _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     # Authorization headers, in any casing, with any scheme.
     (
