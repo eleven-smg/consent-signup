@@ -51,6 +51,17 @@ A message never contains an address, a code, a password or a token.
 | `E-SESSION-LOST` | the step, the code and the last page state; never the page text |
 | `E-VAULT-LOCKED` | the step, the code and the store name; never a stored value |
 
+## Timeouts
+
+Every wait declares what it waits for, how long, and how often. A wait with no bound is a
+hang, not a wait.
+
+| Code | Waiting for | Bound | Why this number |
+| --- | --- | --- | --- |
+| `E-OTP-TIMEOUT` | a verification code to arrive | 120 s and 60 looks | the first look is immediate; a code usually lands in seconds, and two minutes is long enough to cover a slow provider without holding the run |
+| `E-MAILBOX-DOWN` | the mailbox to accept a connection | 20 s | a dead host must fail and say so, not hang the run on a socket |
+| `E-SESSION-LOST` | a page to load or reload, and a field to appear | declared per step | the caller must pass a timeout and a reason; a wait that cannot name its end condition is not yet understood |
+
 ## The rules behind the table
 
 - **One code, one state.** A code that could end in two states is two codes.
@@ -58,6 +69,8 @@ A message never contains an address, a code, a password or a token.
 - **A selector that moved is not retried.** `E-SELECTOR-MOVED` means a human looks,
   and the field list is updated before the next run.
 - **A code is never logged.** Only the fact that one arrived, and how late.
+- **A wait has a number.** `wait_until` requires a timeout and a reason; there is no
+  default of forever, and a bare sleep in `src/` fails a test.
 - **Retry is a decision, not a loop.** Each row says exactly when a retry is allowed.
 
 ## Using a code

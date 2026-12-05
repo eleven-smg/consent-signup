@@ -251,6 +251,16 @@ enforce it. `consent-signup --failures` prints the table, and the step map accep
 `stuck E-CHALLENGE-PRESENT`. Regenerate the page with `python tools/failures.py render`. See
 `docs/FAILURES.md`.
 
+## Bounded waits
+
+`consent_signup.wait.wait_until(predicate, timeout=..., reason=..., poll=..., clock=...,
+on_timeout=..., code=...)` checks immediately, then polls until the predicate returns something
+truthy or raises `WaitTimeout` carrying the taxonomy code, the reason and the recovery sentence. The
+deadline is on the monotonic clock, so a wall-clock change cannot move it. There is no default of
+"forever": a missing timeout, a missing reason or a non-positive poll is a `ValueError`. A test
+walks `src/` and fails on a bare `sleep(` outside `consent_signup.clock`, and a planted sleep proves
+the scan works. The timeouts in use today are listed under **Timeouts** in `docs/FAILURES.md`.
+
 ## Redaction
 
 Every log sink is filtered, and the filter is tested against the shapes that matter: email
@@ -582,9 +592,9 @@ See `docs/BROWSER.md`.
 
 ## Repository plumbing
 
-- **Tests:** 479 collected, 477 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 492 collected, 490 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 40 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 41 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -592,7 +602,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-477 passed, 2 skipped
+490 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -606,7 +616,7 @@ so.
 
 | Area | Issue |
 | --- | --- |
-| Browser automation, step map UI, take-over | #6, #8, #14, #15, #16 |
+| Browser automation, step map UI, take-over | #6, #8, #14, #16 |
 | Proxy or VPN egress per account | #25 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
