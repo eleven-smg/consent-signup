@@ -199,6 +199,14 @@ Rows are derived from `Run` (done, active, waiting, skipped, stuck), never kept 
 `quit` and end-of-input pause a live run and write the checkpoint, so closing the terminal never
 kills a run silently. See `docs/STEPMAP.md`.
 
+## Credential store
+
+Secrets live in the OS keyring, and an account record keeps only a reference
+(`consent-signup/accounts/<id>/password`). The backend is named and checked before it is used, so a
+`keyrings.alt` plaintext fallback is refused with `E-VAULT-PLAINTEXT` instead of silently writing a
+password to a file. No keyring means no run: `E-VAULT-NO-KEYRING`. There is no second copy on disk
+and no field in a checkpoint that can hold a secret. See `docs/VAULT.md` and ADR-0006.
+
 ## Consent gate
 
 One operator action authorises one move on one step of one run. The action is a random token issued
@@ -551,7 +559,7 @@ See `docs/BROWSER.md`.
 
 ## Repository plumbing
 
-- **Tests:** 424 collected, 422 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 426 collected, 424 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
 - **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 37 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
@@ -561,7 +569,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-422 passed, 2 skipped
+424 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -596,6 +604,7 @@ and `docs/STEPMAP.md`.
 - `SPEC.md` — the step map, consent gates, CAPTCHA policy, checkpoints.
 - `docs/SAFETY.md` — the hard limits and what is permanently out of scope.
 - `docs/VAULTS.md` — the email queue, the password pool and both alias levers.
+- `docs/VAULT.md` — the credential store: the OS keyring, the plaintext trap and revocation.
 - `docs/ACCOUNTS.md` - the account record, its schema and the export flags.
 - `docs/XRAY.md` - the read-only research boundary, the store and a real report.
 - `docs/WARMUP.md` - the warm-up ceilings, curves and a real plan.

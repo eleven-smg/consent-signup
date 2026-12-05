@@ -7,6 +7,12 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- `consent_signup.passwords`: the keyring backend is named and checked, so a plaintext
+  `keyrings.alt` fallback is refused with `E-VAULT-PLAINTEXT` instead of writing a
+  password to a file; `backend_name()` and `is_plaintext_backend()` are public and
+  tested (#4).
+- `docs/VAULT.md` and ADR-0006: the backend order, the record layout, the locked, missing
+  and shared cases, and how to prove a record is gone.
 - `consent_signup.consent`: the consent gate. A random token bound to one run, one step
   and one kind of move, issued when the prompt appears, valid for 120 seconds and spent
   on first use. A replay, a stale action, a foreign action and an action given before

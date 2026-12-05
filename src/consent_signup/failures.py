@@ -124,6 +124,15 @@ FAILURES: tuple[Failure, ...] = (
         log="the step, the code and whether the window had focus",
     ),
     Failure(
+        code="E-VAULT-PLAINTEXT",
+        meaning="the credential store would save secrets unencrypted",
+        message="The credential store would save secrets without encryption.",
+        state=RunState.PAUSED,
+        retry="after a real credential store is installed",
+        recovery="Install a system credential store, or set one up, then resume.",
+        log="the step, the code and the backend name; never a stored value",
+    ),
+    Failure(
         code="E-CHALLENGE-PRESENT",
         meaning="a human challenge is blocking the step",
         message="The site is asking for a human check.",

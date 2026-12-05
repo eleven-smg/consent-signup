@@ -237,3 +237,54 @@ def test_export_state_is_json_with_indices_only(tmp_path: Path) -> None:
     assert isinstance(state["order"], list)
     assert all(isinstance(index, int) for index in state["order"])
     assert "alpha" not in json.dumps(state)
+
+
+class _PlaintextBackend:
+    """What ``keyring`` hands back when ``keyrings.alt`` is installed and nothing better is."""
+
+    def get_password(self, service: str, username: str) -> str | None:  # pragma: no cover
+        return None
+
+    def set_password(self, service: str, username: str, value: str) -> None:
+        pass
+
+
+_PlaintextBackend.__module__ = "keyrings.alt.file"
+_PlaintextBackend.__qualname__ = "PlaintextKeyring"
+
+
+class _RealBackend:
+    def get_password(self, service: str, username: str) -> str | None:  # pragma: no cover
+        return None
+
+    def set_password(self, service: str, username: str, value: str) -> None:
+        pass
+
+
+_RealBackend.__module__ = "keyring.backends"
+_RealBackend.__qualname__ = "SecretService"
+
+
+def test_a_plaintext_backend_is_named_and_refused() -> None:
+    from consent_signup.passwords import backend_name, is_plaintext_backend
+
+    assert backend_name(_PlaintextBackend()) == "keyrings.alt.file.PlaintextKeyring"
+    assert is_plaintext_backend(_PlaintextBackend()) is True
+    assert is_plaintext_backend(_RealBackend()) is False
+
+
+def test_keyring_store_refuses_the_plaintext_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
+    import consent_signup.passwords as module
+
+    class FakeKeyring:
+        @staticmethod
+        def get_keyring() -> object:
+            return _PlaintextBackend()
+
+    monkeypatch.setattr(module.importlib, "import_module", lambda name: FakeKeyring)
+
+    with pytest.raises(VaultUnavailable) as exc:
+        module.KeyringStore()
+
+    assert exc.value.code == module.E_VAULT_PLAINTEXT
+    assert "unencrypted" in str(exc.value)

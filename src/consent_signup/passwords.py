@@ -38,6 +38,31 @@ E_PASSWORD_POOL_EMPTY = "E-PASSWORD-POOL-EMPTY"
 E_PASSWORD_POLICY = "E-PASSWORD-POLICY"
 E_VAULT_NO_KEYRING = "E-VAULT-NO-KEYRING"
 E_VAULT_NO_PASSWORD = "E-VAULT-NO-PASSWORD"
+E_VAULT_PLAINTEXT = "E-VAULT-PLAINTEXT"
+
+#: Backends that store the secret in a file with no encryption, or store nothing at all.
+#: ``keyring`` falls back to these on some systems without saying so, so the backend name is
+#: checked instead of trusting the library default.
+PLAINTEXT_BACKENDS: frozenset[str] = frozenset(
+    {
+        "keyring.backends.fail.Keyring",
+        "keyring.backends.null.Keyring",
+        "keyrings.alt.file.PlaintextKeyring",
+    }
+)
+
+
+def backend_name(backend: Any) -> str:
+    """``module.ClassName`` for a keyring backend, without importing keyring."""
+    kind = type(backend)
+    return f"{kind.__module__}.{kind.__qualname__}"
+
+
+def is_plaintext_backend(backend: Any) -> bool:
+    """True when the backend would write the secret unencrypted, or cannot store it at all."""
+    name = backend_name(backend)
+    return name in PLAINTEXT_BACKENDS or "plaintext" in name.lower()
+
 
 # No O/0, I/l/1, quotes or backslashes: a password that cannot be read aloud or typed twice is a
 # password the operator will write on a sticky note.
@@ -369,13 +394,19 @@ class KeyringStore:
         except Exception as exc:  # noqa: BLE001 - any import failure means no backend
             raise VaultUnavailable(
                 "no keyring backend; install it with: pip install -e '.[secrets]' "
-                "(see docs/VAULTS.md)",
+                "(see docs/VAULT.md)",
                 code=E_VAULT_NO_KEYRING,
             ) from exc
         if backend is None:
             raise VaultUnavailable(
-                "keyring found no usable backend; see docs/VAULTS.md",
+                "keyring found no usable backend; see docs/VAULT.md",
                 code=E_VAULT_NO_KEYRING,
+            )
+        if is_plaintext_backend(backend):
+            raise VaultUnavailable(
+                f"the keyring backend {backend_name(backend)} would store the secret "
+                "unencrypted; install a real store (see docs/VAULT.md)",
+                code=E_VAULT_PLAINTEXT,
             )
 
     def set_password(self, account_id: str, password: str) -> str:
@@ -384,7 +415,7 @@ class KeyringStore:
             self._module.set_password(SERVICE, ref.removeprefix(f"{SERVICE}/"), password)
         except Exception as exc:  # noqa: BLE001 - the backend raises its own types
             raise VaultUnavailable(
-                f"keyring refused the write for {account_id}; see docs/VAULTS.md",
+                f"keyring refused the write for {account_id}; see docs/VAULT.md",
                 code=E_VAULT_NO_KEYRING,
             ) from exc
         return ref
@@ -395,7 +426,7 @@ class KeyringStore:
             value = self._module.get_password(SERVICE, ref.removeprefix(f"{SERVICE}/"))
         except Exception as exc:  # noqa: BLE001
             raise VaultUnavailable(
-                f"keyring could not read {account_id}; see docs/VAULTS.md",
+                f"keyring could not read {account_id}; see docs/VAULT.md",
                 code=E_VAULT_NO_KEYRING,
             ) from exc
         if not value:

@@ -171,8 +171,9 @@ The state file records round order, position and per-entry use counts — **neve
 value goes to the OS keyring at `consent-signup/accounts/<account_id>/password`; the account record
 stores only the reference and the source (`generated`, `pool:<index>`, `pool-reused:<index>`).
 
-No keyring backend means the tool refuses to start with `E-VAULT-NO-KEYRING`. There is no
-unencrypted fallback file.
+No keyring backend means the tool refuses to start with `E-VAULT-NO-KEYRING`, and a backend
+that would write plaintext is refused with `E-VAULT-PLAINTEXT`. There is no unencrypted
+fallback file. The store itself is described in [VAULT.md](VAULT.md).
 
 ## TOTP vault (optional 2FA)
 
