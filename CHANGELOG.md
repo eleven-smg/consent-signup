@@ -75,6 +75,11 @@ versions follow [SemVer](https://semver.org/).
   at a take-over, resumes when the page is cleared and refuses to retry through a repeated
   challenge. `drive` refuses until #6/#14 (#6, #14).
 - `docs/BROWSER.md`: the state table, the take-over rule, the rehearsal format and a real walk.
+- `consent_signup.stepmap`: `consent-signup --map`, a terminal control surface over `Run`. Rows are
+  derived from `STEPS` and `Run.completed`, never a second copy. `takeover`, `handback` (same step)
+  and `continue` (next step) are distinct; `skip`, `enter <step>` and `stuck [reason]` are recorded
+  in the checkpoint history; `quit` and end-of-input pause and save. 18 tests (#6).
+- `docs/STEPMAP.md`: the commands, the row states, the take-over rules and a real transcript.
 - `docs/WARMUP.md`: the ceilings, curves, flags, a real seven-day table and the runner split (#65).
 - `docs/ACCOUNTS.md`: the account-record schema, folding rule, export flags and deletion steps.
 - `docs/VAULTS.md`: password pool, the three modes, round shuffle, reuse trade-off and keyring keys.

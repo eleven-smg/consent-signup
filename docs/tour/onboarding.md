@@ -372,6 +372,30 @@ selectors: 0 of 15 verified; a live drive is refused until #14 (rehearsal uses n
 Two challenges in a row at the same step stop the walk instead of retrying through it. No browser
 opens at any point. See `docs/BROWSER.md`.
 
+The same take-over rule has a working terminal control surface. One command per line:
+
+```console
+$ consent-signup --map .runs/stepmap.json
+consent-signup step map  run cf30  state idle
+   #  step     status   note
+   1  email    pending
+   2  captcha  pending
+   3  signup   pending
+   4  verify   pending
+   5  profile  pending
+   6  review   pending
+commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [reason], save, map, quit
+started at email
+email done; next captcha
+take over captcha; the run will not move until you continue
+continued past captcha; next signup
+paused at signup; saved .runs/stepmap.json
+```
+
+`handback` returns to the same row; `continue` marks it done and resumes at the next one. `skip`,
+`enter <step>` and `stuck [reason]` are recorded, and `quit` or end-of-input pauses into the
+checkpoint. See `docs/STEPMAP.md`.
+
 ---
 
 ## 17. Sample a public account and read the brief
@@ -441,7 +465,7 @@ does not call a model. See `docs/XRAY.md`.
 $ pytest -q
 ```
 
-Expected: `373 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `391 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -449,7 +473,7 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `85 files already formatted`, `Success: no issues found in 34 source
+Expected: `All checks passed!`, `88 files already formatted`, `Success: no issues found in 35 source
 files`.
 
 ---
@@ -457,7 +481,7 @@ files`.
 ## 19. Clean up
 
 ```console
-$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
+$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
 ```
 
 The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/usernames.txt`, `data/proxies.txt` and
@@ -480,6 +504,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a warm-up budget that cannot exceed its ceilings,
 - a warm-up runner core that resumes without repeating a slot and refuses to overspend,
 - a page state named from what the page says, and a take-over that pauses instead of retrying,
+- a terminal step map where take-over, handback, continue and skip move the run exactly once,
 - a read-only account report and a brief that never calls a model,
 - atomic checkpoints and a redacted reader,
 - redaction at the sink,

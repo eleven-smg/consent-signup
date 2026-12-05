@@ -146,20 +146,58 @@ id is exit code `2`, and nothing is written to a file. A missing keyring is `E-V
 - States: `idle`, `running`, `paused`, `takeover`, `failed`, `done`.
 - Transitions are guarded. `running -> done` skips steps and raises; `paused -> running` requires a
   reason. Illegal moves raise `TransitionError`, they do not silently clamp.
-- `run.advance()` moves to the next step; `run.complete()` when the last one is done.
+- `run.advance()` completes the current step and moves on; advancing past the last step ends the
+  run. `run.skip()` moves on without marking the step done; `run.enter(step)` starts at an
+  arbitrary step from `idle` or `paused` and records the entry in the history.
 - `run.save(path)` writes atomically: temp file, `fsync`, `os.replace`, owner-only. A failed write
   leaves the previous checkpoint intact.
 - `Run.from_checkpoint(data, strict=True)` refuses an unknown schema instead of migrating it.
 
 ```python
-from consent_signup.state import Run
+from consent_signup.state import Run, RunState
 
 run = Run()
 run.start()  # idle -> running, step = email
 run.advance()  # step = captcha
-run.pause("needs the operator")
+run.transition(RunState.PAUSED)
 path = run.save(".runs/demo/checkpoint.json")
 ```
+
+## Terminal step map: `--map`
+
+The operator's control surface, working today without a browser. It renders the six steps from
+`STEPS`, shows one row per step and accepts one command per line.
+
+```console
+$ consent-signup --map .runs/stepmap.json
+consent-signup step map  run cf30  state idle
+   #  step     status   note
+   1  email    pending
+   2  captcha  pending
+...
+commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [reason], save, map, quit
+started at email
+email done; next captcha
+take over captcha; the run will not move until you continue
+continued past captcha; next signup
+```
+
+| Command | Effect |
+| --- | --- |
+| `start` | `idle -> running` at the first step |
+| `done` | complete the active step and move on |
+| `takeover` | hand the active row to the operator; the run stops moving |
+| `handback` | return to `running` at the **same** step |
+| `continue` | after a take-over, mark the row done and resume at the **next** step |
+| `resume` | leave `paused` at the same step |
+| `skip` | move on without marking the step done; the row shows `skipped` |
+| `enter <step>` | begin at any step; earlier rows show `skipped` and the entry is in the history |
+| `stuck [reason]` | mark the row `stuck`, record the reason and hand it to the operator |
+| `save [path]` / `map` / `quit` | checkpoint now / reprint the table / pause and save |
+
+Rows are derived from `Run` (done, active, waiting, skipped, stuck), never kept in a second copy.
+`quit` and end-of-input pause a live run and write the checkpoint, so closing the terminal never
+kills a run silently. See `docs/STEPMAP.md`.
 
 ## Redaction
 
@@ -469,9 +507,9 @@ See `docs/BROWSER.md`.
 
 ## Repository plumbing
 
-- **Tests:** 375 collected, 373 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 393 collected, 391 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 34 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 35 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -479,7 +517,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-373 passed, 2 skipped
+391 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -505,7 +543,9 @@ so.
 | Live warm-up run (state, budget and dry-run work) | #65 |
 
 The offline half of the browser layer *is* running: `consent-browser steps`, `classify` and
-`rehearse` work today, and `drive` refuses until #6/#14 land. See `docs/BROWSER.md`.
+`rehearse` work today, and `consent-signup --map` is a working terminal control surface with
+take-over, skip and resume. `consent-browser drive` refuses until #6/#14 land. See `docs/BROWSER.md`
+and `docs/STEPMAP.md`.
 
 ## Where to look next
 

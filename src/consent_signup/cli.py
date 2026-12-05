@@ -46,6 +46,7 @@ from .passwords import KeyringStore, PasswordError
 from .profiles import ProfileBuilder, ProfileError, age_on
 from .redact import redact_mapping
 from .state import STEPS, Run, TransitionError
+from .stepmap import DEFAULT_MAP_PATH, console
 from .usernames import AVAILABLE, UsernameError, UsernameVault
 from .vault import EmailVault
 
@@ -76,6 +77,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="print the step map and a synthetic state walk; never launches a browser",
+    )
+    parser.add_argument(
+        "--map",
+        nargs="?",
+        const=str(DEFAULT_MAP_PATH),
+        metavar="CHECKPOINT",
+        help="open the terminal step map, resuming CHECKPOINT if it exists "
+        f"(default: {DEFAULT_MAP_PATH})",
     )
     parser.add_argument(
         "--report",
@@ -567,6 +576,9 @@ def main(argv: list[str] | None = None) -> int:
             since=args.since,
             step=args.step,
         )
+
+    if args.map:
+        return console(args.map)
 
     if args.argument or args.out or args.since or args.step:
         print("--out, --since and --step only apply to the export command", file=sys.stderr)

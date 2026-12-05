@@ -313,8 +313,13 @@ steps against a scripted page sequence: a take-over pauses at the step, the next
 show it cleared, and a second challenge at the same step stops the walk instead of retrying.
 `consent-browser steps` prints the map and `drive` refuses with `E-BROWSER-NO-DRIVER`.
 
-Still open here: the visible window, per-row take-over controls, keyboard operation, and the live
-driver that produces the signals. See `docs/BROWSER.md`.
+The terminal control surface also works: `consent-signup --map` renders the six rows, and
+`takeover`, `handback` (same step), `continue` (next step), `skip`, `enter <step>` and
+`stuck [reason]` all move `Run` and land in the checkpoint history. `quit` and end-of-input pause
+and save. See `docs/STEPMAP.md`.
+
+Still open here: the visible window, per-row buttons, keyboard-only focus, and the live driver that
+produces the page signals. See `docs/BROWSER.md`.
 
 ## #7 — Failure taxonomy and user-facing messages
 

@@ -1,0 +1,104 @@
+# Terminal step map - the operator's control surface
+
+The step map is the primary control surface, not a status display: the operator can see every step,
+take one over, finish it by hand, and resume without the tool repeating or skipping work. This
+version runs in the terminal and needs no browser, so the whole control loop is usable and tested
+today. The window and the visible browser driver are #6.
+
+Open it with an optional checkpoint:
+
+```console
+$ consent-signup --map .runs/stepmap.json
+consent-signup step map  run cf30  state idle
+   #  step     status   note
+   1  email    pending
+   2  captcha  pending
+   3  signup   pending
+   4  verify   pending
+   5  profile  pending
+   6  review   pending
+commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [reason], save, map, quit
+```
+
+If the checkpoint exists it resumes; otherwise it starts a fresh run. One command per line.
+
+## A take-over, end to end
+
+```console
+started at email
+email done; next captcha
+take over captcha; the run will not move until you continue
+continued past captcha; next signup
+```
+
+- `takeover` moves the run to `takeover` and leaves the row `waiting`. Automation does not move.
+- `handback` returns to `running` at the **same** step, for when the operator only fixed part of it.
+- `continue` marks the row done and resumes at the **next** step, for when the operator finished it.
+  It never repeats the row the operator just completed and never skips one that has not run.
+- `stuck <reason>` records the reason, shows the row as `stuck` and hands it to the operator. A
+  stuck row never retries in a loop.
+
+## Commands
+
+| Command | Effect |
+| --- | --- |
+| `start` | `idle -> running` at the first step |
+| `done` | complete the active step and move on |
+| `takeover` | hand the active row to the operator |
+| `handback` | return to `running` at the same step |
+| `continue` | after a take-over: mark the row done and resume at the next step |
+| `resume` | leave `paused` at the same step |
+| `skip` | move on without marking the step done; the row shows `skipped` |
+| `enter <step>` | begin at any step; earlier rows show `skipped`, the entry is in the history |
+| `stuck [reason]` | mark the row `stuck` with a reason and take over |
+| `save [path]` | write the checkpoint now |
+| `map` | reprint the table |
+| `quit` | pause a live run, save, exit |
+
+`help` prints the same list. An unknown command changes nothing.
+
+## Rows
+
+Rows are derived from `Run`, never kept in a second copy:
+
+| Row | Meaning |
+| --- | --- |
+| `pending` | not reached |
+| `active` | the current step, and the run is moving |
+| `waiting` | the current step, and the operator has it (take-over or paused) |
+| `done` | in `Run.completed` |
+| `skipped` | before the current step but not completed |
+| `stuck` | the operator marked it, with the reason shown |
+
+Because a skip is derived from position and `completed`, a reloaded checkpoint shows the same
+skipped rows without storing a second list.
+
+## Closing and resuming
+
+`quit` and end-of-input both pause a live run and write the checkpoint:
+
+```console
+paused at signup; saved .runs/stepmap.json
+```
+
+Reopening with the same path resumes at that step. A finished run reloads as `done` and prints
+`finished`. Closing the terminal never kills a run silently.
+
+## What it does not do
+
+- No browser, no page, no selector. It moves the run state machine only.
+- No credentials, codes or cookies. The checkpoint holds the run id, state, step, completed list
+  and history.
+- No automatic retry through a take-over or a stuck row.
+- The visible window, per-row buttons and keyboard-only focus are the remaining half of #6.
+
+## Tests
+
+```console
+$ pytest tests/test_stepmap.py -q
+18 passed
+```
+
+The suite covers rows from `STEPS`, start, a full walk, take-over/handback, `continue` at a middle
+and the last step, skip, enter and its guards, stuck, save/reload with derived skips, EOF and `quit`
+pausing, a finished run reloading as done, unknown commands, and the console transcript.
