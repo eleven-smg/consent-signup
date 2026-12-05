@@ -59,6 +59,16 @@ Every third-party action is pinned to a commit SHA with the tag in a comment, so
 change what runs. `.github/dependabot.yml` opens one grouped pull request a week for Python and one
 for the actions, so the pins do not rot.
 
+### Proving the secret scan works
+
+A scan nobody has seen fail is a scan nobody can trust. The check was proven on a throwaway branch
+(never merged): a file containing a synthetic `ghp_` token failed `secret scan` in 9 seconds, and
+the branch was deleted.
+
+Use a synthetic token, not AWS's documentation key: `gitleaks` allowlists
+`AKIAIOSFODNN7EXAMPLE` on purpose, so that probe passes and proves nothing. If you add a probe,
+remove it and the branch afterwards; a credential in a commit stays in the history.
+
 ### The dependency-audit policy
 
 1. A vulnerability **with a published fix** fails the job. Bump the lower bound in `pyproject.toml`
