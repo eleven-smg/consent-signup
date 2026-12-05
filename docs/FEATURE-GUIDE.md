@@ -199,6 +199,28 @@ Rows are derived from `Run` (done, active, waiting, skipped, stuck), never kept 
 `quit` and end-of-input pause a live run and write the checkpoint, so closing the terminal never
 kills a run silently. See `docs/STEPMAP.md`.
 
+## Consent gate
+
+One operator action authorises one move on one step of one run. The action is a random token issued
+when the prompt appears, bound to the run, the step and the kind (`continue`, `takeover`, `submit`,
+`skip`), valid for 120 seconds and spent on first use. A second use, a stale action, an action from
+another step or run, and an action given before the window lost focus are each refused with their
+own code. `consent-signup` does not expose it as a flag: it is the primitive the window and the map
+call, tested today, so the visible surface plugs into a settled contract.
+
+| Code | What the operator sees |
+| --- | --- |
+| `E-CONSENT-REQUIRED` | No confirmation was given for this step. |
+| `E-CONSENT-STALE` | The confirmation you were asked for has timed out. |
+| `E-CONSENT-UNKNOWN` | That confirmation was not issued by this run. |
+| `E-CONSENT-MISMATCH` | That confirmation belongs to another step or another run. |
+| `E-CONSENT-REPLAYED` | That confirmation has already been used. |
+| `E-CONSENT-DECLINED` | You declined this step. |
+| `E-CONSENT-UNFOCUSED` | The window did not have focus, so the confirmation was ignored. |
+
+A decline and an expiry are stored as different rows, so a report can tell "the operator said no"
+from "the operator was not there". See `docs/CONSENT.md`.
+
 ## Failure taxonomy
 
 Every failure has one stable code, one sentence written for a non-technical reader, exactly one run
@@ -529,9 +551,9 @@ See `docs/BROWSER.md`.
 
 ## Repository plumbing
 
-- **Tests:** 405 collected, 403 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 424 collected, 422 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 36 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 37 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -539,7 +561,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-403 passed, 2 skipped
+422 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -577,5 +599,9 @@ and `docs/STEPMAP.md`.
 - `docs/ACCOUNTS.md` - the account record, its schema and the export flags.
 - `docs/XRAY.md` - the read-only research boundary, the store and a real report.
 - `docs/WARMUP.md` - the warm-up ceilings, curves and a real plan.
+- `docs/BROWSER.md` - page states, the selector checklist and the rehearsal.
+- `docs/CONSENT.md` - what counts as an operator action, and what never does.
+- `docs/STEPMAP.md` - the terminal control surface, take-over and resume.
+- `docs/FAILURES.md` - one code, one plain sentence, one run state.
 - `docs/CLI.md` - the exit-code contract.
 - `docs/tour/onboarding.md` — a five-minute CLI walkthrough.

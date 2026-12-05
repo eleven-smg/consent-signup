@@ -112,3 +112,38 @@ def test_checkpoint_never_contains_credentials() -> None:
     blob = str(run.to_checkpoint()).lower()
     for banned in ("password", "otp", "auth_token", "cookie", "bearer"):
         assert banned not in blob
+
+
+def test_a_stale_confirmation_cannot_move_a_step() -> None:
+    """The refusal paths from ``docs/CONSENT.md``: a stale action leaves the run where it was."""
+    from consent_signup.consent import ACTION_TTL_SECONDS, ActionKind, ConsentGate
+
+    now = [1000.0]
+    gate = ConsentGate(clock=lambda: now[0])
+    run = Run()
+    run.start()
+    step = run.step or ""
+    action = gate.ask(run=run, step=step, kind=ActionKind.CONTINUE)
+
+    now[0] += ACTION_TTL_SECONDS + 1
+    outcome = gate.confirm(action, run=run, step=step, kind=ActionKind.CONTINUE)
+
+    assert outcome.code == "E-CONSENT-STALE"
+    assert run.step == STEPS[0]
+    assert run.completed == []
+
+
+def test_a_declined_step_is_not_a_timeout() -> None:
+    from consent_signup.consent import ActionKind, ConsentGate
+
+    gate = ConsentGate(clock=lambda: 1000.0)
+    run = Run()
+    run.start()
+    step = run.step or ""
+    action = gate.ask(run=run, step=step, kind=ActionKind.CONTINUE)
+
+    outcome = gate.refuse(action, run=run, step=step, kind=ActionKind.CONTINUE)
+
+    assert outcome.code == "E-CONSENT-DECLINED"
+    assert run.state is RunState.RUNNING
+    assert gate.declined() and not gate.expired()

@@ -10,6 +10,12 @@ A message never contains an address, a code, a password or a token.
 | Code | Meaning | What the operator sees | Run state | Retry | Recovery |
 | --- | --- | --- | --- | --- | --- |
 | `E-CONSENT-STALE` | the operator's confirmation expired | The confirmation you were asked for has timed out. | `paused` | after the operator confirms again | Look at the window and confirm the step again. |
+| `E-CONSENT-REQUIRED` | the step was attempted with no operator action | No confirmation was given for this step. | `paused` | after the operator confirms | Look at the step map and confirm the step. |
+| `E-CONSENT-UNKNOWN` | the action was never issued by this run | That confirmation was not issued by this run. | `paused` | after a fresh confirmation | Confirm the step again from the window or the map. |
+| `E-CONSENT-MISMATCH` | the action belongs to another step or another run | That confirmation belongs to another step or another run. | `paused` | after a fresh confirmation | Confirm this step in this window, then continue. |
+| `E-CONSENT-REPLAYED` | the action was already used | That confirmation has already been used. | `paused` | after a fresh confirmation | Confirm the step once more; one action never covers two moves. |
+| `E-CONSENT-DECLINED` | the operator declined the step | You declined this step. | `paused` | after the operator confirms | Confirm the step when you are ready. |
+| `E-CONSENT-UNFOCUSED` | the window was not focused when the action arrived | The window did not have focus, so the confirmation was ignored. | `paused` | after the window regains focus | Click back into the window and confirm the step again. |
 | `E-CHALLENGE-PRESENT` | a human challenge is blocking the step | The site is asking for a human check. | `takeover` | never automatically | Finish the check yourself, then continue. The tool will not solve it. |
 | `E-SELECTOR-MOVED` | a required field could not be found | A field the tool expected is not on the page. | `takeover` | never automatically | Finish this step by hand, then continue; the field list needs an update. |
 | `E-MAILBOX-AUTH` | the mailbox rejected the sign-in | The mailbox refused the sign-in. | `paused` | after the operator fixes the mailbox | Use an app password for the mailbox, then resume. |
@@ -23,6 +29,12 @@ A message never contains an address, a code, a password or a token.
 | Code | Redacted record |
 | --- | --- |
 | `E-CONSENT-STALE` | the step, the code and the age of the confirmation; nothing else |
+| `E-CONSENT-REQUIRED` | the step, the code and that no action existed |
+| `E-CONSENT-UNKNOWN` | the step, the code and whether an action was presented |
+| `E-CONSENT-MISMATCH` | the step, the code and the step the action was issued for |
+| `E-CONSENT-REPLAYED` | the step, the code and how many actions were used |
+| `E-CONSENT-DECLINED` | the step, the code and the time of the decline |
+| `E-CONSENT-UNFOCUSED` | the step, the code and whether the window had focus |
 | `E-CHALLENGE-PRESENT` | the step, the code and the page state; never the challenge contents |
 | `E-SELECTOR-MOVED` | the step, the code and the field name; never the page text |
 | `E-MAILBOX-AUTH` | the step, the code and the mailbox host; never the address or the password |
