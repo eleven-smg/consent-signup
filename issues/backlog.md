@@ -83,10 +83,10 @@ Write `docs/CONSENT.md` and refine §4 of `SPEC.md` so that these are answered p
 
 ## Acceptance criteria
 
-- [ ] `docs/CONSENT.md` exists and is linked from `SPEC.md` §4
-- [ ] Each rule has a one-line rationale
-- [ ] The document names at least three behaviours the assistant must refuse to do
-- [ ] `tests/test_state.py` gains cases for the refusal paths the document adds
+- [x] `docs/CONSENT.md` exists and is linked from `SPEC.md` §4
+- [x] Each rule has a one-line rationale
+- [x] The document names at least three behaviours the assistant must refuse to do
+- [x] `tests/test_state.py` gains cases for the refusal paths the document adds
 
 ## Hints
 

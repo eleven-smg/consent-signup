@@ -7,6 +7,13 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- `consent_signup.consent`: the consent gate. A random token bound to one run, one step
+  and one kind of move, issued when the prompt appears, valid for 120 seconds and spent
+  on first use. A replay, a stale action, a foreign action and an action given before
+  the window lost focus are each refused with their own code, and a decline is stored
+  separately from an expiry (#1).
+- `docs/CONSENT.md`: what produces an action, what never does, and the three behaviours
+  the assistant refuses; `SPEC.md` section 4 now states the same rules.
 - `consent_signup.state`: run state machine (`idle`, `running`, `paused`, `takeover`, `failed`,
   `done`) with guarded transitions, step tracking and JSON checkpoints (#2).
 - Atomic checkpoint persistence: temp file, `fsync`, `os.replace`, owner-only permissions, and a

@@ -62,6 +62,18 @@ For each step, before any field is written:
 
 If any condition fails, the assistant pauses. It must not "retry until allowed".
 
+The precise contract is in [docs/CONSENT.md](CONSENT.md). In short:
+
+4. An action is a random token bound to one run, one step and one kind of move (`continue`,
+   `takeover`, `submit`, `skip`), issued when the prompt appears, and spent on first use. A second
+   use is `E-CONSENT-REPLAYED`.
+5. It expires 120 seconds after issue. A stale action is `E-CONSENT-STALE` and never authorises a
+   move.
+6. Losing focus invalidates every outstanding action (`E-CONSENT-UNFOCUSED`), including one that was
+   already in flight.
+7. A refusal is recorded as `E-CONSENT-DECLINED` with a timestamp, so "declined" is never read as
+   "timed out".
+
 ## 5. CAPTCHA policy
 
 Three modes, held as a saved setting and recorded per run in the checkpoint. See ADR-0005.

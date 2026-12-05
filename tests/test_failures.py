@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_the_eight_minimum_codes_are_present() -> None:
     codes = {item.code for item in FAILURES}
 
-    assert codes == {
+    assert codes >= {
         "E-CONSENT-STALE",
         "E-CHALLENGE-PRESENT",
         "E-SELECTOR-MOVED",
@@ -35,6 +35,23 @@ def test_the_eight_minimum_codes_are_present() -> None:
         "E-SESSION-LOST",
         "E-VAULT-LOCKED",
     }
+
+
+def test_the_consent_gate_codes_are_present() -> None:
+    codes = {item.code for item in FAILURES}
+
+    assert codes >= {
+        "E-CONSENT-REQUIRED",
+        "E-CONSENT-STALE",
+        "E-CONSENT-UNKNOWN",
+        "E-CONSENT-MISMATCH",
+        "E-CONSENT-REPLAYED",
+        "E-CONSENT-DECLINED",
+        "E-CONSENT-UNFOCUSED",
+    }
+    for code in codes:
+        if code.startswith("E-CONSENT-"):
+            assert FAILURES_BY_CODE[code].state is RunState.PAUSED
 
 
 def test_every_code_maps_to_exactly_one_state() -> None:
