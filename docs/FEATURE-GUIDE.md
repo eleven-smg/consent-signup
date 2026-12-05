@@ -603,6 +603,7 @@ and `docs/STEPMAP.md`.
 
 - `SPEC.md` — the step map, consent gates, CAPTCHA policy, checkpoints.
 - `docs/SAFETY.md` — the hard limits and what is permanently out of scope.
+- `docs/THREAT-MODEL.md` — six assets, five adversaries, and every gap with an issue.
 - `docs/VAULTS.md` — the email queue, the password pool and both alias levers.
 - `docs/VAULT.md` — the credential store: the OS keyring, the plaintext trap and revocation.
 - `docs/ACCOUNTS.md` - the account record, its schema and the export flags.

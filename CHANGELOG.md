@@ -7,6 +7,9 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- `docs/THREAT-MODEL.md`: six assets (mailbox secret, OTP in transit, account password,
+  checkpoint directory, JSONL log, repository history), five adversaries, a control and a
+  named gap for each, and the accepted threats with a reason (#3).
 - `consent_signup.passwords`: the keyring backend is named and checked, so a plaintext
   `keyrings.alt` fallback is refused with `E-VAULT-PLAINTEXT` instead of writing a
   password to a file; `backend_name()` and `is_plaintext_backend()` are public and

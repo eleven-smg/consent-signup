@@ -24,7 +24,8 @@ created with the owner's permissions and contains no HTML dumps, screenshots or 
 append-only, owner-only, and never contains a password or a TOTP secret — only a keyring reference
 (`password_ref`) and how the password was chosen (`password_source`). Delete it with
 The store itself, the backend order and the proof that a record is gone are in
-[VAULT.md](VAULT.md).
+[VAULT.md](VAULT.md). What each stored item is worth to an attacker, and what is still
+missing, is in [THREAT-MODEL.md](THREAT-MODEL.md).
 
 `rm data/accounts.jsonl`; delete one keyring entry with
 `python -m keyring del consent-signup accounts/<account_id>/password`. See `docs/ACCOUNTS.md`.
