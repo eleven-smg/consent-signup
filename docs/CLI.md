@@ -1,6 +1,6 @@
 # Command line
 
-Twelve commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
+Thirteen commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
 refused" from "the tool broke", this page is the answer.
 
 ```console
@@ -16,6 +16,7 @@ $ consent-signup export <run_id> [--out PATH] [--since T] [--step STEP]
 $ consent-signup --egress [data/egress.state.json]
 $ consent-signup --mailbox-check imap.gmail.com --mailbox-user <address>
 $ consent-signup --session-check <run_id> [--keep-profile]
+$ consent-signup --worker-plan <workers> --proxy-count <n> [--available-mb <n>] [--allow-memory-risk]
 $ consent-signup --diagnose RUN_ID
 $ python -m consent_signup --dry-run
 ```
@@ -227,6 +228,25 @@ and left untouched, exit code `3`. `--keep-profile` keeps the directory for debu
 privacy consequence; a kept profile holds live session cookies, so delete it before sharing anything.
 See `docs/SESSION.md`.
 
+## `--worker-plan WORKERS` - what parallelism would cost
+
+```console
+$ consent-signup --worker-plan 4 --proxy-count 10 --available-mb 32768
+concurrency  on, 4 worker(s)
+proxies      10 live
+memory       4 x 1200 MB = 4800 MB; 32768 MB available, 8192 MB reserved
+fits         yes, up to 20 worker(s) on this machine
+nothing was started
+```
+
+Prints the arithmetic of a parallel run and starts nothing. More workers than live
+proxies is `E-CONCURRENCY-PROXIES`, exit `3`, with both numbers in the message. A
+count that would exceed free memory minus a 25% reserve is `E-CONCURRENCY-MEMORY`,
+exit `3`, naming the largest count that fits. `--available-mb` replaces the measured
+free memory for a reproducible demonstration. `--allow-memory-risk` removes the
+reserve after the word `risk` is typed, and still refuses above the memory that is
+free. See `docs/CONCURRENCY.md`.
+
 ## `--diagnose RUN_ID` - the newest failure bundle
 
 ```console
@@ -255,6 +275,7 @@ retrying, and the message says what to look at.
 ## What the CLI will never do
 
 - Launch a browser without being asked.
+- Start a worker, a process or a profile. `--worker-plan` only prints the arithmetic.
 - Print an email address, code, cookie or token. Everything goes through
   `consent_signup.redact`. `--reveal` prints one password only, after a typed confirmation.
 - Write outside the paths you name. `--report` and `--accounts` are read-only.

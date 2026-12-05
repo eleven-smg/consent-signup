@@ -1875,18 +1875,18 @@ machine, and both are measured rather than guessed.
 
 ## Acceptance criteria
 
-- [ ] Default is one worker and no extra process or context (test)
-- [ ] Ten workers with ten proxies are accepted; there is no four-worker ceiling (test with a fake
+- [x] Default is one worker and no extra process or context (test)
+- [x] Ten workers with ten proxies are accepted; there is no four-worker ceiling (test with a fake
       browser)
-- [ ] More workers than proxies is refused with both numbers in the message (test)
-- [ ] A memory estimate below the requirement refuses and names the largest safe count (test)
-- [ ] `--allow-memory-risk` requires confirmation and still refuses above available RAM (test)
+- [x] More workers than proxies is refused with both numbers in the message (test)
+- [x] A memory estimate below the requirement refuses and names the largest safe count (test)
+- [x] `--allow-memory-risk` requires confirmation and still refuses above available RAM (test)
 - [ ] Two workers with two proxies create two accounts concurrently (test with a fake browser)
 - [ ] Two workers never reserve the same address or username (test with a shared vault)
 - [ ] Stop all leaves every checkpoint resumable (test)
 - [ ] Only one solver call is in flight at a time (test)
 - [ ] Memory and profile caps (#34) apply per worker, not per run
-- [ ] `docs/SAFETY.md` and `docs/ARCHITECTURE.md` say the bound is egress and RAM, not a fixed
+- [x] `docs/SAFETY.md` and `docs/ARCHITECTURE.md` say the bound is egress and RAM, not a fixed
       number
 
 ## Hints

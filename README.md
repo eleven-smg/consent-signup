@@ -70,8 +70,9 @@ transitions: idle -> running
   that masks itself in `str()` and `repr()`.
 - `consent_signup.cli` — `--dry-run`, `--map`, `--failures`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
   `--usernames <usernames.txt>`, `--accounts [path]`, `--export`, `--reveal`,
-  `--profile-preview <seed>`, `--egress`, `--mailbox-check`, `--session-check`, `--diagnose`, `--json`,
-  `--strict`, and a documented exit-code contract ([docs/CLI.md](docs/CLI.md)).
+  `--profile-preview <seed>`, `--egress`, `--mailbox-check`, `--session-check`, `--worker-plan`,
+  `--diagnose`, `--json`, `--strict`, and a documented exit-code contract
+  ([docs/CLI.md](docs/CLI.md)).
 - `consent_signup.stepmap` — `--map`, a terminal control surface for the six steps: take over one
   row, hand it back or continue at the next step, skip, enter at any step, mark a row stuck, and
   pause into a checkpoint on `quit` ([docs/STEPMAP.md](docs/STEPMAP.md)).
@@ -116,8 +117,11 @@ transitions: idle -> running
   ([docs/MAILBOX.md](docs/MAILBOX.md)).
 - `consent_signup.session` — one run, one profile directory, one process, torn down on every path,
   with a test that fails on a system-wide kill ([docs/SESSION.md](docs/SESSION.md)).
+- `consent_signup.concurrency` — parallel workers off by default, bounded by live proxies and
+  by measured free memory instead of a fixed cap, with the arithmetic printed before
+  anything starts ([docs/CONCURRENCY.md](docs/CONCURRENCY.md)).
 
-527 tests, no network, no browser: `pytest -q`.
+558 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in
@@ -140,7 +144,7 @@ Everything else is an open issue, on purpose.
                      └─────────────────┘
 ```
 
-Details in [SPEC.md](SPEC.md). Decisions are recorded in [docs/adr/](docs/adr/).
+Details in [SPEC.md](SPEC.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Decisions are recorded in [docs/adr/](docs/adr/).
 
 ## Contributing
 

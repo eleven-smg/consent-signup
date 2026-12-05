@@ -42,6 +42,8 @@ from .accounts import (
     masked_rows,
 )
 from .clock import Clock, SystemClock
+from .concurrency import Concurrency, ConcurrencyError
+from .concurrency import plan as worker_plan_for
 from .diagnostics import DiagnosticsError, find_bundle
 from .egress import DEFAULT_STATE_FILE, Allocation, EgressError
 from .export import ExportError, export_run
@@ -182,6 +184,30 @@ def build_parser() -> argparse.ArgumentParser:
         "--keep-profile",
         action="store_true",
         help="with --session-check, keep the profile for inspection (it holds cookies)",
+    )
+    parser.add_argument(
+        "--worker-plan",
+        metavar="WORKERS",
+        type=int,
+        help="print what WORKERS parallel workers would need; starts nothing",
+    )
+    parser.add_argument(
+        "--proxy-count",
+        metavar="N",
+        type=int,
+        help="with --worker-plan, how many proxies are live (a direct connection counts as one)",
+    )
+    parser.add_argument(
+        "--available-mb",
+        metavar="N",
+        type=int,
+        help="with --worker-plan, assume N MB free instead of measuring this machine",
+    )
+    parser.add_argument(
+        "--allow-memory-risk",
+        action="store_true",
+        help="with --worker-plan, drop the 25%% reserve after a typed confirmation; "
+        "still refuses above the memory that is free",
     )
     parser.add_argument(
         "--json",
@@ -528,6 +554,45 @@ def session_check(
     return EXIT_OK
 
 
+def worker_plan(
+    workers: int,
+    *,
+    proxies: int,
+    available_mb: int | None = None,
+    allow_risk: bool = False,
+    confirm: Callable[[str], str] = input,
+) -> int:
+    """Print what a worker count would need, or refuse with both numbers.
+
+    Nothing is started. This is the arithmetic half of parallelism, the half that can be checked
+    before the driver and the run layer exist.
+    """
+    try:
+        config = Concurrency(enabled=True, workers=workers)
+        result = worker_plan_for(
+            config,
+            proxies=proxies,
+            available_mb=available_mb,
+            allow_risk=allow_risk,
+        )
+    except ConcurrencyError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except ValueError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    print(result.render())
+    if allow_risk and result.reserve_mb == 0:
+        print("")
+        print("no reserve: other programs may be pushed into swap")
+        if confirm("type risk to continue: ").strip().lower() != "risk":
+            print("not confirmed: nothing was started", file=sys.stderr)
+            return EXIT_REFUSED
+    print("nothing was started")
+    return EXIT_OK
+
+
 def export_events(
     run: str,
     *,
@@ -748,8 +813,23 @@ def main(argv: list[str] | None = None) -> int:
             keep_profile=args.keep_profile,
         )
 
+    if args.worker_plan is not None:
+        return worker_plan(
+            args.worker_plan,
+            proxies=args.proxy_count if args.proxy_count is not None else 0,
+            available_mb=args.available_mb,
+            allow_risk=args.allow_memory_risk,
+        )
+
     if args.keep_profile:
         print("--keep-profile only applies to --session-check", file=sys.stderr)
+        return EXIT_USAGE
+
+    if args.proxy_count is not None or args.available_mb is not None or args.allow_memory_risk:
+        print(
+            "--proxy-count, --available-mb and --allow-memory-risk only apply to --worker-plan",
+            file=sys.stderr,
+        )
         return EXIT_USAGE
 
     if args.diagnose:
