@@ -29,7 +29,9 @@ import argparse
 import json
 import sys
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 from . import __version__
 from .accounts import (
@@ -39,11 +41,13 @@ from .accounts import (
     AccountStore,
     masked_rows,
 )
+from .clock import Clock, SystemClock
 from .diagnostics import DiagnosticsError, find_bundle
 from .egress import DEFAULT_STATE_FILE, Allocation, EgressError
 from .export import ExportError, export_run
 from .failures import render_table
-from .passwords import KeyringStore, PasswordError
+from .mailbox import ImapMailbox, MailboxError
+from .passwords import MAILBOX_SECRET, KeyringStore, PasswordError
 from .profiles import ProfileBuilder, ProfileError, age_on
 from .redact import redact_mapping
 from .state import STEPS, Run, TransitionError
@@ -151,6 +155,22 @@ def build_parser() -> argparse.ArgumentParser:
         "--diagnose",
         metavar="RUN_ID",
         help="print the newest diagnostics bundle for a run and where it lives",
+    )
+    parser.add_argument(
+        "--mailbox-check",
+        metavar="HOST",
+        help="prove the stored app password works: connect, scan and print counts only",
+    )
+    parser.add_argument(
+        "--mailbox-user",
+        metavar="ADDRESS",
+        help="with --mailbox-check, the full address to log in as",
+    )
+    parser.add_argument(
+        "--mailbox-folder",
+        metavar="NAME",
+        default="INBOX",
+        help="with --mailbox-check, the folder to select (default: INBOX)",
     )
     parser.add_argument(
         "--json",
@@ -403,6 +423,64 @@ def egress_report(path: Path, *, as_json: bool = False) -> int:
     return EXIT_OK
 
 
+def mailbox_check(
+    host: str,
+    *,
+    user: str,
+    folder: str = "INBOX",
+    window: float = 600.0,
+    factory: Callable[[str, int], Any] | None = None,
+    clock: Clock | None = None,
+    store: Any | None = None,
+) -> int:
+    """Prove the app password works, without opening a browser or printing a secret.
+
+    The scan itself is the check: a refused login means the password is wrong or is the account
+    password, and an unreachable host means the name or the network is wrong. Neither is retried
+    here, because a wrong app password will not become right on the second try.
+    """
+    if not user.strip():
+        print("--mailbox-check needs --mailbox-user", file=sys.stderr)
+        return EXIT_USAGE
+
+    try:
+        password = (store or KeyringStore()).get_secret(MAILBOX_SECRET)
+    except PasswordError as exc:
+        print(f"{exc.code or 'E-VAULT-NO-PASSWORD'}: {exc}", file=sys.stderr)
+        print(
+            'store the app password first: python -c "import keyring; '
+            "keyring.set_password('consent-signup', 'mailbox', '<app password>')\"",
+            file=sys.stderr,
+        )
+        return EXIT_REFUSED
+
+    moment = clock or SystemClock()
+    options: dict[str, Any] = {
+        "host": host,
+        "username": user,
+        "password": lambda: password,
+        "folder": folder,
+        "clock": moment,
+    }
+    if factory is not None:
+        options["factory"] = factory
+
+    box = ImapMailbox(**options)
+    since = moment.now() - timedelta(seconds=window)
+    try:
+        codes = box.codes_since(since)
+    except MailboxError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    finally:
+        box.close()
+
+    print(
+        f"mailbox ok: {host} {folder}, {len(codes)} code(s) in the last {window / 60:.0f} minutes"
+    )
+    return EXIT_OK
+
+
 def export_events(
     run: str,
     *,
@@ -608,6 +686,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.egress:
         return egress_report(Path(args.egress), as_json=args.json)
+
+    if args.mailbox_check:
+        return mailbox_check(
+            args.mailbox_check,
+            user=args.mailbox_user or "",
+            folder=args.mailbox_folder,
+        )
 
     if args.diagnose:
         return diagnose(args.diagnose, Path(args.runs_dir))

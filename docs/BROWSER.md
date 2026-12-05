@@ -27,11 +27,21 @@ selectors: 0 of 15 verified
 a live drive is refused until every selector is recorded on a real page (#14)
 ```
 
+Add `--require-ready` when a script needs a yes-or-no answer instead of a map. It prints the same
+map, then refuses on stderr with the step and the selector names and exits `3`:
+
+```console
+$ consent-browser steps --require-ready
+...
+E-BROWSER-SELECTOR: step 'email' still has unverified selector(s): email_input, email_continue;
+record them on a live page before driving (#14)
+```
+
 `consent-browser` never opens a browser. It has three working commands and one that refuses:
 
 | Command | What it does | Exit |
 | --- | --- | --- |
-| `steps [--json]` | the step map, the selector checklist and how many are verified | `0` |
+| `steps [--json] [--require-ready]` | the step map, the selector checklist and how many are verified; `--require-ready` refuses while any is unverified | `0`, or `3` with `E-BROWSER-SELECTOR` |
 | `classify FILE` | name the state of one page signal (`-` reads stdin) | `0` known, `3` take-over or unknown |
 | `rehearse FILE [--json]` | walk a scripted page sequence, including a take-over | `0` complete, `3` stopped |
 | `drive` | refuses with `E-BROWSER-NO-DRIVER`; there is no live driver yet | `3` |

@@ -359,6 +359,10 @@ def password_ref(account_id: str) -> str:
     return f"{SERVICE}/accounts/{account_id}/password"
 
 
+#: The one secret that is not an account password: the mailbox app password the reader logs in with.
+MAILBOX_SECRET = f"{SERVICE}/mailbox"
+
+
 class CredentialStore(Protocol):
     def set_password(self, account_id: str, password: str) -> str: ...
 
@@ -421,16 +425,22 @@ class KeyringStore:
         return ref
 
     def get_password(self, account_id: str) -> str:
-        ref = password_ref(account_id)
+        return self.get_secret(password_ref(account_id))
+
+    def get_secret(self, ref: str) -> str:
+        """Read a secret by its full ref, for the ones that are not an account password."""
+        if not ref.startswith(f"{SERVICE}/"):
+            raise ValueError(f"a secret ref starts with {SERVICE}/, not {ref!r}")
+        name = ref.removeprefix(f"{SERVICE}/")
         try:
-            value = self._module.get_password(SERVICE, ref.removeprefix(f"{SERVICE}/"))
+            value = self._module.get_password(SERVICE, name)
         except Exception as exc:  # noqa: BLE001
             raise VaultUnavailable(
-                f"keyring could not read {account_id}; see docs/VAULT.md",
+                f"keyring could not read {name}; see docs/VAULT.md",
                 code=E_VAULT_NO_KEYRING,
             ) from exc
         if not value:
-            raise PasswordError(f"no password stored for {account_id}", code=E_VAULT_NO_PASSWORD)
+            raise PasswordError(f"no secret stored at {ref}", code=E_VAULT_NO_PASSWORD)
         return str(value)
 
 

@@ -1,6 +1,6 @@
 # Command line
 
-Ten commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
+Eleven commands, one exit-code contract, no browser. If a wrapper script needs to tell "the tool
 refused" from "the tool broke", this page is the answer.
 
 ```console
@@ -14,6 +14,7 @@ $ consent-signup --reveal <account_id>
 $ consent-signup --profile-preview <seed> [--data-dir data] [--json]
 $ consent-signup export <run_id> [--out PATH] [--since T] [--step STEP]
 $ consent-signup --egress [data/egress.state.json]
+$ consent-signup --mailbox-check imap.gmail.com --mailbox-user <address>
 $ consent-signup --diagnose RUN_ID
 $ python -m consent_signup --dry-run
 ```
@@ -195,6 +196,19 @@ dropped    0
 Reads a plan written by `consent_signup.egress`; it never touches the proxy file and never prints a
 credential. `--json` emits the same object. A missing or corrupt file is exit code `2` with
 `E-EGRESS-STATE`. See `docs/EGRESS.md`.
+
+## `--mailbox-check HOST` - prove the app password works
+
+```console
+$ consent-signup --mailbox-check imap.gmail.com --mailbox-user you@gmail.com
+mailbox ok: imap.gmail.com INBOX, 0 code(s) in the last 10 minutes
+```
+
+Reads the app password from the OS keyring at `consent-signup/mailbox`, connects over TLS, selects
+the folder read-only and scans the last 10 minutes. Only counts are printed; the address, the
+password and any code stay out of the output. `--mailbox-folder NAME` changes the folder (default
+`INBOX`). A refused login is `E-MAILBOX-AUTH` and an unreachable host is `E-MAILBOX-DOWN`, both exit
+code `3`, because retrying a wrong password only hides the cause. See `docs/MAILBOX.md`.
 
 ## `--diagnose RUN_ID` - the newest failure bundle
 

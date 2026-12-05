@@ -466,7 +466,7 @@ does not call a model. See `docs/XRAY.md`.
 $ pytest -q
 ```
 
-Expected: `490 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
+Expected: `497 passed, 2 skipped`. The skips are two platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
