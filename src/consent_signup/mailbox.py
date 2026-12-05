@@ -24,7 +24,7 @@ import logging
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta, timezone
 from email.message import Message
-from email.utils import parsedate_to_datetime
+from email.utils import getaddresses, parsedate_to_datetime
 from typing import Any, Protocol
 
 from .clock import Clock, SystemClock
@@ -71,7 +71,13 @@ class Mailbox(Protocol):
     def connect(self) -> None:
         """Open the connection and authenticate."""
 
-    def codes_since(self, since: datetime, *, sender: str | None = None) -> Sequence[Code]:
+    def codes_since(
+        self,
+        since: datetime,
+        *,
+        sender: str | None = None,
+        recipient: str | None = None,
+    ) -> Sequence[Code]:
         """Every code in messages received at or after ``since``, newest last."""
 
     def wait_for_code(
@@ -79,6 +85,7 @@ class Mailbox(Protocol):
         since: datetime,
         *,
         sender: str | None = None,
+        recipient: str | None = None,
         timeout: float = DEFAULT_TIMEOUT,
         interval: float = DEFAULT_INTERVAL,
         attempts: int = DEFAULT_ATTEMPTS,
@@ -103,6 +110,22 @@ def _message_date(message: Message, fallback: datetime) -> datetime:
         return _aware(parsedate_to_datetime(raw))
     except (TypeError, ValueError):
         return fallback
+
+
+def _addresses(message: Message) -> set[str]:
+    """Every address in the headers that can name the recipient.
+
+    Gmail keeps the exact spelling in ``To:`` even though every spelling of the local part reaches
+    the same inbox, which is what makes an alias usable as a match key. ``Delivered-To`` and
+    ``X-Original-To`` are included because some providers add them during delivery.
+    """
+    found: set[str] = set()
+    for header in ("To", "Cc", "Delivered-To", "X-Original-To"):
+        for value in message.get_all(header) or []:
+            for _, address in getaddresses([value]):
+                if address:
+                    found.add(address.strip().lower())
+    return found
 
 
 def _text_parts(message: Message) -> list[str]:
@@ -219,7 +242,13 @@ class ImapMailbox:
 
     # ------------------------------------------------------------------ reading
 
-    def codes_since(self, since: datetime, *, sender: str | None = None) -> Sequence[Code]:
+    def codes_since(
+        self,
+        since: datetime,
+        *,
+        sender: str | None = None,
+        recipient: str | None = None,
+    ) -> Sequence[Code]:
         self.connect()
         assert self._client is not None  # connect() either raises or sets it
 
@@ -251,6 +280,8 @@ class ImapMailbox:
             message = email.message_from_bytes(raw)
             received = _message_date(message, self.clock.now())
             if received < moment:
+                continue
+            if recipient and recipient.strip().lower() not in _addresses(message):
                 continue
             subject = message.get("Subject") or ""
             body = "\n".join(_text_parts(message))
@@ -299,6 +330,7 @@ class ImapMailbox:
         since: datetime,
         *,
         sender: str | None = None,
+        recipient: str | None = None,
         timeout: float = DEFAULT_TIMEOUT,
         interval: float = DEFAULT_INTERVAL,
         attempts: int = DEFAULT_ATTEMPTS,
@@ -310,7 +342,7 @@ class ImapMailbox:
         to check.
         """
         return wait_for_code(
-            lambda start: self.codes_since(start, sender=sender),
+            lambda start: self.codes_since(start, sender=sender, recipient=recipient),
             since=since,
             clock=self.clock,
             timeout=timeout,

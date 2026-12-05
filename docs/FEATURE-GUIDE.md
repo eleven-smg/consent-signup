@@ -289,8 +289,9 @@ and never mistakes a bare year for a code. Tests use `FakeClock`, so no test sle
 `consent_signup.mailbox` reads a code over IMAP instead of scraping a webmail tab.
 `ImapMailbox.connect()` logs in with an app password fetched from the keyring at login time and
 selects the folder read-only; `codes_since(since, sender=...)` searches by date and sender, inspects
-at most 25 of the newest matches, and turns each message into a `Code`; `wait_for_code()` is the
-bounded poll from `docs/OTP.md`. The log records one line per scan with counts only - never a
+at most 25 of the newest matches, and turns each message into a `Code`; `recipient=` matches the
+exact plus-alias or dot-streak spelling from the `To:` header, so two aliases in one inbox never
+share a code; `wait_for_code()` is the bounded poll from `docs/OTP.md`. The log records one line per scan with counts only - never a
 subject, a body or an address. `E-MAILBOX-AUTH` says "use an app password"; `E-MAILBOX-DOWN` covers
 an unreachable host. Tests inject a fake IMAP client, so no test opens a socket. See
 `docs/MAILBOX.md`.
@@ -581,7 +582,7 @@ See `docs/BROWSER.md`.
 
 ## Repository plumbing
 
-- **Tests:** 474 collected, 472 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 479 collected, 477 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
 - **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 40 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
@@ -591,7 +592,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-472 passed, 2 skipped
+477 passed, 2 skipped
 
 $ ruff check .
 All checks passed!
@@ -606,7 +607,6 @@ so.
 | Area | Issue |
 | --- | --- |
 | Browser automation, step map UI, take-over | #6, #8, #14, #15, #16 |
-| Live signup and alias-aware code matching | #27 |
 | Proxy or VPN egress per account | #25 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |

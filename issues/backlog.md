@@ -1047,13 +1047,13 @@ Implement the Gmail implementation of the `Mailbox` protocol from #17:
 
 ## Acceptance criteria
 
-- [ ] Fake-IMAP tests cover: alias mismatch, code too old, no code yet, two messages for two aliases
+- [x] Fake-IMAP tests cover: alias mismatch, code too old, no code yet, two messages for two aliases
       in the same poll
-- [ ] A message for `devine+x02@` is never returned while verifying `devine+x01@` (test)
-- [ ] Messages are not marked read (assert `PEEK` is used)
-- [ ] Auth failure yields `E-MAILBOX-AUTH` with a message mentioning app passwords
-- [ ] Poll is bounded per #18; no test sleeps for real time
-- [ ] The message body never reaches a log sink (test)
+- [x] A message for `devine+x02@` is never returned while verifying `devine+x01@` (test)
+- [x] Messages are not marked read (assert `PEEK` is used)
+- [x] Auth failure yields `E-MAILBOX-AUTH` with a message mentioning app passwords
+- [x] Poll is bounded per #18; no test sleeps for real time
+- [x] The message body never reaches a log sink (test)
 
 ## Hints
 
