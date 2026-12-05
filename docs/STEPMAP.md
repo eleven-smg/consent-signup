@@ -36,7 +36,8 @@ continued past captcha; next signup
 - `continue` marks the row done and resumes at the **next** step, for when the operator finished it.
   It never repeats the row the operator just completed and never skips one that has not run.
 - `stuck <reason>` records the reason, shows the row as `stuck` and hands it to the operator. A
-  stuck row never retries in a loop.
+  stuck row never retries in a loop. `stuck E-CHALLENGE-PRESENT` takes the plain sentence from
+  the failure taxonomy in [FAILURES.md](FAILURES.md).
 
 ## Commands
 
@@ -50,7 +51,7 @@ continued past captcha; next signup
 | `resume` | leave `paused` at the same step |
 | `skip` | move on without marking the step done; the row shows `skipped` |
 | `enter <step>` | begin at any step; earlier rows show `skipped`, the entry is in the history |
-| `stuck [reason]` | mark the row `stuck` with a reason and take over |
+| `stuck [code|reason]` | mark the row `stuck` with a reason or a failure code, and take over |
 | `save [path]` | write the checkpoint now |
 | `map` | reprint the table |
 | `quit` | pause a live run, save, exit |

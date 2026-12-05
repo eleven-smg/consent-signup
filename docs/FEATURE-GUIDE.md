@@ -199,6 +199,27 @@ Rows are derived from `Run` (done, active, waiting, skipped, stuck), never kept 
 `quit` and end-of-input pause a live run and write the checkpoint, so closing the terminal never
 kills a run silently. See `docs/STEPMAP.md`.
 
+## Failure taxonomy
+
+Every failure has one stable code, one sentence written for a non-technical reader, exactly one run
+state, an explicit retry rule and a redacted log line. `docs/FAILURES.md` is generated from
+`src/consent_signup/failures.py`, so the document and the strings the code uses cannot drift.
+
+| Code | What the operator sees | Run state | Retry |
+| --- | --- | --- | --- |
+| `E-CONSENT-STALE` | The confirmation you were asked for has timed out. | `paused` | after confirming again |
+| `E-CHALLENGE-PRESENT` | The site is asking for a human check. | `takeover` | never automatically |
+| `E-SELECTOR-MOVED` | A field the tool expected is not on the page. | `takeover` | never automatically |
+| `E-MAILBOX-AUTH` | The mailbox refused the sign-in. | `paused` | after the mailbox is fixed |
+| `E-OTP-EXPIRED` | The code arrived after its window closed. | `paused` | after a new code |
+| `E-OTP-INVALID` | The site rejected the code. | `paused` | after the newest message |
+| `E-SESSION-LOST` | The browser or the page is gone. | `paused` | once |
+| `E-VAULT-LOCKED` | The credential store is locked or unavailable. | `paused` | after it is unlocked |
+
+A message never contains an address, a code, a password or a token; `validate()` and the test suite
+enforce it. The step map accepts a code directly: `stuck E-CHALLENGE-PRESENT`. Regenerate the page
+with `python tools/failures.py render`. See `docs/FAILURES.md`.
+
 ## Redaction
 
 Every log sink is filtered, and the filter is tested against the shapes that matter: email
@@ -507,9 +528,9 @@ See `docs/BROWSER.md`.
 
 ## Repository plumbing
 
-- **Tests:** 393 collected, 391 pass, 2 platform skips (POSIX permission bits on Windows, and one
+- **Tests:** 403 collected, 401 pass, 2 platform skips (POSIX permission bits on Windows, and one
   browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 35 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 36 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -517,7 +538,7 @@ See `docs/BROWSER.md`.
 
 ```console
 $ pytest -q
-391 passed, 2 skipped
+401 passed, 2 skipped
 
 $ ruff check .
 All checks passed!

@@ -12,18 +12,20 @@ resumes at the same one, and a skipped or entered step is recorded in the checkp
 from __future__ import annotations
 
 import sys
+from contextlib import suppress
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import TextIO
 
+from .failures import lookup
 from .state import STEPS, Run, RunState, TransitionError
 
 DEFAULT_MAP_PATH = Path(".runs/stepmap.json")
 
 HELP = (
     "commands: start, done, takeover, handback, continue, resume, skip, "
-    "enter <step>, stuck [reason], save, map, quit"
+    "enter <step>, stuck [code|reason], save, map, quit"
 )
 
 
@@ -212,7 +214,11 @@ class StepMap:
         if self.run.state is not RunState.RUNNING:
             return (f"cannot mark stuck while {self.run.state.value}", True)
         step = self.run.step or ""
-        self.stuck[step] = argument or "no reason given"
+        reason = argument or "no reason given"
+        if argument:
+            with suppress(KeyError):
+                reason = lookup(argument).message
+        self.stuck[step] = reason
         self.run.transition(RunState.TAKEOVER)
         return (f"{step} is stuck: {self.stuck[step]}; take over to finish it by hand", True)
 

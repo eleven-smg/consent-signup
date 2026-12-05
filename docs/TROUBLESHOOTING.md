@@ -192,3 +192,4 @@ and no selector has been recorded on a real page. `rehearse` is the supported pa
 | `E-DIAGNOSTICS-*` | this page |
 | `E-WARMUP-*` | [WARMUP.md](WARMUP.md) |
 | `E-BROWSER-*` | [BROWSER.md](BROWSER.md) |
+| the `E-CONSENT-*`, `E-CHALLENGE-*`, `E-SELECTOR-*`, `E-MAILBOX-*`, `E-OTP-*`, `E-SESSION-*` and `E-VAULT-LOCKED` taxonomy | [FAILURES.md](FAILURES.md) |
