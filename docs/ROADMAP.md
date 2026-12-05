@@ -9,7 +9,7 @@ Goal: no code that touches a browser until the rules are written down and review
 
 - [ ] ADR-0004: choose the automation surface (extension vs headed Playwright) — #8
 - [x] Consent gate specification — #1
-- [ ] Threat model for credential handling — #3
+- [x] Threat model for credential handling — #3
 - [x] Local encrypted vault specification — #4
 - [ ] CAPTCHA policy and detection, per ADR-0005 — #5
 - [ ] Platform compliance checklist — #11

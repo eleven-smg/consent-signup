@@ -152,10 +152,10 @@ Adversaries to consider: a malicious dependency, a shared machine, a future cont
 
 ## Acceptance criteria
 
-- [ ] Every asset has a control and a named gap
-- [ ] Every gap links to an issue in this repository
-- [ ] The document states which threats are explicitly accepted
-- [ ] `docs/PRIVACY.md` is updated if the model changes what is stored
+- [x] Every asset has a control and a named gap
+- [x] Every gap links to an issue in this repository
+- [x] The document states which threats are explicitly accepted
+- [x] `docs/PRIVACY.md` is updated if the model changes what is stored
 
 ## Hints
 
