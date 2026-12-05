@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -197,7 +198,7 @@ def test_a_process_that_ignores_terminate_is_killed(tmp_path: Path) -> None:
 
 
 def test_the_spawned_process_is_a_real_popen() -> None:
-    process = spawn(["cmd", "/c", "exit", "0"])
+    process = spawn([sys.executable, "-c", "pass"])
     assert process.pid > 0
     assert process.wait(timeout=10) == 0
 
