@@ -426,3 +426,21 @@ def test_cli_rehearse_ok_and_blocked(tmp_path: Path, capsys: pytest.CaptureFixtu
 def test_cli_drive_needs_an_address_to_submit(capsys: pytest.CaptureFixture[str]) -> None:
     assert browser_main(["drive", "--submit"]) == 2
     assert "--submit needs --fill" in capsys.readouterr().err
+
+
+def test_cli_drive_refuses_a_run_directory_that_already_holds_a_profile(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    profile = tmp_path / "run1" / "profile"
+    profile.mkdir(parents=True)
+    (profile / "Preferences").write_text("{}", encoding="utf-8")
+
+    assert browser_main(["drive", "--run-id", "run1", "--root", str(tmp_path)]) == 3
+    assert "E-SESSION-EXISTS" in capsys.readouterr().err
+
+
+def test_cli_drive_rejects_a_run_id_that_is_not_a_directory_name(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert browser_main(["drive", "--run-id", "..", "--root", str(tmp_path)]) == 2
+    assert "not a directory name" in capsys.readouterr().err

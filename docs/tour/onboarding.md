@@ -496,6 +496,10 @@ leaving it for the next run to inherit. A directory that still holds a profile i
 account's session. `--keep-profile` keeps it for debugging, and the docs say plainly that it then
 holds live session cookies.
 
+`consent-browser drive` uses the same rule: it generates a `drive-YYYYmmdd-HHMMSS` run id, opens the
+window in `.runs/<run_id>/profile`, and removes the profile on exit. A live smoke left no profile
+directory and no browser process carrying its path.
+
 ---
 
 ## 19. Check what parallel workers would cost
@@ -578,7 +582,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `772 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
+Expected: `775 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .

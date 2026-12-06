@@ -11,15 +11,18 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
 from ..consent import ActionKind, ConsentGate
+from ..session import DEFAULT_ROOT, Session, SessionError
 from ..state import STEPS, Run
 from .driver import (
     DEFAULT_TIMEOUT_MS,
     SIGNUP_URL,
     PlaywrightDriver,
+    StepResult,
     render_step,
     run_email_step,
     with_screenshot,
@@ -38,7 +41,10 @@ EXIT_REFUSED = 3
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="consent-browser",
-        description="Inspect the step map and page states. It never opens a browser.",
+        description=(
+            "Inspect the step map and page states offline, or drive the email step in one "
+            "headed window."
+        ),
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -84,7 +90,13 @@ def _parser() -> argparse.ArgumentParser:
         "--submit", action="store_true", help="press Continue once, with a consent action"
     )
     drive.add_argument(
-        "--profile", default="", help="profile directory (default .runs/browser/profile)"
+        "--run-id", default="", help="run directory name (default drive-<date>-<time>)"
+    )
+    drive.add_argument("--root", default=str(DEFAULT_ROOT), help="where run directories live")
+    drive.add_argument(
+        "--keep-profile",
+        action="store_true",
+        help="keep the profile after the run; it then holds live cookies",
     )
     drive.add_argument("--screenshot", default="", help="write a PNG after the step")
     drive.add_argument(
@@ -132,7 +144,7 @@ def _steps(args: argparse.Namespace) -> int:
         for item in SELECTORS:
             if not item.ready:
                 print(f"  unverified  {item.step:<8} {item.name:<16} {item.description}")
-        print("a live drive is refused until every selector is recorded on a real page (#14)")
+        print("a live drive needs every selector for its step (the email step has both)")
 
     if args.require_ready:
         try:
@@ -217,13 +229,48 @@ def _fields(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _default_run_id() -> str:
+    """A fresh directory name, so a new run never reuses another run's cookies."""
+    return time.strftime("drive-%Y%m%d-%H%M%S")
+
+
 def _drive(args: argparse.Namespace) -> int:
     if args.submit and not args.fill.strip():
         print("--submit needs --fill", file=sys.stderr)
         return EXIT_USAGE
 
-    profile = Path(args.profile) if args.profile else Path(".runs/browser/profile")
     timeout_ms = max(1, int(args.timeout * 1000))
+    run_id = args.run_id or _default_run_id()
+    try:
+        with Session(
+            run_id,
+            root=Path(args.root),
+            keep_profile=args.keep_profile,
+        ) as session:
+            result = _drive_step(
+                args,
+                profile=session.profile,
+                timeout_ms=timeout_ms,
+            )
+    except SessionError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except BrowserError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except ValueError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+    else:
+        print(render_step(result))
+    return EXIT_OK if result.ready else EXIT_REFUSED
+
+
+def _drive_step(args: argparse.Namespace, *, profile: Path, timeout_ms: int) -> StepResult:
+    """Open the one window for this run, run the step, and close it before teardown."""
     driver = None
     try:
         driver = PlaywrightDriver.launch(profile_dir=profile, headless=False, timeout_ms=timeout_ms)
@@ -247,21 +294,10 @@ def _drive(args: argparse.Namespace) -> int:
         if args.screenshot:
             driver.screenshot(Path(args.screenshot))
             result = with_screenshot(result, args.screenshot)
-    except BrowserError as exc:
-        print(f"{exc}", file=sys.stderr)
-        return EXIT_REFUSED
-    except ValueError as exc:
-        print(f"{exc}", file=sys.stderr)
-        return EXIT_USAGE
+        return result
     finally:
         if driver is not None:
             driver.close()
-
-    if args.json:
-        print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
-    else:
-        print(render_step(result))
-    return EXIT_OK if result.ready else EXIT_REFUSED
 
 
 def main(argv: list[str] | None = None) -> int:
