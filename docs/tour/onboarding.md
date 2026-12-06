@@ -258,6 +258,33 @@ dropped    0
 A dead proxy is dropped before allocation, and one that dies mid-account pauses with
 `E-EGRESS-LOST` instead of hopping. `direct` mode never opens the file. See `docs/EGRESS.md`.
 
+Before the first step, `consent_signup.egress_health` proves the route the operator chose: a
+direct probe, a proxy probe compared with the direct exit IP, or a check that a VPN tunnel
+interface is up. A proxy that silently falls back to the direct route is refused with
+`E-EGRESS-DOWN`; no tunnel is `E-NETWORK-NO-TUNNEL`. The route is fixed for the run, and the
+checkpoint keeps the mode, endpoint label, exit IP and country - never a password.
+
+```console
+$ consent-signup --egress-check config.json
+mode       direct
+endpoint   direct
+exit_ip    203.0.113.7
+country    NG
+```
+
+One request to a neutral endpoint, then the answer. Exit `0` proven, `3` refused, `2` config
+error. The password comes from the keyring by its `password_ref`, never from the file.
+
+A dead route is refused, not retried:
+
+```console
+$ consent-signup --egress-check dead-proxy.json
+E-EGRESS-DOWN: http://127.0.0.1:1 did not answer the probe: URLError
+```
+
+`vpn` mode is the weakest: it proves a tunnel interface is up and traffic flows, prints the
+matched interface, and says it cannot prove the traffic uses that interface.
+
 ---
 
 ## 13. Check the two opt-in extras
@@ -353,6 +380,18 @@ step email  page signup-form
 That output is from the real X entry page on 2026-12-06 (system Chrome 158.0.8127.108). The
 driver waited 6-10 s for the field on a cold profile, then found the enabled Continue inside a
 `<button>`; the disabled one is a styled `div`.
+
+Add `--egress-config config.json` to prove the network route first. The check runs before the run
+directory is created, so a dead proxy cannot leave a window or a profile behind:
+
+```console
+$ consent-browser drive --egress-config config.json
+egress     direct  203.0.113.7 NG
+step email  page signup-form
+...
+$ consent-browser drive --egress-config dead-proxy.json
+E-EGRESS-DOWN: http://127.0.0.1:1 did not answer the probe: URLError
+```
 
 The part that decides "what page is this" reads a URL, a title and visible text and returns one
 state:
@@ -582,7 +621,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `775 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
+Expected: `802 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .

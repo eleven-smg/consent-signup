@@ -25,11 +25,12 @@ consent gate (a human action per step)
 | Email queue, aliases, usernames, passwords | `vault`, `aliases`, `usernames`, `passwords` | working, values in the OS keyring |
 | Account record | `accounts` | working, stores a keyring reference |
 | Egress plan | `egress` | working, sticky labels only |
+| Egress health | `egress_health` | working offline; live check waits on a run (#25) |
 | Mailbox reader | `mailbox` | working against a real IMAP host |
 | Session isolation | `session` | directory and process half working |
 | Parallel worker arithmetic | `concurrency` | working, starts nothing |
 | Step map | `stepmap` | terminal control surface working |
-| Browser driver | `browser` | offline half only (#6, #14) |
+| Browser driver | `browser` | email step in a headed window (#6, #14) |
 | Warm-up budget and runner core | `warmup` | working without a browser (#65) |
 | Read-only account research | `lab` | fixture import works; live sample waits on #6, #14 |
 

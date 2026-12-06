@@ -28,6 +28,8 @@ A message never contains an address, a code, a password or a token.
 | `E-SESSION-LOST` | the browser or the page is gone | The browser or the page is gone. | `paused` | once | Open the page again; one retry is allowed. |
 | `E-SESSION-EXISTS` | the run directory already holds a browser profile | That run already has a browser profile. | `paused` | after the old profile is reset or a new run id is used | Finish or reset that run, or start a new run id. |
 | `E-SESSION-BUSY` | the run already has a live process | That run is already running. | `paused` | after the live process is stopped | Stop the current process before starting another. |
+| `E-EGRESS-DOWN` | the chosen network route could not be proven | The network route could not be proven. | `paused` | after the route is fixed | Check the proxy or the VPN, then check the route again. |
+| `E-NETWORK-NO-TUNNEL` | vpn mode was chosen and no tunnel is up | No VPN tunnel is up. | `paused` | after the tunnel is started | Start your VPN, then check the route again. |
 | `E-CONCURRENCY-PROXIES` | more workers were asked for than there are live proxies | There are not enough live proxies for that many workers. | `paused` | after more proxies are live or the worker count is lowered | Add proxies, or lower the worker count to the number of live proxies. |
 | `E-CONCURRENCY-MEMORY` | the worker count would not fit in the memory that is free | That many workers would not fit in this machine's free memory. | `paused` | after the worker count is lowered or memory is freed | Lower the worker count; the message names the largest count that fits. |
 | `E-EMAIL-IN-USE` | every address tried was already registered | Every address tried was already registered. | `paused` | after fresh addresses are added to the queue | Add fresh addresses to the email queue, then resume. |
@@ -57,6 +59,8 @@ A message never contains an address, a code, a password or a token.
 | `E-SESSION-LOST` | the step, the code and the last page state; never the page text |
 | `E-SESSION-EXISTS` | the run id and the profile path; never the profile contents |
 | `E-SESSION-BUSY` | the run id and the recorded pid; never the command line |
+| `E-EGRESS-DOWN` | the mode, the endpoint label and the kind of failure; never a credential |
+| `E-NETWORK-NO-TUNNEL` | the mode and the interface check; never an address |
 | `E-CONCURRENCY-PROXIES` | the worker count and the proxy count; never a proxy address or credential |
 | `E-CONCURRENCY-MEMORY` | the worker count, the estimate, the available memory and the reserve; nothing else |
 | `E-EMAIL-IN-USE` | the step, the attempt count and the masked addresses; never a full address |

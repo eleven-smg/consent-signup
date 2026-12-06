@@ -7,6 +7,22 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **The driver proves its route first (#25).** `consent-browser drive --egress-config` runs the
+  egress check before the run directory exists and passes the proxy to Playwright at context
+  level; a dead proxy exits `3` with no window, no profile and no run directory. 2 new tests.
+- **`consent-signup --egress-check` (#25).** Prove the route from a config file before a run:
+  exit `0` proven, `3` refused, `2` config error, `--json` for the same facts. The password named
+  by `password_ref` is read from the keyring, a config with a byte-order mark is read correctly,
+  and an HTTP status such as `429` is reported as itself. The default probe endpoint is
+  `https://api.country.is/`, which needs no key. 5 new tests.
+- **Egress health check (#25).** `consent_signup.egress_health` proves the chosen route before the
+  first step: `direct` probes once, `proxy` compares the proxy exit IP with the direct one and
+  refuses a silent fallback with `E-EGRESS-DOWN`, and `vpn` checks for a local tunnel interface
+  without starting or stopping anything (`E-NETWORK-NO-TUNNEL`). `RunEgress` fixes the route for
+  the run (`E-EGRESS-FIXED`), the checkpoint stores mode, credential-free endpoint label, exit IP
+  and country, a proxy URL carrying a password is refused, and `playwright_proxy()` returns the
+  context-level shape Playwright expects. 20 new tests, including a real probe to a closed local
+  port and a source scan proving the module never shells out.
 - **The driver runs inside a per-run session (#16).** `consent-browser drive` now generates a
   `drive-YYYYmmdd-HHMMSS` run id, opens the window in `.runs/<run_id>/profile`, refuses a
   directory that already holds a profile with `E-SESSION-EXISTS` before Playwright is imported,

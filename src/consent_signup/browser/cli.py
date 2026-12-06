@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from ..consent import ActionKind, ConsentGate
+from ..egress_health import E_EGRESS_CONFIG, EgressHealthError, read_config
 from ..session import DEFAULT_ROOT, Session, SessionError
 from ..state import STEPS, Run
 from .driver import (
@@ -99,6 +100,11 @@ def _parser() -> argparse.ArgumentParser:
         help="keep the profile after the run; it then holds live cookies",
     )
     drive.add_argument("--screenshot", default="", help="write a PNG after the step")
+    drive.add_argument(
+        "--egress-config",
+        default="",
+        help="prove the route in this JSON file before opening the window",
+    )
     drive.add_argument(
         "--timeout", type=float, default=DEFAULT_TIMEOUT_MS / 1000, help="seconds per wait"
     )
@@ -240,6 +246,20 @@ def _drive(args: argparse.Namespace) -> int:
         return EXIT_USAGE
 
     timeout_ms = max(1, int(args.timeout * 1000))
+    proxy: dict[str, str] | None = None
+    if args.egress_config:
+        try:
+            health = read_config(Path(args.egress_config))
+        except ValueError as exc:
+            print(f"{exc}", file=sys.stderr)
+            return EXIT_USAGE
+        except EgressHealthError as exc:
+            print(f"{exc}", file=sys.stderr)
+            return EXIT_USAGE if exc.code == E_EGRESS_CONFIG else EXIT_REFUSED
+        proxy = health.choice.playwright_proxy()
+        line = f"egress     {health.label}  {health.exit.ip} {health.exit.country or '?'}"
+        print(line, file=sys.stderr if args.json else sys.stdout)
+
     run_id = args.run_id or _default_run_id()
     try:
         with Session(
@@ -251,6 +271,7 @@ def _drive(args: argparse.Namespace) -> int:
                 args,
                 profile=session.profile,
                 timeout_ms=timeout_ms,
+                proxy=proxy,
             )
     except SessionError as exc:
         print(f"{exc.code}: {exc}", file=sys.stderr)
@@ -269,11 +290,19 @@ def _drive(args: argparse.Namespace) -> int:
     return EXIT_OK if result.ready else EXIT_REFUSED
 
 
-def _drive_step(args: argparse.Namespace, *, profile: Path, timeout_ms: int) -> StepResult:
+def _drive_step(
+    args: argparse.Namespace,
+    *,
+    profile: Path,
+    timeout_ms: int,
+    proxy: dict[str, str] | None = None,
+) -> StepResult:
     """Open the one window for this run, run the step, and close it before teardown."""
     driver = None
     try:
-        driver = PlaywrightDriver.launch(profile_dir=profile, headless=False, timeout_ms=timeout_ms)
+        driver = PlaywrightDriver.launch(
+            profile_dir=profile, headless=False, timeout_ms=timeout_ms, proxy=proxy
+        )
         if args.submit:
             run = Run()
             run.start()

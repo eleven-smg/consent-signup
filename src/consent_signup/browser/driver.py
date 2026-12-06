@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from ..consent import Action, ActionKind, ConsentGate
 from ..state import Run
@@ -265,8 +265,14 @@ class PlaywrightDriver:
         profile_dir: str | Path,
         headless: bool = False,
         timeout_ms: int = DEFAULT_TIMEOUT_MS,
+        proxy: dict[str, str] | None = None,
     ) -> PlaywrightDriver:
-        """Open one headed window, bundled Chromium first and installed Chrome second."""
+        """Open one headed window, bundled Chromium first and installed Chrome second.
+
+        ``proxy`` is the context-level shape from
+        :meth:`consent_signup.egress_health.EgressChoice.playwright_proxy`; it is ``None`` for a
+        direct route, and system proxy settings are never touched.
+        """
         try:
             from playwright.sync_api import sync_playwright
         except ImportError as exc:  # pragma: no cover - the extra is optional
@@ -288,6 +294,7 @@ class PlaywrightDriver:
                     channel=channel,
                     viewport={"width": 1280, "height": 900},
                     timeout=timeout_ms,
+                    proxy=cast(Any, proxy),
                 )
             except Exception as exc:  # noqa: BLE001 - each channel is tried once
                 failures.append(f"{channel or 'bundled'}: {str(exc).splitlines()[0]}")

@@ -61,6 +61,9 @@ project studied. If a new class of secret appears, it gets a failing test first.
 
 - The assistant talks to the signup site and, if the operator connected one, to their mailbox over
   IMAP. Nothing else.
+- The egress health check makes one request to a neutral endpoint, `https://api.country.is/` by
+  default, through the route the operator chose. It records the exit IP and country in the run
+  checkpoint. The endpoint is configurable, and no other request is made for the check.
 - No update checks, no usage pings, no crash reporting endpoint.
 - Dependencies are pinned in `pyproject.toml`; CI runs a dependency audit. A dependency that
   downloads and executes code at runtime is rejected on sight — one audited repository installs a
