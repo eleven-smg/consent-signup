@@ -590,7 +590,7 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 47 source
+Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 48 source
 files`. The file count depends on what is in your checkout, so only the three verdicts matter.
 
 ---

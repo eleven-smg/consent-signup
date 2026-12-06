@@ -240,22 +240,27 @@ signup form. See [VAULTS.md](VAULTS.md#an-already-registered-address).
 
 ### Pending rows
 
-One row remains: a step that sits in `waiting` with no challenge visible needs the live step map, and
-the live step map needs the visible driver (#6, #14). Until then the honest answer is "not built
-yet", and the [feature guide](FEATURE-GUIDE.md#not-built-yet) is the source of truth. The terminal
-map answers the neighbouring question today:
+One row remains: a step that sits in `waiting` with no challenge visible needs the in-window step
+map, and the map needs the later steps (#6, #14). The terminal map and the driver's waiting result
+answer the neighbouring question today:
 
 ```console
 $ consent-browser steps --require-ready
 step     selectors verified  action
-email            2        0  fill the address field and continue
+email            2        2  fill the address field and continue
+captcha          2        0  hand the page to the operator, then confirm it is clear
 ...
-selectors: 0 of 15 verified
-E-BROWSER-SELECTOR: step 'email' still has unverified selector(s): email_input, email_continue;
+selectors: 2 of 15 verified
+a live drive needs every selector for its step (the email step has both)
+E-BROWSER-SELECTOR: step 'captcha' still has unverified selector(s): captcha_frame, captcha_done;
 record them on a live page before driving (#14)
 $ echo $LASTEXITCODE
 3
 ```
+
+The refusal moved from `email` to `captcha` when the entry page was recorded. The email step's own
+waiting result (field missing, control never enabled, challenge) is tested with a fake page and
+documented in [BROWSER.md](BROWSER.md).
 
 ## What to attach to a bug report
 
