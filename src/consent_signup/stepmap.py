@@ -18,6 +18,18 @@ from enum import Enum
 from pathlib import Path
 from typing import TextIO
 
+from .browser.captcha import (
+    CAPTCHA_HELP_URL,
+    CONTINUE_LABEL,
+    E_CHALLENGE_PRESENT,
+    TIMEOUT_REASON,
+    UNKNOWN_REASON,
+    CaptchaDetection,
+    CaptchaPause,
+    CaptchaSource,
+    continue_after_captcha,
+    pause_for_captcha,
+)
 from .failures import lookup
 from .onboarding import (
     E_ONBOARD_AMBIGUOUS,
@@ -32,14 +44,19 @@ DEFAULT_MAP_PATH = Path(".runs/stepmap.json")
 
 HELP = (
     "commands: start, done, takeover, handback, continue, resume, skip, "
-    "enter <step>, stuck [code|reason], onboard [step [state]], "
-    "unknown <prompt>, remember <state>, save, map, quit"
+    "enter <step>, stuck [code|reason], captcha [frame|container|page|timeout], solved, "
+    "onboard [step [state]], unknown <prompt>, remember <state>, save, map, quit"
 )
 
 
 def onboarding_path_for(checkpoint: Path) -> Path:
     """The decisions file that sits next to a checkpoint."""
     return checkpoint.with_name(checkpoint.stem + ".onboarding.json")
+
+
+def captcha_path_for(checkpoint: Path) -> Path:
+    """The fail-safe CAPTCHA pause reason that sits next to a checkpoint."""
+    return checkpoint.with_name(checkpoint.stem + ".captcha.json")
 
 
 class RowStatus(str, Enum):
@@ -70,11 +87,13 @@ class StepMap:
         checkpoint: Path | None = None,
         stuck: dict[str, str] | None = None,
         onboarding: Onboarding | None = None,
+        captcha: CaptchaPause | None = None,
     ) -> None:
         self.run = run or Run()
         self.checkpoint = checkpoint
         self.stuck: dict[str, str] = dict(stuck or {})
         self.onboarding = onboarding or Onboarding()
+        self.captcha = captcha
         self.pending_prompt = ""
 
     @classmethod
@@ -82,9 +101,24 @@ class StepMap:
         """Resume the checkpoint and its decisions if they exist, otherwise start fresh."""
         target = Path(path)
         decisions = onboarding_path_for(target)
+        pause_path = captcha_path_for(target)
         onboarding = Onboarding.load(decisions) if decisions.exists() else None
+        captcha = CaptchaPause.load(pause_path) if pause_path.exists() else None
         if target.exists():
-            return cls(Run.load(target), checkpoint=target, onboarding=onboarding)
+            run = Run.load(target)
+            # The sidecar is written before a pausing checkpoint and removed after a resuming one.
+            # A hard stop between those writes must therefore fail safe, never lose the pause.
+            if captcha is not None and run.step == "captcha" and run.state is RunState.RUNNING:
+                run.transition(RunState.PAUSED)
+            if run.step == "captcha" and run.state is RunState.PAUSED and captcha is None:
+                captcha = CaptchaPause(
+                    reason=(
+                        "the run is paused at captcha; look at the visible page before continuing"
+                    )
+                )
+            if run.step != "captcha" or run.state not in (RunState.RUNNING, RunState.PAUSED):
+                captcha = None
+            return cls(run, checkpoint=target, onboarding=onboarding, captcha=captcha)
         return cls(checkpoint=target, onboarding=onboarding)
 
     # ------------------------------------------------------------------ rows
@@ -111,7 +145,12 @@ class StepMap:
                 RunState.TAKEOVER,
                 RunState.PAUSED,
             ):
-                rows.append(Row(step, RowStatus.WAITING, "the operator has the page"))
+                note = (
+                    self.captcha.reason
+                    if step == "captcha" and self.captcha is not None
+                    else "the operator has the page"
+                )
+                rows.append(Row(step, RowStatus.WAITING, note))
             elif index < self.current_index:
                 rows.append(Row(step, RowStatus.SKIPPED, "not completed; passed by the operator"))
             else:
@@ -134,6 +173,17 @@ class StepMap:
             lines.append("take over: finish this page, then `continue` (next step) or `handback`")
         lines.append("")
         lines.append(self.onboarding.render())
+        if (
+            self.captcha is not None
+            and self.run.step == "captcha"
+            and self.run.state is RunState.PAUSED
+        ):
+            lines.append("")
+            lines.append(f"captcha paused: {self.captcha.reason}")
+            lines.append(f"What is a CAPTCHA? {CAPTCHA_HELP_URL}")
+            lines.append(f"`solved` = {CONTINUE_LABEL}")
+            if self.captcha.confirmation_required:
+                lines.append("the last signal was a timeout; confirm the page is clear by eye")
         lines.append(HELP)
         return "\n".join(lines)
 
@@ -156,6 +206,8 @@ class StepMap:
             "skip": self._skip,
             "enter": self._enter,
             "stuck": self._stuck,
+            "captcha": self._captcha,
+            "solved": self._solved,
             "onboard": self._onboard,
             "unknown": self._unknown,
             "remember": self._remember,
@@ -217,6 +269,8 @@ class StepMap:
     def _resume(self, _: str) -> tuple[str, bool]:
         if self.run.state is not RunState.PAUSED:
             return (f"nothing to resume while {self.run.state.value}", True)
+        if self.captcha is not None and self.run.step == "captcha":
+            return (f"use `solved` for {CONTINUE_LABEL}", True)
         self.run.transition(RunState.RUNNING)
         return (f"resumed at {self.run.step}", True)
 
@@ -230,6 +284,8 @@ class StepMap:
     def _enter(self, argument: str) -> tuple[str, bool]:
         if not argument:
             return (f"enter needs a step: {', '.join(STEPS)}", True)
+        if self.captcha is not None:
+            return (f"finish the CAPTCHA pause with `solved` before entering {argument}", True)
         step = self.run.enter(argument)
         return (f"entered at {step}; earlier steps are recorded as skipped", True)
 
@@ -241,9 +297,58 @@ class StepMap:
         if argument:
             with suppress(KeyError):
                 reason = lookup(argument).message
+                if argument.upper() == E_CHALLENGE_PRESENT and step == "captcha":
+                    return self._pause_captcha(
+                        CaptchaDetection(
+                            present=True,
+                            source=CaptchaSource.PAGE,
+                            reason=reason,
+                        )
+                    )
         self.stuck[step] = reason
         self.run.transition(RunState.TAKEOVER)
         return (f"{step} is stuck: {self.stuck[step]}; take over to finish it by hand", True)
+
+    def _captcha(self, argument: str) -> tuple[str, bool]:
+        source_name = argument or "page"
+        try:
+            source = CaptchaSource(source_name)
+        except ValueError:
+            return ("captcha needs frame, container, page or timeout", True)
+        if source in (CaptchaSource.NONE,):
+            return ("captcha needs frame, container, page or timeout", True)
+        reasons = {
+            CaptchaSource.FRAME: "a visible challenge frame is on the page",
+            CaptchaSource.CONTAINER: "a visible challenge container is on the page",
+            CaptchaSource.PAGE: UNKNOWN_REASON,
+            CaptchaSource.TIMEOUT: TIMEOUT_REASON,
+        }
+        return self._pause_captcha(
+            CaptchaDetection(
+                present=True,
+                source=source,
+                reason=reasons[source],
+                confirmation_required=source is CaptchaSource.TIMEOUT,
+            )
+        )
+
+    def _pause_captcha(self, detection: CaptchaDetection) -> tuple[str, bool]:
+        self.captcha = pause_for_captcha(self.run, detection)
+        if self.checkpoint is not None:
+            self._persist(self.checkpoint)
+        return (
+            f"captcha paused: {self.captcha.reason}; `{CONTINUE_LABEL}` is `solved`",
+            True,
+        )
+
+    def _solved(self, _: str) -> tuple[str, bool]:
+        if self.captcha is None:
+            return ("no detected CAPTCHA pause to continue from", True)
+        following = continue_after_captcha(self.run)
+        self.captcha = None
+        if self.checkpoint is not None:
+            self._persist(self.checkpoint)
+        return (f"continued past captcha; next {following or 'none (run complete)'}", True)
 
     def _onboard(self, argument: str) -> tuple[str, bool]:
         parts = argument.split()
@@ -304,13 +409,23 @@ class StepMap:
             True,
         )
 
+    def _persist(self, target: Path) -> tuple[Path, Path]:
+        """Save the reason before the pausing checkpoint, and clear it after the resume."""
+        pause_path = captcha_path_for(target)
+        if self.captcha is not None:
+            self.captcha.save(pause_path)
+        written = self.run.save(target)
+        if self.captcha is None:
+            pause_path.unlink(missing_ok=True)
+        decisions = self.onboarding.save(onboarding_path_for(written))
+        return written, decisions
+
     def _save(self, argument: str) -> tuple[str, bool]:
         target = Path(argument) if argument else self.checkpoint
         if target is None:
             return ("no checkpoint path; use `save <path>`", True)
-        written = self.run.save(target)
+        written, decisions = self._persist(target)
         self.checkpoint = written
-        decisions = self.onboarding.save(onboarding_path_for(written))
         return (f"saved {written} and {decisions}", True)
 
     def _map(self, _: str) -> tuple[str, bool]:
@@ -328,8 +443,7 @@ class StepMap:
             self.run.transition(RunState.PAUSED)
         saved = ""
         if self.checkpoint is not None:
-            written = self.run.save(self.checkpoint)
-            decisions = self.onboarding.save(onboarding_path_for(written))
+            written, decisions = self._persist(self.checkpoint)
             saved = f"; saved {written} and {decisions}"
         if self.run.state is RunState.DONE:
             return f"finished{saved}"

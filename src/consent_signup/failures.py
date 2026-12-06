@@ -136,10 +136,13 @@ FAILURES: tuple[Failure, ...] = (
         code="E-CHALLENGE-PRESENT",
         meaning="a human challenge is blocking the step",
         message="The site is asking for a human check.",
-        state=RunState.TAKEOVER,
+        state=RunState.PAUSED,
         retry="never automatically",
-        recovery="Finish the check yourself, then continue. The tool will not solve it.",
-        log="the step, the code and the page state; never the challenge contents",
+        recovery="Review the visible challenge, then continue only after the page is clear.",
+        log=(
+            "the step, the code, the detection source and the pause reason; "
+            "never the challenge contents"
+        ),
     ),
     Failure(
         code="E-SELECTOR-MOVED",

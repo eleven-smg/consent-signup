@@ -12,7 +12,8 @@ before any click exists.
 
 The rule behind all of it: **state is never inferred from a screenshot or a sleep.** A page
 reports a URL, a title and some visible text. Those three signals are classified into one named
-state. If nothing matches, the state is `unknown` and the walk stops; it never guesses.
+state. If nothing matches, the state is `unknown` and CAPTCHA detection fails safe to a pause; it
+never guesses or calls the page clear.
 
 ## What works today
 
@@ -20,7 +21,7 @@ state. If nothing matches, the state is `unknown` and the walk stops; it never g
 $ consent-browser steps
 step     selectors verified  action
 email            2        2  fill the address field and continue
-captcha          2        0  hand the page to the operator, then confirm it is clear
+captcha          2        0  detect, show the blocked-step control, and continue only when clear
 signup           4        0  fill the reviewed fields and submit on request
 verify           2        0  retrieve the code and let the operator paste it
 profile          4        0  apply the optional photo, name and bio
@@ -48,6 +49,7 @@ Everything except `drive` is offline. `drive` opens one headed window:
 | --- | --- | --- |
 | `steps [--json] [--require-ready]` | the step map, the selector checklist and how many are verified; `--require-ready` refuses while any is unverified | `0`, or `3` with `E-BROWSER-SELECTOR` |
 | `classify FILE` | name the state of one page signal (`-` reads stdin) | `0` known, `3` take-over or unknown |
+| `captcha FILE [--json]` | fail-safe challenge detection from frames, containers, page text and timeout | `0` clear, `3` challenge-present, `2` bad input |
 | `rehearse FILE [--json]` | walk a scripted page sequence, including a take-over | `0` complete, `3` stopped |
 | `fields FILE [--locale L] [--require a,b] [--json]` | resolve the fields on a page description without reading their labels | `0` resolved, `3` `E-SELECTOR-MOVED` |
 | `drive [--fill ADDRESS] [--submit] [--screenshot FILE] [--egress-config FILE]` | open one headed window and run the email step up to submit; `--submit` needs a consent action | `0` ready, `3` handed over |
@@ -66,8 +68,9 @@ step email  page signup-form
 ```
 
 `--json` prints the same facts as one object. The exit code is `0` only when the field was
-filled and the control reached `enabled`; a challenge, a missing field or a control that never
-enables is a `waiting` result that exits `3` and tells the operator to finish the page by hand.
+filled and the control reached `enabled`; a challenge, an unknown page or a control that never
+enables exits `3` and tells the operator to review the page. A field wait that expires is a
+possible challenge requiring visual confirmation, not a clear page.
 
 `--egress-config config.json` proves the network route before the run directory is created, so
 a dead proxy cannot leave a window or a profile behind. The route is passed to Playwright at
@@ -111,6 +114,48 @@ carrying its path. `--keep-profile` keeps it and holds live cookies, so it is a 
 `--submit` is the only path that clicks. It needs `--fill`, a `Run` and an issued `ConsentGate`
 action; the CLI asks the gate for a fresh action immediately before the click, so a stale or
 missing action raises `E-CONSENT-*` and nothing is clicked. No test opens a browser.
+
+## Fail-safe CAPTCHA detection (#5)
+
+`consent-browser captcha OBSERVATION.json` reads one page description and returns a decision. It
+never opens a browser, contacts a provider or reads a key. Exit `3` means `challenge-present` or
+another blocking page such as `checkpoint`, exit `0` means `clear`, and exit `2` means the
+observation is invalid.
+
+The detector tries, in order:
+
+1. a **visible frame** whose role or accessible name names a challenge;
+2. a **visible container** whose role, name or text names a challenge;
+3. a **page-level marker** in the URL, title or visible text;
+4. a **timeout**, which means the operator must look at the page and confirm by eye.
+
+An unrecognised page is deliberately `challenge-present`. Hidden frames and containers do not
+block a recognised clear page. No provider frame id or source URL is used, and the driver never
+enters the challenge frame.
+
+```console
+$ consent-browser captcha tests/fixtures/captcha-unknown.json
+E-CHALLENGE-PRESENT: the page is unrecognised; treated as a challenge so the step cannot be skipped
+step captcha is blocked; the browser stays visible and nothing is clicked inside it
+What is a CAPTCHA? https://en.wikipedia.org/wiki/CAPTCHA
+Continue control: I've solved it — continue
+```
+
+Add `--json` for `status`, `present`, `blocked`, `other_block`, `source`, `reason`,
+`confirmation_required` and `code`.
+`tests/fixtures/captcha-clear.json` is the control case and prints `clear  the account creation
+form is on screen`.
+
+The visible driver supplies frame and container facts without clicking or scrolling. A challenge
+or an unknown page stops the email step before an address is typed; a field wait that expires is a
+possible challenge, not proof that the page is safe to skip. These paths are covered by fixtures.
+**Not live-verified:** no real provider challenge has been available during an authorised run, so
+the semantic DOM read still needs that live check. The two verified selectors remain the email
+ones; this change does not mark CAPTCHA selectors verified.
+
+In every mode the assistant must not click inside the challenge, scroll it aggressively, reload to
+dodge it, or retry the same challenge more than once. `off` and `manual` make no solver network
+call. The solving extension is #33.
 
 ## The states
 
@@ -224,7 +269,7 @@ the page said. The walk classifies it and then:
 
 - a take-over state **pauses** at that step; the next observation must show the operator cleared
   the page, otherwise the walk refuses to retry through it;
-- `unknown` stops the walk;
+- `unknown` is a fail-safe challenge pause, not a clear page;
 - a normal state marks the step done and moves on;
 - the walk only succeeds when every step was reached and the last page is `logged-in`.
 
@@ -234,7 +279,7 @@ the page said. The walk classifies it and then:
 $ consent-browser rehearse docs/tour/page-script.json
 ok    email    logged-out    a public landing page is on screen
 pause captcha  challenge     a human challenge is on screen
-      take over: hand the page to the operator, then confirm it is clear; the tool will not solve it
+      take over: detect, show the blocked-step control, and continue only when clear; nothing inside the page is clicked
 ok    captcha  logged-out    a public landing page is on screen
 ok    signup   signup-form   the account creation form is on screen
 ok    verify   verify-code   a code is being requested or checked
@@ -267,21 +312,24 @@ may only move forward. `url`, `title` and `text` are optional, but at least one 
 - The offline commands never open a browser. Only `drive` does, and only the email step.
 - The other five steps have no verified selectors, so they are not driven. That is #14.
 - No landmark rule exists yet: it needs page geometry, which arrives with the later steps.
-- No CAPTCHA is detected on a live page or solved, ever.
-- No credentials, codes or cookies are read or stored. The profile directory holds whatever the
+- CAPTCHA detection has not been exercised on a real provider challenge yet; only the fixture and
+  semantic DOM-adapter paths are tested. Automatic solving is #33, not part of this command.
+- No credentials, codes or cookies are read or stored by the detector. The profile directory holds whatever the
   site writes there; it is under `.runs/`, which is never committed.
 
 ## Tests
 
 ```console
-$ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py -q
-98 passed
+$ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py tests/test_captcha.py -q
+142 passed
 ```
 
 The suite covers every state and the ordering that makes a challenge win over a logged-in URL,
 the `unknown` result, signal validation, the selector checklist and its refusal, the verified-
-without-a-value guard, a clean walk, a pause and resume, a repeated challenge, an unknown page, a
-script that ends outside the app, a missing step, a backwards script, JSON round-tripping and the
-CLI exit codes. `tests/test_fields.py` adds two locales for the same signup page, the
-stable-over-text precedence, an untested locale, ambiguous pages, the registry guards and the
-`fields` CLI exit codes.
+without-a-value guard, a clean walk, a pause and resume, a repeated challenge, an unknown page
+becoming a fail-safe challenge, a script that ends outside the app, a missing step, a backwards
+script, JSON round-tripping and the CLI exit codes. `tests/test_fields.py` adds two locales for the
+same signup page, stable-over-text precedence, an untested locale, ambiguous pages, the registry
+guards and the `fields` CLI exit codes. `tests/test_captcha.py` proves signal order, hidden-element
+handling, timeout confirmation, the unknown-page fixture, restart-safe pause persistence, the
+continue control, report output and the absence of a provider or network path.

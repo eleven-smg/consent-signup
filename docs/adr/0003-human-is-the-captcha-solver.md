@@ -30,6 +30,21 @@ The assistant detects the challenge, brings it into view, explains what is being
 the operator, and continues on an explicit action. No solver service, no token injection, no
 retry-until-challenge-disappears loop.
 
+## Detection
+
+The current, binding detection contract is in [ADR-0005 — Detection](0005-captcha-solving-extension.md#detection).
+It preserves this decision's fail-safe rule: a challenge frame, a visible container and a page
+indicator are checked before a bounded timeout, and an unrecognised page is never treated as clear.
+ADR-0005 adds the separately authorised `auto` mode; it does not weaken detection or operator
+visibility.
+
+## UI
+
+The current, binding blocked-step contract is in [ADR-0005 — UI](0005-captcha-solving-extension.md#ui).
+The operator sees which step is blocked, a short explanation and a persistent **I've solved it —
+continue** control. The run is `paused` at `captcha`, and the reason survives a restart beside the
+checkpoint.
+
 ## Consequences
 
 - Runs are slower and need a human present. That is the product, not a limitation.

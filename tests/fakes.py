@@ -19,6 +19,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from consent_signup.browser.captcha import CaptchaObservation, ContainerSignal, FrameSignal
 from consent_signup.browser.driver import CONTINUE_TEXT, ControlState
 from consent_signup.browser.pages import PageSignal
 
@@ -45,6 +46,8 @@ class FakePage:
     text: str = ENTRY_TEXT
     field_present: bool = True
     control: ControlState = ControlState.ENABLED
+    captcha_frames: list[FrameSignal] = field(default_factory=list)
+    captcha_containers: list[ContainerSignal] = field(default_factory=list)
     #: What the page shows after a click. ``None`` keeps ``text`` unchanged.
     after_click: str | None = None
     typed: list[tuple[str, str]] = field(default_factory=list)
@@ -94,6 +97,14 @@ class PageDriver:
 
     def signal(self) -> PageSignal:
         return self.page.read()
+
+    def captcha_observation(self, *, timed_out: bool = False) -> CaptchaObservation:
+        return CaptchaObservation(
+            page=self.page.read(),
+            frames=tuple(self.page.captcha_frames),
+            containers=tuple(self.page.captcha_containers),
+            timed_out=timed_out,
+        )
 
     def wait_for(self, selector: str, *, timeout_ms: int = 15000) -> bool:
         return self.page.wait_for(selector, timeout_ms=timeout_ms)

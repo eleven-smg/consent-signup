@@ -16,6 +16,7 @@ $ pytest -q
 | `tests/test_redact.py` | OTPs, emails, bearer tokens, `auth_token`/`ct0`, key-shaped strings, idempotence, log filter, recursive mapping | pure unit |
 | `tests/test_cli.py` | `--dry-run`, `--report`, exit codes, help text | pure unit + `tmp_path` |
 | `tests/test_fixtures.py` | a step end to end over `FakePage`, fixture size and forbidden shapes, the live gate | pure unit |
+| `tests/test_captcha.py` | signal order, hidden elements, unknown-page fail-safe, timeout confirmation, pause/restart UI, no provider path | fixture + pure unit |
 
 No test opens a socket, launches a browser or reads a real mailbox. CI would fail if one did; see
 the fixture policy below.
@@ -49,9 +50,10 @@ the fixture policy below.
   check the size and the forbidden words before committing. A fixture must be under 200 KB;
   `tests/test_fixtures.py` fails the build above that.
 
-Only the entry page exists today (`signup-x-entry.json`, 481 bytes, attributes only). The other
-five steps need an operator-authorized live signup, so their fixtures are tracked in #12 and
-#14 rather than invented.
+The only real captured page is the entry page (`signup-x-entry.json`, attributes only). The CAPTCHA
+fixtures are explicitly hand-written detector inputs, not claims about a provider's live markup.
+Real hand-trimmed pages for the other five steps still need an operator-authorized live signup, so
+they are tracked in #12 and #14 rather than invented.
 
 The browser driver (#6) is not a test dependency. Every test uses a fake page; the `browser`
 extra is installed only for a live run. The #8 spike that chose Playwright ran headed on a real

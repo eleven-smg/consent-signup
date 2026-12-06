@@ -19,6 +19,7 @@ from ..consent import ActionKind, ConsentGate
 from ..egress_health import E_EGRESS_CONFIG, EgressHealthError, read_config
 from ..session import DEFAULT_ROOT, Session, SessionError
 from ..state import STEPS, Run
+from .captcha import CaptchaObservation, detect_captcha, render_captcha_detection
 from .driver import (
     DEFAULT_TIMEOUT_MS,
     SIGNUP_URL,
@@ -60,6 +61,12 @@ def _parser() -> argparse.ArgumentParser:
     classify_cmd = sub.add_parser("classify", help="name the state of one page signal")
     classify_cmd.add_argument("path", nargs="?", default="-", help="JSON file, or - for stdin")
     classify_cmd.add_argument("--json", action="store_true")
+
+    captcha = sub.add_parser(
+        "captcha", help="detect a challenge in one page observation; makes no network call"
+    )
+    captcha.add_argument("path", nargs="?", default="-", help="JSON file, or - for stdin")
+    captcha.add_argument("--json", action="store_true")
 
     rehearse = sub.add_parser("rehearse", help="walk a scripted page sequence")
     rehearse.add_argument("path", help="rehearsal script JSON")
@@ -175,6 +182,21 @@ def _classify(args: argparse.Namespace) -> int:
     else:
         print(render_verdict(verdict))
     return EXIT_REFUSED if (verdict.needs_takeover or verdict.is_unknown) else EXIT_OK
+
+
+def _captcha(args: argparse.Namespace) -> int:
+    try:
+        observation = CaptchaObservation.from_dict(_read_json(args.path))
+    except (ValueError, BrowserError) as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    detection = detect_captcha(observation)
+    if args.json:
+        print(json.dumps(detection.to_dict(), indent=2, sort_keys=True))
+    else:
+        print(render_captcha_detection(detection))
+    return EXIT_REFUSED if detection.blocked else EXIT_OK
 
 
 def _rehearse(args: argparse.Namespace) -> int:
@@ -335,6 +357,8 @@ def main(argv: list[str] | None = None) -> int:
         return _steps(args)
     if args.command == "classify":
         return _classify(args)
+    if args.command == "captcha":
+        return _captcha(args)
     if args.command == "rehearse":
         return _rehearse(args)
     if args.command == "fields":

@@ -1,0 +1,9 @@
+{
+  "note": "Hand-written clear signup page for the #5 detector control case; no captured session data.",
+  "url": "https://example.test/signup",
+  "title": "Create your account",
+  "text": "Create your account. Phone, email, or username. Date of birth.",
+  "frames": [],
+  "containers": [],
+  "timed_out": false
+}

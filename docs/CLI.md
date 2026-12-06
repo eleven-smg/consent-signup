@@ -70,6 +70,9 @@ history    4 transition(s)
 ```
 
 - `--json` emits the same data as one object.
+- A `<checkpoint>.captcha.json` sibling adds the paused challenge's source, fixed reason and
+  timeout-confirmation flag. `<checkpoint>.onboarding.json` adds onboarding decisions. Invalid
+  sidecars are refused rather than half-read.
 - `--strict` refuses a checkpoint containing a field this version does not know. Without it,
   extra fields are ignored so an older binary can still read a newer file.
 

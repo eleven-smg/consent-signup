@@ -68,14 +68,15 @@ def test_a_submit_with_consent_clicks_once_and_re_reads_the_page() -> None:
     assert result.page == "verify-code"
 
 
-def test_a_missing_field_is_a_waiting_result_not_an_exception() -> None:
+def test_a_missing_field_fails_safe_instead_of_raising() -> None:
     page = FakePage(field_present=False)
 
     result = run_email_step(PageDriver(page), address="preview@example.invalid")
 
     assert result.ready is False
+    assert result.page == "challenge"
     assert result.control == ControlState.ABSENT.value
-    assert "did not appear" in result.note
+    assert "confirm by eye" in result.reason
 
 
 def test_the_rendered_line_names_the_step_and_the_page() -> None:

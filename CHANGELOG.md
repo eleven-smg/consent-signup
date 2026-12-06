@@ -7,6 +7,16 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Fail-safe CAPTCHA detection and a restart-safe blocked-step control (#5).**
+  `consent_signup.browser.captcha` checks visible challenge frames, visible containers and page
+  indicators before treating a bounded timeout as a possible challenge. An unrecognised page is
+  always `challenge-present`. `consent-browser captcha OBSERVATION.json` runs offline; the visible
+  driver stops before typing on a challenge or unknown page. The terminal map's `captcha` command
+  pauses at `captcha`, saves `<checkpoint>.captcha.json`, and shows **I've solved it — continue**;
+  `solved` resumes at `signup`, while plain `resume` and `enter` cannot bypass it. `--report` includes the saved
+  reason. ADR-0005 and `docs/SAFETY.md` now share the exact forbidden behaviours. No solver client,
+  key or network path was added; automatic solving remains #33, and a real provider challenge is
+  still an honest live-verification limit.
 - **Onboarding as seven decided sub-steps (#40).** `consent_signup.onboarding` models avatar,
   bio, topics, follow, notifications, app-download and contact-sync, each with a state and a
   derived action. Only the two profile steps may be automatic; `follow` does nothing without an

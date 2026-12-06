@@ -250,7 +250,7 @@ answer the neighbouring question today:
 $ consent-browser steps --require-ready
 step     selectors verified  action
 email            2        2  fill the address field and continue
-captcha          2        0  hand the page to the operator, then confirm it is clear
+captcha          2        0  detect, show the blocked-step control, and continue only when clear
 ...
 selectors: 2 of 15 verified
 a live drive needs every selector for its step (the email step has both)
@@ -314,9 +314,11 @@ unknown  no known marker matched; the operator must look at the page
 
 `E-BROWSER-NO-DRIVER` means the optional extra is missing, or neither bundled Chromium nor
 installed Chrome could be opened; the message names the install line and every channel it tried.
-A missing field, a challenge or a control that never enables is not an error: `drive` prints a
-waiting result, exits `3`, and the operator finishes the page by hand. See
-[BROWSER.md](BROWSER.md).
+A challenge, an unknown page or a control that never enables is not an exception: `drive` exits
+`3` and leaves the page with the operator. A field wait that expires is reported as a possible
+challenge requiring visual confirmation. To check a saved page description without opening a
+window, run `consent-browser captcha observation.json`; `challenge-present` exits `3`, `clear`
+exits `0`, and malformed JSON exits `2`. See [BROWSER.md](BROWSER.md).
 
 ## Error code index
 

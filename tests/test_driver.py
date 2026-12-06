@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from consent_signup.browser.captcha import CaptchaObservation, ContainerSignal, FrameSignal
 from consent_signup.browser.driver import (
     CONTINUE_TEXT,
     SIGNUP_URL,
@@ -39,10 +40,14 @@ class FakeDriver:
         after: PageSignal | None = None,
         field: bool = True,
         control: ControlState = ControlState.ENABLED,
+        frames: tuple[FrameSignal, ...] = (),
+        containers: tuple[ContainerSignal, ...] = (),
     ) -> None:
         self.signals = [before] + ([after] if after is not None else [])
         self.field = field
         self.control_state = control
+        self.frames = frames
+        self.containers = containers
         self.opened: list[str] = []
         self.filled: list[tuple[str, str]] = []
         self.waited: str = ""
@@ -58,6 +63,14 @@ class FakeDriver:
         if len(self.signals) > 1:
             return self.signals.pop(0)
         return self.signals[0]
+
+    def captcha_observation(self, *, timed_out: bool = False) -> CaptchaObservation:
+        return CaptchaObservation(
+            page=self.signal(),
+            frames=self.frames,
+            containers=self.containers,
+            timed_out=timed_out,
+        )
 
     def wait_for(self, selector: str, *, timeout_ms: int = 15000) -> bool:
         self.waited = selector
@@ -149,13 +162,14 @@ def test_a_challenge_is_a_waiting_result_not_an_exception() -> None:
     assert driver.filled == []
 
 
-def test_a_missing_field_is_a_waiting_result() -> None:
+def test_a_missing_field_fails_safe_as_a_timeout_challenge() -> None:
     driver = FakeDriver(before=entry(), field=False)
 
     result = run_email_step(driver, address="person@example.test")
 
+    assert result.page == "challenge"
     assert result.control == ControlState.ABSENT.value
-    assert "did not appear" in result.note
+    assert "confirm by eye" in result.reason
     assert driver.filled == []
 
 

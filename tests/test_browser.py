@@ -253,19 +253,25 @@ def test_a_second_challenge_on_the_same_step_is_not_retried() -> None:
     assert "refusing to retry" in report.stop_reason
 
 
-def test_an_unknown_page_stops_the_walk() -> None:
+def test_an_unknown_page_is_a_fail_safe_challenge_then_resumes() -> None:
     script = RehearsalScript(
         observations=(
             Observation("email", PageSignal(text="Sign in.")),
             Observation("captcha", PageSignal(text="a page we do not know")),
+            Observation("captcha", PageSignal(text="Sign in. Create account.")),
+            Observation("signup", PageSignal(text="Create your account")),
+            Observation("verify", PageSignal(text="Enter the code")),
+            Observation("profile", PageSignal(text="Edit profile")),
+            Observation("review", PageSignal(url="https://example.test/home")),
         )
     )
 
     report = run_rehearsal(script)
 
-    assert report.ok is False
-    assert report.stopped_at == "captcha"
-    assert "E-BROWSER-UNKNOWN" in report.stop_reason
+    assert report.ok is True
+    assert report.paused is True
+    assert report.records[1].state == "challenge"
+    assert "unrecognised" in report.records[1].reason
 
 
 def test_a_script_that_ends_outside_the_app_is_not_ok() -> None:

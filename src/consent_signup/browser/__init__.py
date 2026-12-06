@@ -1,11 +1,25 @@
 """The visible browser layer (#6, #14).
 
-``pages`` names a page state from a url, a title and visible text. ``selectors`` is the single
-checklist of elements the step map needs. ``rehearse`` walks a scripted page sequence and
-proves the take-over and resume rules. ``driver`` opens one headed window only when its
-``launch`` is called; importing this package never imports Playwright.
+``pages`` names a page state from a url, a title and visible text. ``captcha`` detects a challenge
+fail-safe and owns the paused-step contract. ``selectors`` is the single checklist of elements the
+step map needs. ``rehearse`` walks a scripted page sequence and proves the take-over and resume
+rules. ``driver`` opens one headed window only when its ``launch`` is called; importing this package
+never imports Playwright.
 """
 
+from .captcha import (
+    CAPTCHA_HELP_URL,
+    CONTINUE_LABEL,
+    CaptchaDetection,
+    CaptchaObservation,
+    CaptchaPause,
+    CaptchaSource,
+    ContainerSignal,
+    FrameSignal,
+    continue_after_captcha,
+    detect_captcha,
+    pause_for_captcha,
+)
 from .driver import (
     CONTINUE_TEXT,
     DEFAULT_TIMEOUT_MS,
@@ -56,6 +70,8 @@ from .selectors import (
 )
 
 __all__ = [
+    "CAPTCHA_HELP_URL",
+    "CONTINUE_LABEL",
     "E_BROWSER_NO_DRIVER",
     "E_BROWSER_SCRIPT",
     "E_BROWSER_SELECTOR",
@@ -68,9 +84,15 @@ __all__ = [
     "STEP_ACTIONS",
     "TAKEOVER_STATES",
     "BrowserError",
+    "CaptchaDetection",
+    "CaptchaObservation",
+    "CaptchaPause",
+    "CaptchaSource",
+    "ContainerSignal",
     "ControlFact",
     "ControlState",
     "Driver",
+    "FrameSignal",
     "Observation",
     "PlaywrightDriver",
     "PageSignal",
@@ -83,6 +105,9 @@ __all__ = [
     "Verdict",
     "choose_control",
     "classify",
+    "continue_after_captcha",
+    "detect_captcha",
+    "pause_for_captcha",
     "ready_count",
     "render_report",
     "render_step",

@@ -257,5 +257,5 @@ def render_verdict(verdict: Verdict) -> str:
     if verdict.marker:
         line += f'  (matched "{verdict.marker}" in {verdict.where})'
     if verdict.needs_takeover:
-        line += "\ntake over: finish this page by hand, then resume; the tool will not solve it"
+        line += "\ntake over: review the visible page; continue only after the block is clear"
     return line

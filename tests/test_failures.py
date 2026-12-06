@@ -74,9 +74,9 @@ def test_messages_carry_no_address_code_or_credential() -> None:
 def test_a_challenge_is_never_retried_automatically() -> None:
     failure = lookup("E-CHALLENGE-PRESENT")
 
-    assert failure.state is RunState.TAKEOVER
+    assert failure.state is RunState.PAUSED
     assert "never" in failure.retry
-    assert "will not solve" in failure.recovery
+    assert "page is clear" in failure.recovery
 
 
 def test_lookup_is_case_insensitive_and_refuses_an_unknown_code() -> None:
@@ -112,11 +112,12 @@ def test_the_committed_document_matches_the_module() -> None:
 def test_the_step_map_accepts_a_failure_code() -> None:
     map_state = StepMap()
     map_state.apply("start")
+    map_state.apply("done")
 
     message, _ = map_state.apply("stuck E-CHALLENGE-PRESENT")
 
     assert "The site is asking for a human check." in message
-    assert map_state.run.state is RunState.TAKEOVER
+    assert map_state.run.state is RunState.PAUSED
 
 
 def test_the_step_map_keeps_a_free_text_reason() -> None:

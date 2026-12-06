@@ -7,9 +7,9 @@
 [![Status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange.svg)](docs/ROADMAP.md)
 
 > **Status: pre-alpha.** The state machine, redacting logger, dry-run CLI, email queue, account
-> record and password vault exist and are tested. Nothing touches a live signup page yet. See
-> [docs/ROADMAP.md](docs/ROADMAP.md) and the [issue backlog](issues/backlog.md) for what is planned and
-> in what order.
+> record and password vault exist and are tested. The visible driver runs only the email step; the
+> remaining steps wait for verified selectors. See [docs/ROADMAP.md](docs/ROADMAP.md) and the
+> [issue backlog](issues/backlog.md) for what is planned and in what order.
 
 ---
 
@@ -115,9 +115,10 @@ transitions: idle -> running
   budget-enforcing runner core ([docs/WARMUP.md](docs/WARMUP.md)).
 - `consent_signup.browser` — `consent-browser`, the visible browser layer: a headed Playwright
   driver that fills the email step and stops before submit without a consent action, a page-state
-  classifier, a locale-independent field resolver (stable attributes first, `en`/`fr` labels
-  second, `E-SELECTOR-MOVED` instead of a guess), one selector checklist (2 of 15 verified on a
-  live page) and a scripted step-map rehearsal with take-over and resume
+  classifier, fail-safe CAPTCHA detection (`consent-browser captcha`) with a restart-safe paused
+  reason and terminal continue control, a locale-independent field resolver (stable attributes
+  first, `en`/`fr` labels second, `E-SELECTOR-MOVED` instead of a guess), one selector checklist
+  (2 of 15 verified on a live page) and a scripted step-map rehearsal with take-over and resume
   ([docs/BROWSER.md](docs/BROWSER.md)).
 - `consent_signup.warmup.session` — one warm-up plan for the whole session, with
   `range`/`choices`/`fixed` counts, three pick modes, follow targets that can only come
@@ -139,7 +140,7 @@ transitions: idle -> running
   by measured free memory instead of a fixed cap, with the arithmetic printed before
   anything starts ([docs/CONCURRENCY.md](docs/CONCURRENCY.md)).
 
-846 tests, no network, no browser: `pytest -q`.
+885 tests collected (881 passed, 4 live-gated skips), no network or browser in the default suite: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

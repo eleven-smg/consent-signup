@@ -3,11 +3,11 @@
 What exists in the repository today, how to use it, and what is deliberately not built yet. Every
 command below was run against `main` before this page was written; the outputs are real.
 
-The project is pre-alpha. There is no browser automation yet, so nothing here creates an account.
-What exists is the part that must be right before any page is touched: state, checkpoints, redaction,
-events, the email queue, the alias generator, the account record and the password vault. Two
-separate commands ship in the same package: `consent-warmup` (a readable warm-up budget) and
-`xray` (read-only research on one public account). Neither opens a browser on its own.
+The project is pre-alpha. The visible browser driver runs only the email step and does not create
+an account end to end. The tested foundation includes state, checkpoints, redaction, events, the
+email queue, the alias generator, the account record and the password vault. Two separate commands
+ship in the same package: `consent-warmup` (a readable warm-up budget) and `xray` (read-only
+research on one public account). Neither opens a browser on its own.
 
 ## Command line
 
@@ -64,6 +64,8 @@ history    1 transition(s)
 - `--json` emits the same data as one object.
 - `--strict` refuses a checkpoint with an unknown field. Without it, extra fields are ignored so an
   older binary can read a newer file.
+- A `<checkpoint>.captcha.json` sibling adds the paused CAPTCHA source, reason and timeout flag;
+  `<checkpoint>.onboarding.json` adds the onboarding decisions. Invalid sidecars are refused.
 - Redaction runs on read as well as write, so a hand-edited checkpoint cannot put a credential in
   your terminal.
 
@@ -175,7 +177,7 @@ consent-signup step map  run cf30  state idle
    1  email    pending
    2  captcha  pending
 ...
-commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [reason], save, map, quit
+commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [code|reason], captcha [frame|container|page|timeout], solved, onboard [step [state]], unknown <prompt>, remember <state>, save, map, quit
 started at email
 email done; next captcha
 take over captcha; the run will not move until you continue
@@ -192,12 +194,16 @@ continued past captcha; next signup
 | `resume` | leave `paused` at the same step |
 | `skip` | move on without marking the step done; the row shows `skipped` |
 | `enter <step>` | begin at any step; earlier rows show `skipped` and the entry is in the history |
-| `stuck [reason]` | mark the row `stuck`, record the reason and hand it to the operator |
+| `stuck [code|reason]` | mark the row `stuck`, record the reason and hand it to the operator |
+| `captcha [frame|container|page|timeout]` | pause at `captcha` and save the detector's fixed reason; default `page` |
+| `solved` | the persistent **I've solved it — continue** control: complete `captcha` and resume at `signup` |
 | `save [path]` / `map` / `quit` | checkpoint now / reprint the table / pause and save |
 
 Rows are derived from `Run` (done, active, waiting, skipped, stuck), never kept in a second copy.
-`quit` and end-of-input pause a live run and write the checkpoint, so closing the terminal never
-kills a run silently. See `docs/STEPMAP.md`.
+A CAPTCHA pause saves `<checkpoint>.captcha.json` before the checkpoint; `solved` saves the resumed
+checkpoint and removes that sidecar. Plain `resume` and `enter <step>` cannot bypass a detected
+challenge. A timeout always asks for visual confirmation. `quit` and end-of-input pause a live run and write the
+checkpoint, so closing the terminal never kills a run silently. See `docs/STEPMAP.md`.
 
 ## Credential store
 
@@ -238,7 +244,7 @@ state, an explicit retry rule and a redacted log line. `docs/FAILURES.md` is gen
 | Code | What the operator sees | Run state | Retry |
 | --- | --- | --- | --- |
 | `E-CONSENT-STALE` | The confirmation you were asked for has timed out. | `paused` | after confirming again |
-| `E-CHALLENGE-PRESENT` | The site is asking for a human check. | `takeover` | never automatically |
+| `E-CHALLENGE-PRESENT` | The site is asking for a human check. | `paused` | never automatically |
 | `E-SELECTOR-MOVED` | A field the tool expected is not on the page. | `takeover` | never automatically |
 | `E-MAILBOX-AUTH` | The mailbox refused the sign-in. | `paused` | after the mailbox is fixed |
 | `E-OTP-EXPIRED` | The code arrived after its window closed. | `paused` | after a new code |
@@ -707,7 +713,7 @@ take-over and resume.
 $ consent-browser steps
 step     selectors verified  action
 email            2        2  fill the address field and continue
-captcha          2        0  hand the page to the operator, then confirm it is clear
+captcha          2        0  detect, show the blocked-step control, and continue only when clear
 ...
 selectors: 2 of 15 verified
 a live drive needs every selector for its step (the email step has both)
@@ -715,15 +721,21 @@ a live drive needs every selector for its step (the email step has both)
 
 - `consent-browser classify page.json` names the state of one page signal (`-` reads stdin). A
   challenge, checkpoint or rate limit exits `3` and prints the take-over instruction.
+- `consent-browser captcha observation.json` checks a visible frame, then a visible container, then
+  page text, then a timeout. Unknown pages fail safe as `challenge-present` and exit `3`; a
+  checkpoint or rate limit exits `3` as `other_block`, not as a CAPTCHA; known clear pages exit
+  `0`; bad input exits `2`. `--json` returns the decision. Detection has no key,
+  provider client or network call, and nothing inside a challenge is clicked.
 - `consent-browser rehearse docs/tour/page-script.json` walks the six steps, pauses at a
   challenge, resumes when the next observation shows it cleared, and refuses a second challenge
   at the same step instead of retrying through it.
 - `consent-browser fields page.json --require email,password` resolves the fields on a page
   description without reading their labels, and stops with `E-SELECTOR-MOVED` when it cannot.
 - `consent-browser drive --fill ADDRESS` opens one headed Chrome window and runs the email step.
-  It exits `0` only when the field was filled and Continue reached `enabled`; a challenge, a
-  missing field or a control that never enables exits `3` with the operator told to finish the
-  page by hand. `--screenshot` writes a PNG. Nothing is typed by default and nothing is clicked
+  It exits `0` only when the field was filled and Continue reached `enabled`; a challenge, an
+  unknown page or a control that never enables exits `3` with the operator told to review the page.
+  A field wait that expires is a possible challenge requiring visual confirmation, not a clear
+  page. `--screenshot` writes a PNG. Nothing is typed by default and nothing is clicked
   without `--submit`, which also needs a `Run` and a fresh `ConsentGate` action.
 - `--egress-config config.json` proves the network route before the run directory is created
   and passes the proxy to Playwright at context level. A dead proxy exits `3` and leaves no
@@ -745,6 +757,11 @@ spinner for 6-10 s on a cold profile); it treats Continue as enabled only when t
 sits inside a `<button>`, because X renders the disabled one as a styled `div`; and two visible
 matches raise `E-SELECTOR-MOVED` instead of picking one. Playwright is imported only inside
 `launch`; bundled Chromium is tried first and installed Chrome second.
+
+**CAPTCHA live-verification limit:** fixture tests prove the detector and the semantic DOM adapter,
+but no real provider challenge has been available during an authorised run. That live check is
+still needed; automatic solving is separately tracked in #33.
+
 - The selector checklist is 15 entries: 2 recorded from X's live entry page on 2026-12-06
   (`email_input`, `email_continue`), 13 still unverified. A selector cannot claim verification
   without a value and the date it was seen.
@@ -832,7 +849,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-842 passed, 4 skipped
+881 passed, 4 skipped
 
 $ ruff check .
 All checks passed!
@@ -848,7 +865,7 @@ so.
 | --- | --- |
 | The five later browser steps and the step-map window (the email step, take-over and the terminal map work) | #6, #14 |
 | Live egress check on a real run (the three modes, refusals and fixity work) | #25 with #6 |
-| CAPTCHA detection and the solving extension | #5, #33 |
+| Real provider-challenge detection check and the solving extension (the shared fail-safe detector, pause reason and terminal control work) | #33; live verification follows #5 |
 | One browser profile per account | #34 |
 | Onboarding step | #40 |
 | Unattended mode | #43 |

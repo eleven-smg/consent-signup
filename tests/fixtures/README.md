@@ -11,7 +11,9 @@ nobody can read is a puzzle. These files are small, hand-trimmed and safe to com
 | `signup-x-entry.json` | the visible input on X's 2026 signup entry page | captured 2026-12-06 in a headed browser, attributes only |
 | `signup-en.json` | a hand-written English signup form | written by hand, not captured |
 | `signup-fr.json` | the same form in French | written by hand, not captured |
-| `unknown-page.json` | text that matches no known marker | written by hand |
+| `unknown-page.json` | text that matches no known field marker | written by hand |
+| `captcha-unknown.json` | an unrecognised page that must be `challenge-present` | written by hand for #5 |
+| `captcha-clear.json` | a recognised signup page that must be `clear` | written by hand for #5 |
 
 `signup-x-entry.json` has **no `title` and no `text`**: it was trimmed to the fields, so it is not a
 page signal and `classify` cannot read it. That is deliberate. A page signal is built in the test,

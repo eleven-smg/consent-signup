@@ -17,7 +17,7 @@ A message never contains an address, a code, a password or a token.
 | `E-CONSENT-DECLINED` | the operator declined the step | You declined this step. | `paused` | after the operator confirms | Confirm the step when you are ready. |
 | `E-CONSENT-UNFOCUSED` | the window was not focused when the action arrived | The window did not have focus, so the confirmation was ignored. | `paused` | after the window regains focus | Click back into the window and confirm the step again. |
 | `E-VAULT-PLAINTEXT` | the credential store would save secrets unencrypted | The credential store would save secrets without encryption. | `paused` | after a real credential store is installed | Install a system credential store, or set one up, then resume. |
-| `E-CHALLENGE-PRESENT` | a human challenge is blocking the step | The site is asking for a human check. | `takeover` | never automatically | Finish the check yourself, then continue. The tool will not solve it. |
+| `E-CHALLENGE-PRESENT` | a human challenge is blocking the step | The site is asking for a human check. | `paused` | never automatically | Review the visible challenge, then continue only after the page is clear. |
 | `E-SELECTOR-MOVED` | a required field could not be found | A field the tool expected is not on the page. | `takeover` | never automatically | Finish this step by hand, then continue; the field list needs an update. |
 | `E-ONBOARD-UNKNOWN` | the onboarding page asked something the tool does not know | The page is asking something this tool does not recognise. | `paused` | after the operator decides | Look at the window, then record what to do with `remember`. |
 | `E-MAILBOX-AUTH` | the mailbox rejected the sign-in | The mailbox refused the sign-in. | `paused` | after the operator fixes the mailbox | Use an app password for the mailbox, then resume. |
@@ -49,7 +49,7 @@ A message never contains an address, a code, a password or a token.
 | `E-CONSENT-DECLINED` | the step, the code and the time of the decline |
 | `E-CONSENT-UNFOCUSED` | the step, the code and whether the window had focus |
 | `E-VAULT-PLAINTEXT` | the step, the code and the backend name; never a stored value |
-| `E-CHALLENGE-PRESENT` | the step, the code and the page state; never the challenge contents |
+| `E-CHALLENGE-PRESENT` | the step, the code, the detection source and the pause reason; never the challenge contents |
 | `E-SELECTOR-MOVED` | the step, the code and the field name; never the page text |
 | `E-ONBOARD-UNKNOWN` | the platform, the locale and a short prompt label; never a typed value |
 | `E-MAILBOX-AUTH` | the step, the code and the mailbox host; never the address or the password |
