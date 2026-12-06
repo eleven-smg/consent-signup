@@ -27,6 +27,11 @@ versions follow [SemVer](https://semver.org/).
   by `password_ref` is read from the keyring, a config with a byte-order mark is read correctly,
   and an HTTP status such as `429` is reported as itself. The default probe endpoint is
   `https://api.country.is/`, which needs no key. 5 new tests.
+- **Warm-up session CLI (#48).** `consent-warmup session` inspects and sets the session-wide
+  warm-up plan: `--off` skips warm-up entirely, `--show-config` prints the JSON plan,
+  `--dry-run` resolves targets without acting. `SessionPlan` and `Count` now round-trip through
+  `to_dict`/`from_dict`; the plan fingerprint invalidates approvals on any change. The runner
+  still refuses a live run until the browser layer lands (#6/#14).
 - **Egress health check (#25).** `consent_signup.egress_health` proves the chosen route before the
   first step: `direct` probes once, `proxy` compares the proxy exit IP with the direct one and
   refuses a silent fallback with `E-EGRESS-DOWN`, and `vpn` checks for a local tunnel interface

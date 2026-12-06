@@ -49,6 +49,7 @@ three days; `assertive` reaches 100% on day 3. The default is `steady`.
 ```console
 $ consent-warmup plan --days 14 --accounts 5 [--json] [--out plan.json]
 $ consent-warmup show plan.json [--json]
+$ consent-warmup session [--off] [--show-config] [--dry-run] [--config PATH]
 ```
 
 | Flag | Default | Meaning |
@@ -65,6 +66,15 @@ $ consent-warmup show plan.json [--json]
 | `--rest-days` | none | comma-separated day numbers with zero actions, e.g. `1,7` |
 | `--out` | none | write the plan as JSON |
 | `--json` | off | print the plan as JSON |
+
+Session plan commands:
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--off` | off | skip warm-up for this session (mode off) |
+| `--show-config` | off | print the session plan as JSON and exit |
+| `--dry-run` | off | show counts, sources and resolved targets without acting |
+| `--config` | `data/warmup-session.json` | session config path |
 
 ## Rules the planner enforces
 

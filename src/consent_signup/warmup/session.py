@@ -61,6 +61,9 @@ PICK_MODES: frozenset[str] = frozenset({"first_n", "random_n", "positions"})
 PLAN_MODES: frozenset[str] = frozenset({"off", "ask", "auto"})
 APPROVAL_MODES: frozenset[str] = frozenset({"batch", "per_action"})
 
+#: Default path for the session warm-up plan.
+DEFAULT_SESSION_FILE = "data/warmup-session.json"
+
 #: Health values that let warm-up start, and the ones that need an operator override.
 HEALTH_OK: frozenset[str] = frozenset({"good", "ok"})
 HEALTH_OVERRIDE: frozenset[str] = frozenset({"poor", "unknown", "not-measurable"})
@@ -119,6 +122,25 @@ class Count:
     def is_zero(self) -> bool:
         """True when the count can only ever be zero."""
         return self.maximum() == 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "mode": self.mode,
+            "min": self.min,
+            "max": self.max,
+            "choices": list(self.choices),
+            "value": self.value,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: Mapping[str, Any]) -> Count:
+        return cls(
+            mode=payload.get("mode", "fixed"),
+            min=int(payload.get("min", 0)),
+            max=int(payload.get("max", 0)),
+            choices=tuple(int(x) for x in payload.get("choices", [])),
+            value=int(payload.get("value", 0)),
+        )
 
 
 # ------------------------------------------------------------------ pick modes
@@ -351,6 +373,41 @@ class SessionPlan:
         if len(reasons) == 2:
             return "both stages are disabled or zero"
         return ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "mode": self.mode,
+            "approval": self.approval,
+            "follows_enabled": self.follows_enabled,
+            "likes_enabled": self.likes_enabled,
+            "follows_count": self.follows_count.to_dict(),
+            "likes_count": self.likes_count.to_dict(),
+            "follow_sources": list(self.follow_sources),
+            "like_surfaces": list(self.like_surfaces),
+            "pick_mode": self.pick_mode,
+            "positions": list(self.positions),
+            "allow_sensitive": self.allow_sensitive,
+            "follows_total_max": self.follows_total_max,
+            "likes_total_max": self.likes_total_max,
+        }
+
+    @classmethod
+    def from_dict(cls, payload: Mapping[str, Any]) -> SessionPlan:
+        return cls(
+            mode=payload.get("mode", "ask"),
+            approval=payload.get("approval", "batch"),
+            follows_enabled=bool(payload.get("follows_enabled", True)),
+            likes_enabled=bool(payload.get("likes_enabled", True)),
+            follows_count=Count.from_dict(payload.get("follows_count", {})),
+            likes_count=Count.from_dict(payload.get("likes_count", {})),
+            follow_sources=tuple(payload.get("follow_sources", FOLLOW_SOURCES)),
+            like_surfaces=tuple(payload.get("like_surfaces", LIKE_SURFACES)),
+            pick_mode=payload.get("pick_mode", "first_n"),
+            positions=tuple(int(x) for x in payload.get("positions", [])),
+            allow_sensitive=bool(payload.get("allow_sensitive", False)),
+            follows_total_max=int(payload.get("follows_total_max", 30)),
+            likes_total_max=int(payload.get("likes_total_max", 100)),
+        )
 
 
 @dataclass(frozen=True)

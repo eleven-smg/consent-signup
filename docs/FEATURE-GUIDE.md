@@ -854,7 +854,7 @@ so.
 | Unattended mode | #43 |
 | Per-worker runs, `Stop all`, serialised CAPTCHA (the plan and both bounds work) | #44 with #6, #14 |
 | Live visibility probe and `--health` (the checks, confirmation, score and cache work) | #47 |
-| `--no-warmup`, `--warmup` and the live follow/like clicks (the plan, fence, caps, approval and progress work) | #48 with #6 |
+| `--no-warmup`, `--warmup` and the live follow/like clicks (the session plan, fence, caps, approval, progress and `--off`/`--show-config`/`--dry-run` CLI work) | #48 with #6 |
 | Live `xray sample HANDLE` (fixture import works) | #6, #14 |
 | Live warm-up run (state, budget, target resolution and dry-run work) | #6, #14, #48 |
 
