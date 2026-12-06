@@ -13,6 +13,11 @@ from pathlib import Path
 
 from .planner import WarmupError, WarmupPlan, WarmupRequest, plan, render_plan
 from .runner import RunnerError, peek, resume, status
+from .session import (
+    DEFAULT_SESSION_FILE,
+    SessionError,
+    SessionPlan,
+)
 
 EXIT_OK = 0
 EXIT_USAGE = 2
@@ -73,6 +78,29 @@ def _parser() -> argparse.ArgumentParser:
     clear.add_argument("--account", required=True)
     clear.add_argument("--account-index", type=int, default=0)
     clear.add_argument("--data-dir", default="data/warmup")
+
+    session = sub.add_parser("session", help="warm-up session plan: show, dry-run, or set off")
+    session.add_argument(
+        "--config",
+        metavar="PATH",
+        default=DEFAULT_SESSION_FILE,
+        help=f"session config path (default: {DEFAULT_SESSION_FILE})",
+    )
+    session.add_argument(
+        "--off",
+        action="store_true",
+        help="skip warm-up for this session (mode off)",
+    )
+    session.add_argument(
+        "--show-config",
+        action="store_true",
+        help="print the session plan and exit",
+    )
+    session.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="show counts, sources and targets without acting; resolves targets once",
+    )
 
     return parser
 
@@ -269,6 +297,87 @@ def _resume(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _session(args: argparse.Namespace) -> int:
+    """Inspect or set the session-wide warm-up plan; starts nothing."""
+
+    path = Path(args.config)
+
+    try:
+        if args.off:
+            # Write a fresh session config with mode off; refuse an existing one so the
+            # operator does not silently overwrite a plan they meant to keep.
+            if path.exists() and path.read_text(encoding="utf-8").strip():
+                print(
+                    f"{path} already holds a warm-up session plan; refuse to overwrite it",
+                    file=sys.stderr,
+                )
+                return EXIT_REFUSED
+            plan = SessionPlan(mode="off")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                json.dumps(plan.to_dict(), indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            print(f"warm-up session set to off: {path}")
+            return EXIT_OK
+
+        if path.exists():
+            plan = SessionPlan.from_dict(json.loads(path.read_text(encoding="utf-8")))
+        else:
+            plan = SessionPlan()
+            print(f"no session config at {path}; using built-in defaults", file=sys.stderr)
+
+        if args.show_config:
+            print(json.dumps(plan.to_dict(), indent=2, sort_keys=True, ensure_ascii=False))
+            return EXIT_OK
+
+        if args.dry_run:
+            print(f"warm-up session: mode={plan.mode!r}  dry run, nothing acted on")
+            print(
+                f"follows: enabled={plan.follows_enabled}  "
+                f"count mode={plan.follows_count.mode} max={plan.follows_count.maximum()}"
+            )
+            print(
+                f"likes:   enabled={plan.likes_enabled}  "
+                f"count mode={plan.likes_count.mode} max={plan.likes_count.maximum()}"
+            )
+            print(f"follow sources: {', '.join(plan.follow_sources)}")
+            print(f"like surfaces: {', '.join(plan.like_surfaces)}")
+            print(f"skip reason: {plan.skipped_reason() or '(none)'}")
+            return EXIT_OK
+
+        if plan.mode == "off":
+            print("warm-up session: off -- no follows or likes will run this session")
+            return EXIT_OK
+
+        print(f"warm-up session plan ({path}):")
+        print(f"  mode          {plan.mode}")
+        print(f"  approval      {plan.approval}")
+        print(
+            f"  follows       enabled={plan.follows_enabled}  count={plan.follows_count.maximum()}"
+        )
+        print(f"  likes         enabled={plan.likes_enabled}  count={plan.likes_count.maximum()}")
+        print(f"  pick mode     {plan.pick_mode}")
+        print(f"  skip reason   {plan.skipped_reason() or '(none)'}")
+        print(f"  fingerprint   {plan.fingerprint()}")
+        print(
+            "approve this plan before the runner uses it. A changed source, count, pick mode or "
+            "target pool invalidates the saved auto approval."
+        )
+        return EXIT_OK
+
+    except FileNotFoundError as exc:
+        print(exc, file=sys.stderr)
+        return EXIT_USAGE
+    except (json.JSONDecodeError, ValueError, SessionError) as exc:
+        if hasattr(exc, "code"):
+            print(f"{exc.code}: {exc}", file=sys.stderr)
+            return EXIT_REFUSED
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     dispatch = {
@@ -277,6 +386,7 @@ def main(argv: list[str] | None = None) -> int:
         "run": _run,
         "status": _status,
         "resume": _resume,
+        "session": _session,
     }
     return dispatch[args.command](args)
 
