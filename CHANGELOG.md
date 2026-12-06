@@ -219,6 +219,12 @@ versions follow [SemVer](https://semver.org/).
 
 ### Changed
 
+- **ADR-0004 accepted: headed Playwright, one profile per run.** A headed spike of Playwright
+  1.62.0 and Selenium 4.54.0 on the same live page is recorded in the ADR: Playwright launched
+  in 0.58 s with system Chrome, Selenium took 21.65 s on its first run while Selenium Manager
+  fetched a matching driver, and Selenium emitted a telemetry call Playwright does not. The
+  decision rests on clean hand-over to the operator, auto-waiting, and no second automation
+  dependency (#8).
 - **CAPTCHA policy.** ADR-0005 supersedes ADR-0003: solving a challenge is allowed in an explicit,
   budgeted `auto` mode, with a version-pinned extension and a key in the vault. `manual` stays the
   default. `SAFETY.md`, `README.md`, `CONTRIBUTING.md`, `SPEC.md` §5 and the PR template now say

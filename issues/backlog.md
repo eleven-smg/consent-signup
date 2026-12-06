@@ -379,10 +379,10 @@ This issue is the review that turns it into a decision.
 
 ## Acceptance criteria
 
-- [ ] Results table in the ADR, with the version of each tool tested
-- [ ] Status line changed, with the date
-- [ ] `pyproject.toml` extra matches the decision
-- [ ] `docs/TESTING.md` is updated if the choice adds a test dependency
+- [x] Results table in the ADR, with the version of each tool tested
+- [x] Status line changed, with the date
+- [x] `pyproject.toml` extra matches the decision
+- [x] `docs/TESTING.md` is updated if the choice adds a test dependency
 
 ## Hints
 

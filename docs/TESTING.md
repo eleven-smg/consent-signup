@@ -43,6 +43,10 @@ the fixture policy below.
 - `pytest -m live`, excluded by default, for the operator's own manual verification. It requires an
   environment variable to be set twice, on purpose.
 
+The browser driver (#6) is not a test dependency. Every test uses a fake page; the `browser`
+extra is installed only for a live run. The #8 spike that chose Playwright ran headed on a real
+page and is recorded in `docs/adr/0004-automation-surface.md`, not in the suite.
+
 ## CI
 
 `.github/workflows/ci.yml` runs on every push and pull request. Four jobs, each with one reason to

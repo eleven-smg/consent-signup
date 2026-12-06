@@ -7,7 +7,7 @@ documentation and tests, which move with the code.
 
 Goal: no code that touches a browser until the rules are written down and reviewed.
 
-- [ ] ADR-0004: choose the automation surface (extension vs headed Playwright) — #8
+- [x] ADR-0004: choose the automation surface (extension vs headed Playwright) — #8
 - [x] Consent gate specification — #1
 - [x] Threat model for credential handling — #3
 - [x] Local encrypted vault specification — #4
@@ -39,8 +39,8 @@ typing and the operator making every decision.
 - [ ] Plus-alias / dot-streak generation wired into a run — #28 (generator and vault hand-off landed)
 - [x] Username vault with taken-name skipping — #29
 - [x] Username generation from a base name — #30
-- [ ] Single tested source of truth for selectors — #14 (one 15-entry checklist landed, all
-  unverified; values are recorded on a live page)
+- [ ] Single tested source of truth for selectors — #14 (one 15-entry checklist landed, two
+  live values; thirteen wait for a real signup)
 - [x] Bounded waits replace every sleep — #15
 - [x] Per-run session isolation — #16
 - [x] Account record with a credential reference — #37
