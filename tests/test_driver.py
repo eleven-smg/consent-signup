@@ -1,0 +1,310 @@
+"""Tests for the visible driver (#6). No window is opened and no network is used."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from consent_signup.browser.driver import (
+    CONTINUE_TEXT,
+    SIGNUP_URL,
+    ControlFact,
+    ControlState,
+    StepResult,
+    choose_control,
+    render_step,
+    run_email_step,
+    selector_value,
+    with_screenshot,
+)
+from consent_signup.browser.errors import E_BROWSER_SELECTOR, BrowserError
+from consent_signup.browser.fields import FieldMoved
+from consent_signup.browser.pages import PageSignal
+from consent_signup.consent import ActionKind, ConsentError, ConsentGate
+from consent_signup.state import Run
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+class FakeDriver:
+    """The five page operations, scripted. It records every call that could touch the page."""
+
+    def __init__(
+        self,
+        *,
+        before: PageSignal,
+        after: PageSignal | None = None,
+        field: bool = True,
+        control: ControlState = ControlState.ENABLED,
+    ) -> None:
+        self.signals = [before] + ([after] if after is not None else [])
+        self.field = field
+        self.control_state = control
+        self.opened: list[str] = []
+        self.filled: list[tuple[str, str]] = []
+        self.waited: str = ""
+        self.control_text: str = ""
+        self.clicked: list[str] = []
+        self.shots: list[Path] = []
+        self.closed = False
+
+    def open(self, url: str) -> None:
+        self.opened.append(url)
+
+    def signal(self) -> PageSignal:
+        if len(self.signals) > 1:
+            return self.signals.pop(0)
+        return self.signals[0]
+
+    def wait_for(self, selector: str, *, timeout_ms: int = 15000) -> bool:
+        self.waited = selector
+        return self.field
+
+    def fill(self, selector: str, value: str) -> None:
+        self.filled.append((selector, value))
+
+    def control(self, text: str, *, timeout_ms: int = 15000) -> ControlState:
+        self.control_text = text
+        return self.control_state
+
+    def click(self, text: str) -> None:
+        self.clicked.append(text)
+
+    def screenshot(self, path: Path) -> None:
+        self.shots.append(path)
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def entry(text: str = "Sign in. Create account.") -> PageSignal:
+    return PageSignal(url=SIGNUP_URL, title="X", text=text)
+
+
+# ---------------------------------------------------------------- the decision
+
+
+def test_no_visible_match_is_absent() -> None:
+    facts = [ControlFact(visible=False, in_button=True)]
+
+    assert choose_control(facts, text=CONTINUE_TEXT) is ControlState.ABSENT
+    assert choose_control([], text=CONTINUE_TEXT) is ControlState.ABSENT
+
+
+def test_a_visible_match_outside_a_button_is_disabled() -> None:
+    facts = [ControlFact(visible=True, in_button=False)]
+
+    assert choose_control(facts, text=CONTINUE_TEXT) is ControlState.DISABLED
+
+
+def test_a_visible_match_inside_a_button_is_enabled() -> None:
+    facts = [ControlFact(visible=False, in_button=False), ControlFact(visible=True, in_button=True)]
+
+    assert choose_control(facts, text=CONTINUE_TEXT) is ControlState.ENABLED
+
+
+def test_two_visible_matches_are_refused() -> None:
+    facts = [ControlFact(visible=True, in_button=True), ControlFact(visible=True, in_button=True)]
+
+    with pytest.raises(FieldMoved, match="2 visible controls"):
+        choose_control(facts, text=CONTINUE_TEXT)
+
+
+# ---------------------------------------------------------------- the registry
+
+
+def test_the_selector_values_come_from_the_registry() -> None:
+    assert selector_value("email_input") == 'input[name="username_or_email"]'
+    assert selector_value("email_continue") == CONTINUE_TEXT
+
+
+def test_an_unverified_selector_is_refused() -> None:
+    with pytest.raises(BrowserError) as exc:
+        selector_value("signup_name")
+
+    assert exc.value.code == E_BROWSER_SELECTOR
+    assert "not verified" in str(exc.value)
+
+
+def test_an_unknown_selector_is_refused() -> None:
+    with pytest.raises(BrowserError):
+        selector_value("nope")
+
+
+# ---------------------------------------------------------------- the email step
+
+
+def test_a_challenge_is_a_waiting_result_not_an_exception() -> None:
+    driver = FakeDriver(before=PageSignal(text="Verify you are human"))
+
+    result = run_email_step(driver, address="person@example.test")
+
+    assert result.page == "challenge"
+    assert result.filled is False
+    assert result.control == ControlState.ABSENT.value
+    assert "operator has the page" in result.note
+    assert driver.filled == []
+
+
+def test_a_missing_field_is_a_waiting_result() -> None:
+    driver = FakeDriver(before=entry(), field=False)
+
+    result = run_email_step(driver, address="person@example.test")
+
+    assert result.control == ControlState.ABSENT.value
+    assert "did not appear" in result.note
+    assert driver.filled == []
+
+
+def test_a_disabled_control_is_a_waiting_result() -> None:
+    driver = FakeDriver(before=entry(), control=ControlState.DISABLED)
+
+    result = run_email_step(driver, address="person@example.test")
+
+    assert result.filled is True
+    assert result.control == ControlState.DISABLED.value
+    assert result.submitted is False
+    assert "disabled" in result.note
+    assert driver.clicked == []
+
+
+def test_a_preview_fills_and_never_clicks() -> None:
+    driver = FakeDriver(before=entry())
+
+    result = run_email_step(driver, address="person@example.test")
+
+    assert driver.opened == [SIGNUP_URL]
+    assert driver.filled == [('input[name="username_or_email"]', "person@example.test")]
+    assert driver.control_text == CONTINUE_TEXT
+    assert driver.clicked == []
+    assert result.ready is True
+    assert result.submitted is False
+    assert "submit withheld" in result.note
+
+
+def test_an_empty_preview_still_reaches_the_enabled_control() -> None:
+    driver = FakeDriver(before=entry())
+
+    result = run_email_step(driver)
+
+    assert driver.filled == []
+    assert result.filled is False
+    assert result.control == ControlState.ENABLED.value
+
+
+def test_a_submit_without_a_gate_is_a_programming_error() -> None:
+    driver = FakeDriver(before=entry())
+
+    with pytest.raises(ValueError, match="consent gate"):
+        run_email_step(driver, address="person@example.test", submit=True)
+
+    assert driver.clicked == []
+
+
+def test_a_submit_without_an_address_is_refused() -> None:
+    driver = FakeDriver(before=entry())
+
+    with pytest.raises(ValueError, match="needs an address"):
+        run_email_step(driver, submit=True)
+
+
+def test_a_granted_submit_clicks_once_and_re_reads_the_page() -> None:
+    driver = FakeDriver(
+        before=entry(), after=PageSignal(url="https://x.com/verify", text="Enter the code")
+    )
+    run = Run()
+    run.start()
+    gate = ConsentGate()
+    action = gate.ask(run=run, step="email", kind=ActionKind.SUBMIT)
+
+    result = run_email_step(
+        driver,
+        address="person@example.test",
+        submit=True,
+        run=run,
+        gate=gate,
+        action=action,
+    )
+
+    assert driver.clicked == [CONTINUE_TEXT]
+    assert result.submitted is True
+    assert result.page == "verify-code"
+    assert len(gate.history) == 1 and gate.history[0].granted is True
+
+
+def test_a_stale_action_never_clicks() -> None:
+    now = [0.0]
+    driver = FakeDriver(before=entry())
+    run = Run()
+    run.start()
+    gate = ConsentGate(ttl=10, clock=lambda: now[0])
+    action = gate.ask(run=run, step="email", kind=ActionKind.SUBMIT)
+    now[0] = 11.0
+
+    with pytest.raises(ConsentError) as exc:
+        run_email_step(
+            driver,
+            address="person@example.test",
+            submit=True,
+            run=run,
+            gate=gate,
+            action=action,
+        )
+
+    assert exc.value.outcome.code == "E-CONSENT-STALE"
+    assert driver.clicked == []
+
+
+def test_the_driver_module_does_not_import_playwright() -> None:
+    """The base package stays dependency-free; Playwright loads only in ``launch``."""
+    code = (
+        "import sys; import consent_signup.browser.driver; "
+        "assert 'playwright' not in sys.modules, 'playwright imported at module load'"
+    )
+
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+
+    assert result.returncode == 0, result.stderr
+
+
+# ---------------------------------------------------------------- the report
+
+
+def test_render_step_names_every_fact() -> None:
+    result = StepResult(
+        step="email",
+        page="logged-out",
+        reason="a public landing page is on screen",
+        filled=True,
+        control=ControlState.ENABLED.value,
+        submitted=False,
+        note="submit withheld",
+    )
+
+    rendered = render_step(result)
+
+    assert "step email" in rendered
+    assert "control: enabled" in rendered
+    assert "submitted: no" in rendered
+    assert "submit withheld" in rendered
+
+
+def test_a_screenshot_is_attached_without_mutating_the_result() -> None:
+    result = StepResult("email", "logged-out", "reason", True, "enabled", False, "note")
+
+    updated = with_screenshot(result, "shot.png")
+
+    assert updated.screenshot == "shot.png"
+    assert result.screenshot == ""
+    assert updated.ready is True
+
+
+def test_the_repo_still_has_no_top_level_playwright_import() -> None:
+    for path in (REPO / "src").rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        for line in text.splitlines():
+            if line.startswith(("import playwright", "from playwright")):
+                raise AssertionError(f"{path} imports playwright at module level")

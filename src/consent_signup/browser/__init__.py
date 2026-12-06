@@ -1,12 +1,26 @@
-"""Offline half of the visible browser layer (#6, #14).
+"""The visible browser layer (#6, #14).
 
 ``pages`` names a page state from a url, a title and visible text. ``selectors`` is the single
-checklist of elements the step map needs; every one is unverified until a live pass records it.
-``rehearse`` walks a scripted page sequence and proves the take-over and resume rules.
-
-No module here opens a browser.
+checklist of elements the step map needs. ``rehearse`` walks a scripted page sequence and
+proves the take-over and resume rules. ``driver`` opens one headed window only when its
+``launch`` is called; importing this package never imports Playwright.
 """
 
+from .driver import (
+    CONTINUE_TEXT,
+    DEFAULT_TIMEOUT_MS,
+    SIGNUP_URL,
+    ControlFact,
+    ControlState,
+    Driver,
+    PlaywrightDriver,
+    StepResult,
+    choose_control,
+    render_step,
+    run_email_step,
+    selector_value,
+    with_screenshot,
+)
 from .errors import (
     E_BROWSER_NO_DRIVER,
     E_BROWSER_SCRIPT,
@@ -29,7 +43,6 @@ from .rehearse import (
     RehearsalReport,
     RehearsalScript,
     StepRecord,
-    refuse_live_drive,
     render_report,
     run_rehearsal,
 )
@@ -47,26 +60,38 @@ __all__ = [
     "E_BROWSER_SCRIPT",
     "E_BROWSER_SELECTOR",
     "E_BROWSER_UNKNOWN",
+    "CONTINUE_TEXT",
+    "DEFAULT_TIMEOUT_MS",
+    "SIGNUP_URL",
     "RULES",
     "SELECTORS",
     "STEP_ACTIONS",
     "TAKEOVER_STATES",
     "BrowserError",
+    "ControlFact",
+    "ControlState",
+    "Driver",
     "Observation",
+    "PlaywrightDriver",
     "PageSignal",
     "PageState",
     "RehearsalReport",
     "RehearsalScript",
     "Selector",
     "StepRecord",
+    "StepResult",
     "Verdict",
+    "choose_control",
     "classify",
     "ready_count",
-    "refuse_live_drive",
     "render_report",
+    "render_step",
     "render_verdict",
     "require_ready",
+    "run_email_step",
     "run_rehearsal",
+    "selector_value",
     "selectors_for",
     "unverified",
+    "with_screenshot",
 ]

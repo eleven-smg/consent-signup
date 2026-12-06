@@ -645,11 +645,13 @@ through to labels. A `landmark` rule cannot be constructed until the driver supp
 The registry in `browser/selectors.py` is the only place a field attribute or label is written
 down; `browser/fields.py` only compares against it.
 
-## Browser layer, offline half: `consent-browser`
+## Browser layer: visible driver and `consent-browser`
 
-The visible browser layer itself is #6. What exists is the testable part: a page state named from
-what the page says, one checklist of selectors, and a scripted walk that proves take-over and
-resume.
+One step runs for real. `consent-browser drive` opens a headed window with a persistent profile,
+waits for the address field, fills it, and stops before submit unless `--submit` carries a consent
+action. The other five steps are offline until their selectors are recorded (#14): a page state
+named from what the page says, one checklist of selectors, and a scripted walk that proves
+take-over and resume.
 
 ```console
 $ consent-browser steps
@@ -658,7 +660,7 @@ email            2        2  fill the address field and continue
 captcha          2        0  hand the page to the operator, then confirm it is clear
 ...
 selectors: 2 of 15 verified
-a live drive is refused until every selector is recorded on a real page (#14)
+a live drive needs every selector for its step (the email step has both)
 ```
 
 - `consent-browser classify page.json` names the state of one page signal (`-` reads stdin). A
@@ -668,8 +670,28 @@ a live drive is refused until every selector is recorded on a real page (#14)
   at the same step instead of retrying through it.
 - `consent-browser fields page.json --require email,password` resolves the fields on a page
   description without reading their labels, and stops with `E-SELECTOR-MOVED` when it cannot.
-- `consent-browser drive` refuses with `E-BROWSER-NO-DRIVER`: no browser is launched, no selector
-  is verified, and a guess cannot become automation.
+- `consent-browser drive --fill ADDRESS` opens one headed Chrome window and runs the email step.
+  It exits `0` only when the field was filled and Continue reached `enabled`; a challenge, a
+  missing field or a control that never enables exits `3` with the operator told to finish the
+  page by hand. `--screenshot` writes a PNG. Nothing is typed by default and nothing is clicked
+  without `--submit`, which also needs a `Run` and a fresh `ConsentGate` action.
+
+```console
+$ consent-browser drive --fill preview@example.invalid --screenshot entry.png
+step email  page signup-form
+  the account creation form is on screen
+  address filled: yes
+  control: enabled
+  submitted: no
+  the address is in the field and the control is enabled; submit withheld
+  screenshot: entry.png
+```
+
+The driver encodes three live facts: it waits for the field before naming the page (X shows a
+spinner for 6-10 s on a cold profile); it treats Continue as enabled only when the visible text
+sits inside a `<button>`, because X renders the disabled one as a styled `div`; and two visible
+matches raise `E-SELECTOR-MOVED` instead of picking one. Playwright is imported only inside
+`launch`; bundled Chromium is tried first and installed Chrome second.
 - The selector checklist is 15 entries: 2 recorded from X's live entry page on 2026-12-06
   (`email_input`, `email_continue`), 13 still unverified. A selector cannot claim verification
   without a value and the date it was seen.
@@ -742,9 +764,9 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 755 collected, 752 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 775 collected, 772 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 47 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 48 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -752,7 +774,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-752 passed, 3 skipped
+772 passed, 3 skipped
 
 $ ruff check .
 All checks passed!
@@ -766,7 +788,7 @@ so.
 
 | Area | Issue |
 | --- | --- |
-| Browser automation, step map UI, take-over | #6, #8 |
+| The five later browser steps and the step-map window (the email step, take-over and the terminal map work) | #6, #14 |
 | Proxy or VPN egress per account | #25 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
@@ -778,10 +800,10 @@ so.
 | Live `xray sample HANDLE` (fixture import works) | #6, #14 |
 | Live warm-up run (state, budget, target resolution and dry-run work) | #6, #14, #48 |
 
-The offline half of the browser layer *is* running: `consent-browser steps`, `classify` and
-`rehearse` work today, and `consent-signup --map` is a working terminal control surface with
-take-over, skip and resume. `consent-browser drive` refuses until #6/#14 land. See `docs/BROWSER.md`
-and `docs/STEPMAP.md`.
+The browser layer's first step *is* running: `consent-browser drive` fills the address and stops
+before submit, and `consent-browser steps`, `classify` and `rehearse` work offline. `consent-signup
+--map` is a working terminal control surface with take-over, skip and resume. The other five steps
+wait on #14. See `docs/BROWSER.md` and `docs/STEPMAP.md`.
 
 ## Where to look next
 

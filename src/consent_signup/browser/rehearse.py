@@ -19,11 +19,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..state import STEPS
-from .errors import (
-    E_BROWSER_NO_DRIVER,
-    E_BROWSER_UNKNOWN,
-    BrowserError,
-)
+from .errors import E_BROWSER_UNKNOWN
 from .pages import PageSignal, PageState, classify
 from .selectors import ready_count
 
@@ -234,21 +230,11 @@ def render_report(report: RehearsalReport) -> str:
 
     ready, total = _selector_totals()
     lines.append(
-        f"selectors: {ready} of {total} verified; a live drive is refused until #14 "
-        "(rehearsal uses names only)"
+        f"selectors: {ready} of {total} verified; a live drive needs every selector "
+        "for its step (rehearsal uses names only)"
     )
     return "\n".join(lines)
 
 
 def _selector_totals() -> tuple[int, int]:
     return ready_count()
-
-
-def refuse_live_drive() -> BrowserError:
-    """The live driver does not exist yet. Say so, with the two blocking issues."""
-    ready, total = ready_count()
-    return BrowserError(
-        f"the live driver is not built (#6) and {total - ready} of {total} selectors are "
-        "unverified (#14); use `consent-browser rehearse` to walk the step map offline",
-        code=E_BROWSER_NO_DRIVER,
-    )

@@ -335,8 +335,27 @@ layer lands (#6/#14); `consent-warmup status` and `resume` manage a pause. See `
 
 ## 16. Name a page, then rehearse the take-over
 
-The browser layer is not built (#6), but the part that decides "what page is this" is. It reads a
-URL, a title and visible text and returns one state:
+The browser layer drives its first step for real. `drive` opens one headed Chrome window, waits
+for the address field, types the address and stops before submit. Nothing is clicked without
+`--submit`, and `--submit` needs a fresh consent action:
+
+```console
+$ consent-browser drive --fill preview@example.invalid --screenshot entry.png
+step email  page signup-form
+  the account creation form is on screen
+  address filled: yes
+  control: enabled
+  submitted: no
+  the address is in the field and the control is enabled; submit withheld
+  screenshot: entry.png
+```
+
+That output is from the real X entry page on 2026-12-06 (system Chrome 158.0.8127.108). The
+driver waited 6-10 s for the field on a cold profile, then found the enabled Continue inside a
+`<button>`; the disabled one is a styled `div`.
+
+The part that decides "what page is this" reads a URL, a title and visible text and returns one
+state:
 
 ```console
 $ consent-browser steps
@@ -349,11 +368,11 @@ profile          4        0  apply the optional photo, name and bio
 review           1        0  summarise what was created
 
 selectors: 2 of 15 verified
-a live drive is refused until every selector is recorded on a real page (#14)
+a live drive needs every selector for its step (the email step has both)
 ```
 
 Two selectors are already recorded from X's real entry page on 2026-12-06; the other thirteen
-wait for a live signup. `drive` refuses; `rehearse` walks a scripted page sequence. The sample has
+wait for a live signup. `rehearse` walks a scripted page sequence with no browser. The sample has
 a challenge at the CAPTCHA step, then shows the operator cleared it:
 
 ```console
@@ -367,11 +386,11 @@ ok    verify   verify-code   a code is being requested or checked
 ok    profile  profile-form  the profile editor is on screen
 ok    review   logged-in     the session is inside the signed-in app
 walk complete: 6 steps, final state logged-in
-selectors: 2 of 15 verified; a live drive is refused until #14 (rehearsal uses names only)
+selectors: 2 of 15 verified; a live drive needs every selector for its step (rehearsal uses names only)
 ```
 
-Two challenges in a row at the same step stop the walk instead of retrying through it. No browser
-opens at any point. See `docs/BROWSER.md`.
+Two challenges in a row at the same step stop the walk instead of retrying through it. The
+rehearsal opens no browser; `drive` is the only command that does. See `docs/BROWSER.md`.
 
 The same take-over rule has a working terminal control surface. One command per line:
 
@@ -559,7 +578,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `752 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
+Expected: `772 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .

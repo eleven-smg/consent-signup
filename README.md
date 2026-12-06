@@ -109,10 +109,11 @@ transitions: idle -> running
 - `consent_signup.warmup` — `consent-warmup`, a deterministic day-by-day follow/like budget with
   hard session ceilings, rest days and per-account jitter, plus a state file, resume rule and
   budget-enforcing runner core ([docs/WARMUP.md](docs/WARMUP.md)).
-- `consent_signup.browser` — `consent-browser`, the offline half of the visible browser layer: a
-  page-state classifier, a locale-independent field resolver (stable attributes first, `en`/`fr`
-  labels second, `E-SELECTOR-MOVED` instead of a guess), one unverified selector checklist and a
-  scripted step-map rehearsal with take-over and resume. It never opens a browser
+- `consent_signup.browser` — `consent-browser`, the visible browser layer: a headed Playwright
+  driver that fills the email step and stops before submit without a consent action, a page-state
+  classifier, a locale-independent field resolver (stable attributes first, `en`/`fr` labels
+  second, `E-SELECTOR-MOVED` instead of a guess), one selector checklist (2 of 15 verified on a
+  live page) and a scripted step-map rehearsal with take-over and resume
   ([docs/BROWSER.md](docs/BROWSER.md)).
 - `consent_signup.warmup.session` — one warm-up plan for the whole session, with
   `range`/`choices`/`fixed` counts, three pick modes, follow targets that can only come
@@ -134,7 +135,7 @@ transitions: idle -> running
   by measured free memory instead of a fixed cap, with the arithmetic printed before
   anything starts ([docs/CONCURRENCY.md](docs/CONCURRENCY.md)).
 
-755 tests, no network, no browser: `pytest -q`.
+775 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

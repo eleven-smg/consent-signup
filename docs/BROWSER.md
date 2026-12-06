@@ -1,9 +1,14 @@
-# Browser layer - the offline half
+# Browser layer - visible driver and offline checks
 
-The product's job is to drive a **visible** browser while a human watches. That layer is not
-built yet (#6). What is built is the part that can be tested without a page: naming the state of
-a page from what it says, keeping one checklist of selectors, and rehearsing the step map so the
-take-over rule is proven before any click exists.
+The product's job is to drive a **visible** browser while a human watches. The email step now
+runs for real: one headed window, one persistent profile, a wait for the address field, a check
+that the Continue control is genuinely enabled, and a stop before submit unless a consent action
+was issued. The other five steps are still offline, because their selectors have not been
+recorded on a live page (#14).
+
+The rest of the layer is testable without a page: naming the state of a page from what it says,
+keeping one checklist of selectors, and rehearsing the step map so the take-over rule is proven
+before any click exists.
 
 The rule behind all of it: **state is never inferred from a screenshot or a sleep.** A page
 reports a URL, a title and some visible text. Those three signals are classified into one named
@@ -24,7 +29,7 @@ review           1        0  summarise what was created
 selectors: 2 of 15 verified
   unverified  captcha  captcha_frame    the challenge iframe, if the site shows one
   ...
-a live drive is refused until every selector is recorded on a real page (#14)
+a live drive needs every selector for its step (the email step has both)
 ```
 
 Add `--require-ready` when a script needs a yes-or-no answer instead of a map. It prints the same
@@ -37,7 +42,7 @@ E-BROWSER-SELECTOR: step 'captcha' still has unverified selector(s): captcha_fra
 record them on a live page before driving (#14)
 ```
 
-`consent-browser` never opens a browser. It has four working commands and one that refuses:
+Everything except `drive` is offline. `drive` opens one headed window:
 
 | Command | What it does | Exit |
 | --- | --- | --- |
@@ -45,7 +50,47 @@ record them on a live page before driving (#14)
 | `classify FILE` | name the state of one page signal (`-` reads stdin) | `0` known, `3` take-over or unknown |
 | `rehearse FILE [--json]` | walk a scripted page sequence, including a take-over | `0` complete, `3` stopped |
 | `fields FILE [--locale L] [--require a,b] [--json]` | resolve the fields on a page description without reading their labels | `0` resolved, `3` `E-SELECTOR-MOVED` |
-| `drive` | refuses with `E-BROWSER-NO-DRIVER`; there is no live driver yet | `3` |
+| `drive [--fill ADDRESS] [--submit] [--screenshot FILE]` | open one headed window and run the email step up to submit; `--submit` needs a consent action | `0` ready, `3` handed over |
+
+## Driving the entry page
+
+```console
+$ consent-browser drive --fill preview@example.invalid --screenshot entry.png
+step email  page signup-form
+  the account creation form is on screen
+  address filled: yes
+  control: enabled
+  submitted: no
+  the address is in the field and the control is enabled; submit withheld
+  screenshot: entry.png
+```
+
+`--json` prints the same facts as one object. The exit code is `0` only when the field was
+filled and the control reached `enabled`; a challenge, a missing field or a control that never
+enables is a `waiting` result that exits `3` and tells the operator to finish the page by hand.
+
+Three rules from the live pass are encoded in `browser/driver.py`:
+
+- **The field is waited for before the page is named.** X shows a spinner for 6-10 s on a cold
+  profile; classifying that spinner would hand every run over before it started. The driver
+  waits for `input[name="username_or_email"]`, then classifies.
+- **A control is enabled only when its visible text sits inside a `<button>`.** X renders the
+  disabled Continue as a styled `div` with `cursor: auto` and swaps in a real `button` (black
+  background, `cursor: pointer`) once the field has a value. Clicking the text would click a dead
+  element and hang; the driver reads the computed style and the button ancestor instead.
+- **Two visible matches are never resolved by preference.** They raise `E-SELECTOR-MOVED` and the
+  operator finishes the page by hand. The live entry page has two `Continue` nodes; one is hidden.
+
+The window is headed, at 1280x900, and uses a persistent profile under `.runs/browser/profile`
+unless `--profile` names another directory. Playwright is imported only inside `launch`, so
+importing the package never needs the extra. The bundled Chromium is tried first and installed
+Chrome second; if neither opens, the command prints the install line instead of downloading
+anything silently. On this machine the bundled Chromium was missing, so system Chrome
+158.0.8127.108 was used.
+
+`--submit` is the only path that clicks. It needs `--fill`, a `Run` and an issued `ConsentGate`
+action; the CLI asks the gate for a fresh action immediately before the click, so a stale or
+missing action raises `E-CONSENT-*` and nothing is clicked. No test opens a browser.
 
 ## The states
 
@@ -176,7 +221,7 @@ ok    verify   verify-code   a code is being requested or checked
 ok    profile  profile-form  the profile editor is on screen
 ok    review   logged-in     the session is inside the signed-in app
 walk complete: 6 steps, final state logged-in
-selectors: 0 of 15 verified; a live drive is refused until #14 (rehearsal uses names only)
+selectors: 2 of 15 verified; a live drive needs every selector for its step (rehearsal uses names only)
 ```
 
 Two challenges in a row at the same step stop the walk with "refusing to retry through a
@@ -199,17 +244,18 @@ may only move forward. `url`, `title` and `text` are optional, but at least one 
 
 ## What it does not do
 
-- No browser is launched, no page is loaded, no element is clicked.
-- No selector is verified, so `drive` refuses. The visible Playwright driver is #6.
-- No landmark rule exists yet: it needs page geometry, which arrives with the driver.
+- The offline commands never open a browser. Only `drive` does, and only the email step.
+- The other five steps have no verified selectors, so they are not driven. That is #14.
+- No landmark rule exists yet: it needs page geometry, which arrives with the later steps.
 - No CAPTCHA is detected on a live page or solved, ever.
-- No credentials, codes or cookies are read or stored.
+- No credentials, codes or cookies are read or stored. The profile directory holds whatever the
+  site writes there; it is under `.runs/`, which is never committed.
 
 ## Tests
 
 ```console
-$ pytest tests/test_browser.py tests/test_fields.py -q
-71 passed
+$ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py -q
+98 passed
 ```
 
 The suite covers every state and the ordering that makes a challenge win over a logged-in URL,
