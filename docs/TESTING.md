@@ -15,6 +15,7 @@ $ pytest -q
 | `tests/test_state.py` | every permitted and refused transition, checkpoint round trip, checkpoint schema | pure unit |
 | `tests/test_redact.py` | OTPs, emails, bearer tokens, `auth_token`/`ct0`, key-shaped strings, idempotence, log filter, recursive mapping | pure unit |
 | `tests/test_cli.py` | `--dry-run`, `--report`, exit codes, help text | pure unit + `tmp_path` |
+| `tests/test_fixtures.py` | a step end to end over `FakePage`, fixture size and forbidden shapes, the live gate | pure unit |
 
 No test opens a socket, launches a browser or reads a real mailbox. CI would fail if one did; see
 the fixture policy below.
@@ -33,15 +34,24 @@ the fixture policy below.
 5. **Redaction has no "trust me" cases.** If a value is sensitive, there is a test that the value
    does not appear in the output.
 
-## Planned harness (issues #12, #22)
+## The harness (#12)
 
-- `tests/fixtures/` — one directory per page, one file per UI variant (locale, A/B layout, error
-  state).
-- A `FakePage` object implementing the same read/type/click interface as the browser layer, so the
-  step logic is testable without a driver.
-- A `FakeClock` for bounded-wait tests.
-- `pytest -m live`, excluded by default, for the operator's own manual verification. It requires an
-  environment variable to be set twice, on purpose.
+- `tests/fakes.py` holds `FakePage` (the page: URL, field present, control state, what a click
+  does) and `PageDriver` (the same `Driver` interface `PlaywrightDriver` implements). The email
+  step runs end to end against them with no browser installed.
+- `FakeClock` lives in `consent_signup.clock`, not in `tests/`: one clock, used by the code and
+  by the tests, so a bounded wait is proven against the clock the code actually reads.
+- `pytest -m live` is excluded by default. It needs **two** variables:
+  `CONSENT_LIVE_URL` and `CONSENT_LIVE_ACK=i-am-watching`. The second one is typed by a human,
+  so a stray export cannot start a browser in CI.
+- `tests/fixtures/README.md` is the trimming recipe: copy one container's outerHTML, strip
+  scripts, values, session attributes and comments, keep the attributes a selector needs, and
+  check the size and the forbidden words before committing. A fixture must be under 200 KB;
+  `tests/test_fixtures.py` fails the build above that.
+
+Only the entry page exists today (`signup-x-entry.json`, 481 bytes, attributes only). The other
+five steps need an operator-authorized live signup, so their fixtures are tracked in #12 and
+#14 rather than invented.
 
 The browser driver (#6) is not a test dependency. Every test uses a fake page; the `browser`
 extra is installed only for a live run. The #8 spike that chose Playwright ran headed on a real

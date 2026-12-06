@@ -655,6 +655,22 @@ through to labels. A `landmark` rule cannot be constructed until the driver supp
 The registry in `browser/selectors.py` is the only place a field attribute or label is written
 down; `browser/fields.py` only compares against it.
 
+## Test harness: a page, a driver, a gate
+
+`tests/fakes.py` holds `FakePage` (the page: URL, field present, control state, what a click does)
+and `PageDriver` (the same `Driver` interface `PlaywrightDriver` implements). The email step runs
+end to end against them with no browser installed and no socket opened. `FakeClock` lives in
+`consent_signup.clock`, so a bounded wait is proven against the clock the code reads.
+
+- **The live gate is two variables.** A test marked `live` is skipped unless both
+  `CONSENT_LIVE_URL` and `CONSENT_LIVE_ACK=i-am-watching` are set; the second one is typed by a
+  human, so a stray export cannot start a browser in CI.
+- **Fixtures are trimmed, not captured.** `tests/fixtures/README.md` is the recipe, every fixture
+  must be under 200 KB, and a test fails the build if one carries `token`, `csrf`, `set-cookie`,
+  `authorization`, `bearer` or `sessionid`.
+- **One fixture exists today:** the X entry page's field descriptors (481 bytes, no title, no
+  text, no values). The other five steps need an operator-authorized live signup (#12, #14).
+
 ## Browser layer: visible driver and `consent-browser`
 
 One step runs for real. `consent-browser drive` opens a headed window with a persistent profile,
@@ -782,7 +798,7 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 805 collected, 802 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 816 collected, 812 pass, 4 platform or gate skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
 - **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 49 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
@@ -792,7 +808,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-802 passed, 3 skipped
+812 passed, 4 skipped
 
 $ ruff check .
 All checks passed!

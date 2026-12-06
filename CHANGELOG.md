@@ -7,6 +7,11 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **A fixture harness with no browser (#12).** `tests/fakes.py` adds `FakePage` and `PageDriver`,
+  so the email step runs end to end against a described page; `tests/conftest.py` skips `live`
+  tests unless both `CONSENT_LIVE_URL` and `CONSENT_LIVE_ACK=i-am-watching` are set;
+  `tests/fixtures/README.md` is the trimming recipe. 10 new tests, including a size and
+  forbidden-shape check over every fixture. The remaining HTML fixtures still need a live pass.
 - **The driver proves its route first (#25).** `consent-browser drive --egress-config` runs the
   egress check before the run directory exists and passes the proxy to Playwright at context
   level; a dead proxy exits `3` with no window, no profile and no run directory. 2 new tests.

@@ -621,7 +621,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `802 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
+Expected: `812 passed, 4 skipped`. The skips are platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .

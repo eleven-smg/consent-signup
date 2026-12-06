@@ -30,7 +30,7 @@ typing and the operator making every decision.
 - [x] Email adapter interface + IMAP adapter — #17
 - [x] OTP retrieval with expiry and bounded polling — #18
 - [x] Dry-run CLI — #19
-- [ ] Per-account egress: proxy or VPN, with a health check — #25
+- [x] Per-account egress: proxy or VPN, with a health check — #25
 - [x] Proxy allocation across the queue - #32
 - [ ] CAPTCHA solving extension, saved toggle until switched off — #33
 - [ ] One browser identity per account — #34
@@ -42,7 +42,8 @@ typing and the operator making every decision.
 - [ ] Single tested source of truth for selectors — #14 (one 15-entry checklist landed, two
   live values; thirteen wait for a real signup)
 - [x] Bounded waits replace every sleep — #15
-- [x] Per-run session isolation — #16
+- [x] Per-run session isolation — #16 (the directory rule, the driver wiring and the live
+  no-profile smoke landed; a killed run's no-orphan proof is still open)
 - [x] Account record with a credential reference — #37
 - [x] Password generation and optional pool rotation — #38
 - [x] Profile fields from local sources — #39
@@ -60,11 +61,12 @@ tests for every log sink.
 
 Goal: the project is safe to accept pull requests into.
 
-- [ ] Fixture-based test harness, no live signups in CI — #12
+- [ ] Fixture-based test harness, no live signups in CI — #12 (the fake page, the two-variable
+  live gate and the trimming recipe landed; the HTML fixtures need a live pass)
 - [x] CI: ruff, mypy, pytest, gitleaks, dependency audit — #13
 - [x] Locale-independent UI handling — #9
 - [x] Redacted JSONL export — #20
-- [ ] Troubleshooting matrix — #21
+- [x] Troubleshooting matrix — #21
 - [ ] Dev container — #22
 - [x] Optional TOTP enrolment, skippable — #41
 - [ ] Unattended headed mode with a live view — #43
@@ -72,7 +74,7 @@ Goal: the project is safe to accept pull requests into.
 - [x] Failure diagnostics bundle — #45
 - [x] Telegram or Discord notifications — #46
 - [x] Account visibility check: search, suggestion, ghost and deboosting — #47
-- [ ] Session-wide warm-up plan with operator-sourced targets and caps — #48
+- [ ] Session-wide warm-up plan with operator-sourced targets and caps — #48 (the plan and its caps landed; the live runner waits on #6/#14)
 - [ ] Warm-up runner: spend the plan, one account at a time — #65 (state, budget and dry-run
   landed; the browser adapter waits on #6/#14)
 
