@@ -81,12 +81,17 @@ Three rules from the live pass are encoded in `browser/driver.py`:
 - **Two visible matches are never resolved by preference.** They raise `E-SELECTOR-MOVED` and the
   operator finishes the page by hand. The live entry page has two `Continue` nodes; one is hidden.
 
-The window is headed, at 1280x900, and uses a persistent profile under `.runs/browser/profile`
-unless `--profile` names another directory. Playwright is imported only inside `launch`, so
+The window is headed, at 1280x900, and uses a persistent profile under
+`.runs/<run_id>/profile`, with a generated `drive-YYYYmmdd-HHMMSS` run id per launch; `--run-id`,
+`--root` and `--keep-profile` are the overrides. A directory that already holds a profile is
+refused with `E-SESSION-EXISTS` before Playwright is imported. Playwright is imported only inside `launch`, so
 importing the package never needs the extra. The bundled Chromium is tried first and installed
 Chrome second; if neither opens, the command prints the install line instead of downloading
 anything silently. On this machine the bundled Chromium was missing, so system Chrome
 158.0.8127.108 was used.
+
+The profile is removed on exit; a live smoke left no profile directory and no browser process
+carrying its path. `--keep-profile` keeps it and holds live cookies, so it is a privacy decision.
 
 `--submit` is the only path that clicks. It needs `--fill`, a `Run` and an issued `ConsentGate`
 action; the CLI asks the gate for a fresh action immediately before the click, so a stale or

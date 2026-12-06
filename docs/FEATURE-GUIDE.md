@@ -718,7 +718,12 @@ empty    yes
 removed  the profile, and its absence was checked
 ```
 
-See `docs/SESSION.md`. The launch itself waits on the driver (#6, #14).
+`consent-browser drive` generates `drive-YYYYmmdd-HHMMSS`, opens the window in that run's
+profile, and removes it on exit; `--run-id`, `--root` and `--keep-profile` are the overrides.
+
+See `docs/SESSION.md`. `consent-browser drive` opens its window inside this session, so the
+profile rule applies to the real browser: a fresh `.runs/<run_id>/profile` per launch, refused
+if it already holds one, removed on exit unless `--keep-profile`.
 
 ## Parallel workers: two measured bounds
 
@@ -764,7 +769,7 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 775 collected, 772 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 778 collected, 775 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
 - **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 48 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
@@ -774,7 +779,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-772 passed, 3 skipped
+775 passed, 3 skipped
 
 $ ruff check .
 All checks passed!

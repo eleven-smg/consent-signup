@@ -7,6 +7,11 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **The driver runs inside a per-run session (#16).** `consent-browser drive` now generates a
+  `drive-YYYYmmdd-HHMMSS` run id, opens the window in `.runs/<run_id>/profile`, refuses a
+  directory that already holds a profile with `E-SESSION-EXISTS` before Playwright is imported,
+  and removes the profile on exit. `--run-id`, `--root` and `--keep-profile` are the overrides.
+  A live smoke left no profile directory and no `chrome.exe` carrying its path. 3 new tests.
 - **Visible browser driver, email step (#6).** `consent_signup.browser.driver` and
   `consent-browser drive` open one headed Playwright window with a persistent profile, wait for
   `input[name="username_or_email"]`, fill it, and stop before submit unless `--submit` carries a

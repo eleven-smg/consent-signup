@@ -135,7 +135,7 @@ transitions: idle -> running
   by measured free memory instead of a fixed cap, with the arithmetic printed before
   anything starts ([docs/CONCURRENCY.md](docs/CONCURRENCY.md)).
 
-775 tests, no network, no browser: `pytest -q`.
+778 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

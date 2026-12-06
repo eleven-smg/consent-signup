@@ -90,13 +90,25 @@ the kept directory holds live session cookies for every account that run touched
 deleted by hand, and it must never be attached to a bug report. The diagnostics bundle never includes
 it.
 
+## The driver uses this module
+
+`consent-browser drive` now opens its window inside `Session`, so the directory rule applies to the
+real browser: the profile is `.runs/<run_id>/profile`, a run id is generated per launch
+(`drive-YYYYmmdd-HHMMSS`), `--run-id` and `--root` override it, and a directory that already holds a
+profile is refused with `E-SESSION-EXISTS` before Playwright is imported. `--keep-profile` skips
+the removal and is documented as a privacy decision.
+
+A live smoke on 2026-12-06 opened the entry page in a fresh run, filled the address, closed the
+window, and left no profile directory and no `chrome.exe` process carrying that profile path. The
+profile is removed only after the browser releases it, so a successful removal is itself evidence
+that the window closed cleanly on Windows.
+
 ## What is not built yet
 
-- The launch itself. There is no visible browser driver yet (#6, #14); this module records and stops
-  a process, it does not know how to drive one.
 - The cookie-level proof. A fake process proves the bookkeeping and the directory lifecycle; that a
-  real browser writes no cookie outside the profile is a property of the driver, and it is checked
-  when the driver lands.
+  real browser writes no cookie outside the profile has not been instrumented yet.
+- Killing the process mid-run. Normal exit, exception and Ctrl-C share one teardown path, but the
+  no-orphan assertion on a killed run is still open (#16).
 - A pid file on disk, so a crash that skips teardown can be cleaned up on the next start. Today the
   rule is "the next run uses a new id", which is simpler and cannot stop the wrong process.
 

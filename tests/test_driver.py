@@ -302,6 +302,16 @@ def test_a_screenshot_is_attached_without_mutating_the_result() -> None:
     assert updated.ready is True
 
 
+def test_the_default_run_id_is_a_safe_directory_name() -> None:
+    from consent_signup.browser.cli import _default_run_id
+    from consent_signup.session import RUN_ID
+
+    run_id = _default_run_id()
+
+    assert RUN_ID.match(run_id)
+    assert ".." not in run_id
+
+
 def test_the_repo_still_has_no_top_level_playwright_import() -> None:
     for path in (REPO / "src").rglob("*.py"):
         text = path.read_text(encoding="utf-8")
