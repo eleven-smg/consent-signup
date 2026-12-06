@@ -70,6 +70,9 @@ packages = ["src/consent_signup"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = [
+  "live: reaches a real page; skipped unless CONSENT_LIVE_URL and CONSENT_LIVE_ACK are set",
+]
 filterwarnings = [
   # covered by test_reuse_warns_exactly_once_per_run; other tests use reuse on purpose
   "ignore:a password from the pool is being reused",
