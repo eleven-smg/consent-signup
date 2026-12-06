@@ -19,14 +19,27 @@ from pathlib import Path
 from typing import TextIO
 
 from .failures import lookup
+from .onboarding import (
+    E_ONBOARD_AMBIGUOUS,
+    E_ONBOARD_UNKNOWN,
+    Onboarding,
+    OnboardingError,
+    pause_for_unknown,
+)
 from .state import STEPS, Run, RunState, TransitionError
 
 DEFAULT_MAP_PATH = Path(".runs/stepmap.json")
 
 HELP = (
     "commands: start, done, takeover, handback, continue, resume, skip, "
-    "enter <step>, stuck [code|reason], save, map, quit"
+    "enter <step>, stuck [code|reason], onboard [step [state]], "
+    "unknown <prompt>, remember <state>, save, map, quit"
 )
+
+
+def onboarding_path_for(checkpoint: Path) -> Path:
+    """The decisions file that sits next to a checkpoint."""
+    return checkpoint.with_name(checkpoint.stem + ".onboarding.json")
 
 
 class RowStatus(str, Enum):
@@ -56,18 +69,23 @@ class StepMap:
         *,
         checkpoint: Path | None = None,
         stuck: dict[str, str] | None = None,
+        onboarding: Onboarding | None = None,
     ) -> None:
         self.run = run or Run()
         self.checkpoint = checkpoint
         self.stuck: dict[str, str] = dict(stuck or {})
+        self.onboarding = onboarding or Onboarding()
+        self.pending_prompt = ""
 
     @classmethod
     def load_or_new(cls, path: str | Path) -> StepMap:
-        """Resume the checkpoint at ``path`` if it exists, otherwise start a fresh run."""
+        """Resume the checkpoint and its decisions if they exist, otherwise start fresh."""
         target = Path(path)
+        decisions = onboarding_path_for(target)
+        onboarding = Onboarding.load(decisions) if decisions.exists() else None
         if target.exists():
-            return cls(Run.load(target), checkpoint=target)
-        return cls(checkpoint=target)
+            return cls(Run.load(target), checkpoint=target, onboarding=onboarding)
+        return cls(checkpoint=target, onboarding=onboarding)
 
     # ------------------------------------------------------------------ rows
 
@@ -114,6 +132,8 @@ class StepMap:
             lines.append(f"  {index:>2}  {row.step:<8} {row.status.value:<8} {note}".rstrip())
         if self.run.state is RunState.TAKEOVER:
             lines.append("take over: finish this page, then `continue` (next step) or `handback`")
+        lines.append("")
+        lines.append(self.onboarding.render())
         lines.append(HELP)
         return "\n".join(lines)
 
@@ -136,6 +156,9 @@ class StepMap:
             "skip": self._skip,
             "enter": self._enter,
             "stuck": self._stuck,
+            "onboard": self._onboard,
+            "unknown": self._unknown,
+            "remember": self._remember,
             "save": self._save,
             "map": self._map,
             "help": lambda _: (HELP, True),
@@ -146,7 +169,7 @@ class StepMap:
             return (f"unknown command {command!r}; {HELP}", True)
         try:
             return handler(argument)
-        except TransitionError as exc:
+        except (TransitionError, OnboardingError) as exc:
             return (f"refused: {exc}", True)
 
     def _start(self, _: str) -> tuple[str, bool]:
@@ -222,13 +245,73 @@ class StepMap:
         self.run.transition(RunState.TAKEOVER)
         return (f"{step} is stuck: {self.stuck[step]}; take over to finish it by hand", True)
 
+    def _onboard(self, argument: str) -> tuple[str, bool]:
+        parts = argument.split()
+        if not parts:
+            return (self.onboarding.render(), True)
+        if parts[0] == "defaults":
+            self.onboarding.apply_defaults()
+            return (self.onboarding.render(), True)
+        step = parts[0]
+        if len(parts) == 1:
+            entry = next((item for item in self.onboarding.plan() if item.step == step), None)
+            if entry is None:
+                return (f"unknown sub-step {step!r}", True)
+            return (
+                f"{entry.step}: {entry.state.value} ({entry.action.value}); {entry.note}",
+                True,
+            )
+        entry = self.onboarding.decide(step, parts[1])
+        return (f"{entry.step}: {entry.state.value} ({entry.action.value})", True)
+
+    def _unknown(self, argument: str) -> tuple[str, bool]:
+        if not argument.strip():
+            return ("unknown needs the prompt text you can see", True)
+        try:
+            observation = self.onboarding.observe(argument)
+        except OnboardingError as exc:
+            if exc.code != E_ONBOARD_UNKNOWN:
+                if exc.code == E_ONBOARD_AMBIGUOUS:
+                    pause_for_unknown(self.run)
+                return (f"refused: {exc}", True)
+            self.pending_prompt = argument
+            pause_for_unknown(self.run)
+            return (
+                f"{lookup(E_ONBOARD_UNKNOWN).message} Paused; look at the page, then "
+                "`remember skip`, `remember manual` or `remember done`.",
+                True,
+            )
+        if observation.rule is not None:
+            rule = observation.rule
+            return (
+                f"a remembered rule applies: {rule.decision.value} for {rule.marker!r}",
+                True,
+            )
+        return (
+            f"this looks like the {observation.step} prompt; "
+            f"use `onboard {observation.step} <state>`",
+            True,
+        )
+
+    def _remember(self, argument: str) -> tuple[str, bool]:
+        if not self.pending_prompt:
+            return ("nothing to remember; use `unknown <prompt>` first", True)
+        rule = self.onboarding.remember(self.pending_prompt, argument)
+        self.pending_prompt = ""
+        return (
+            f"remembered {rule.decision.value} for {rule.marker!r} "
+            f"on {rule.platform}/{rule.locale}",
+            True,
+        )
+
     def _save(self, argument: str) -> tuple[str, bool]:
         target = Path(argument) if argument else self.checkpoint
         if target is None:
             return ("no checkpoint path; use `save <path>`", True)
         written = self.run.save(target)
         self.checkpoint = written
-        return (f"saved {written}", True)
+        decisions = self.onboarding.save(onboarding_path_for(written))
+        return (f"saved {written} and {decisions}", True)
 
     def _map(self, _: str) -> tuple[str, bool]:
         return (self.render(), True)
@@ -246,7 +329,8 @@ class StepMap:
         saved = ""
         if self.checkpoint is not None:
             written = self.run.save(self.checkpoint)
-            saved = f"; saved {written}"
+            decisions = self.onboarding.save(onboarding_path_for(written))
+            saved = f"; saved {written} and {decisions}"
         if self.run.state is RunState.DONE:
             return f"finished{saved}"
         return f"paused at {self.run.step or 'none'}{saved}"
@@ -267,5 +351,9 @@ def run_console(map_state: StepMap, source: TextIO, sink: TextIO) -> int:
 
 def console(path: str | Path = DEFAULT_MAP_PATH, source: TextIO | None = None) -> int:
     """Entry point used by ``consent-signup --map``."""
-    map_state = StepMap.load_or_new(path)
+    try:
+        map_state = StepMap.load_or_new(path)
+    except (ValueError, OSError) as exc:
+        print(f"cannot open the step map: {exc}", file=sys.stderr)
+        return 2
     return run_console(map_state, source or sys.stdin, sys.stdout)

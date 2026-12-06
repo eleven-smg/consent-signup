@@ -671,6 +671,30 @@ end to end against them with no browser installed and no socket opened. `FakeClo
 - **One fixture exists today:** the X entry page's field descriptors (481 bytes, no title, no
   text, no values). The other five steps need an operator-authorized live signup (#12, #14).
 
+## Onboarding after verification
+
+Seven sub-steps, each with its own decision, in `consent_signup.onboarding` and
+[ONBOARDING.md](ONBOARDING.md):
+
+| Sub-step | Default | Action |
+| --- | --- | --- |
+| `avatar`, `bio` | `auto` | `fill` from the profile, `skip` when there is none |
+| `topics` | `skip` | `skip`; the operator may choose interests |
+| `follow` | `skip` | `nothing`; the tool never follows |
+| `notifications`, `app-download`, `contact-sync` | `skip` | `decline`; always |
+
+- **`consent-signup --map` → `onboard`** lists them, `onboard defaults` applies the table,
+  `onboard avatar done` records a decision, `onboard bio manual` hands one over.
+- **An unknown prompt pauses.** `unknown <prompt text>` names a known prompt or pauses with
+  `E-ONBOARD-UNKNOWN`; `remember skip` stores a reusable rule for that platform and locale.
+  A rule is never `auto`, and a marker that looks like an address or a code is refused.
+- **Decisions are saved next to the checkpoint** as `<checkpoint>.onboarding.json`, so a
+  resumed run does not re-ask. `--report` prints `onboarding N done, M skipped, K pending`
+  and the plan; `--report --json` adds the same object; `--onboarding PATH` overrides the
+  sibling location.
+- **Not built yet:** clicking the decline control on a real page. The operator presses the
+  buttons and the tool keeps the record (#6, #14).
+
 ## Browser layer: visible driver and `consent-browser`
 
 One step runs for real. `consent-browser drive` opens a headed window with a persistent profile,
@@ -798,7 +822,7 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 816 collected, 812 pass, 4 platform or gate skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 846 collected, 842 pass, 4 platform or gate skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
 - **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 49 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
@@ -808,7 +832,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-812 passed, 4 skipped
+842 passed, 4 skipped
 
 $ ruff check .
 All checks passed!

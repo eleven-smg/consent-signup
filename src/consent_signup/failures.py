@@ -151,6 +151,15 @@ FAILURES: tuple[Failure, ...] = (
         log="the step, the code and the field name; never the page text",
     ),
     Failure(
+        code="E-ONBOARD-UNKNOWN",
+        meaning="the onboarding page asked something the tool does not know",
+        message="The page is asking something this tool does not recognise.",
+        state=RunState.PAUSED,
+        retry="after the operator decides",
+        recovery="Look at the window, then record what to do with `remember`.",
+        log="the platform, the locale and a short prompt label; never a typed value",
+    ),
+    Failure(
         code="E-MAILBOX-AUTH",
         meaning="the mailbox rejected the sign-in",
         message="The mailbox refused the sign-in.",

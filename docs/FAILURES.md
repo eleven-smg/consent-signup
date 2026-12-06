@@ -19,6 +19,7 @@ A message never contains an address, a code, a password or a token.
 | `E-VAULT-PLAINTEXT` | the credential store would save secrets unencrypted | The credential store would save secrets without encryption. | `paused` | after a real credential store is installed | Install a system credential store, or set one up, then resume. |
 | `E-CHALLENGE-PRESENT` | a human challenge is blocking the step | The site is asking for a human check. | `takeover` | never automatically | Finish the check yourself, then continue. The tool will not solve it. |
 | `E-SELECTOR-MOVED` | a required field could not be found | A field the tool expected is not on the page. | `takeover` | never automatically | Finish this step by hand, then continue; the field list needs an update. |
+| `E-ONBOARD-UNKNOWN` | the onboarding page asked something the tool does not know | The page is asking something this tool does not recognise. | `paused` | after the operator decides | Look at the window, then record what to do with `remember`. |
 | `E-MAILBOX-AUTH` | the mailbox rejected the sign-in | The mailbox refused the sign-in. | `paused` | after the operator fixes the mailbox | Use an app password for the mailbox, then resume. |
 | `E-MAILBOX-DOWN` | the mailbox could not be reached | The mailbox could not be reached. | `paused` | after the network or the host is fixed | Check the network and the mailbox host, then resume. |
 | `E-OTP-INVALID` | the site rejected the code | The site rejected the code. | `paused` | after the operator checks the newest message | Check the newest message and enter the code again. |
@@ -50,6 +51,7 @@ A message never contains an address, a code, a password or a token.
 | `E-VAULT-PLAINTEXT` | the step, the code and the backend name; never a stored value |
 | `E-CHALLENGE-PRESENT` | the step, the code and the page state; never the challenge contents |
 | `E-SELECTOR-MOVED` | the step, the code and the field name; never the page text |
+| `E-ONBOARD-UNKNOWN` | the platform, the locale and a short prompt label; never a typed value |
 | `E-MAILBOX-AUTH` | the step, the code and the mailbox host; never the address or the password |
 | `E-MAILBOX-DOWN` | the step, the code and the mailbox host; never the address or the password |
 | `E-OTP-INVALID` | the step, the code and the attempt count; never the code |
