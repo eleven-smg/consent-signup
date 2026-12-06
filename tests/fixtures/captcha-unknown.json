@@ -1,0 +1,9 @@
+{
+  "note": "Hand-written unknown page for the #5 fail-safe detection test; no captured session data.",
+  "url": "https://example.test/changed-layout",
+  "title": "A layout the detector does not know",
+  "text": "Content with no recognised signup or challenge marker.",
+  "frames": [],
+  "containers": [],
+  "timed_out": false
+}

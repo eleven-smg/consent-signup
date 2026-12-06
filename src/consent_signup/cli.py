@@ -41,6 +41,7 @@ from .accounts import (
     AccountStore,
     masked_rows,
 )
+from .browser.captcha import CaptchaPause
 from .clock import Clock, SystemClock
 from .concurrency import Concurrency, ConcurrencyError
 from .concurrency import plan as worker_plan_for
@@ -55,8 +56,8 @@ from .passwords import MAILBOX_SECRET, KeyringStore, PasswordError
 from .profiles import ProfileBuilder, ProfileError, age_on
 from .redact import mask_address, redact_mapping
 from .session import DEFAULT_ROOT, Session, SessionError, spawn
-from .state import STEPS, Run, TransitionError
-from .stepmap import DEFAULT_MAP_PATH, console, onboarding_path_for
+from .state import STEPS, Run, RunState, TransitionError
+from .stepmap import DEFAULT_MAP_PATH, captcha_path_for, console, onboarding_path_for
 from .usernames import AVAILABLE, UsernameError, UsernameVault
 from .vault import EmailVault
 
@@ -105,7 +106,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--report",
         metavar="CHECKPOINT",
         help="print a redacted summary of a checkpoint JSON file, including any "
-        "onboarding decisions saved next to it",
+        "onboarding decisions and CAPTCHA pause reason saved next to it",
     )
     parser.add_argument(
         "--onboarding",
@@ -341,6 +342,21 @@ def report(
             print(f"refusing these onboarding decisions: {exc}", file=sys.stderr)
             return EXIT_REFUSED
 
+    pause_path = captcha_path_for(path)
+    captcha_pause: CaptchaPause | None = None
+    # A hard stop can leave the sidecar behind after a resuming checkpoint. It is relevant only
+    # while the run is still at captcha; a later step proves this file is stale.
+    if (
+        pause_path.exists()
+        and run.step == "captcha"
+        and run.state in (RunState.RUNNING, RunState.PAUSED)
+    ):
+        try:
+            captcha_pause = CaptchaPause.load(pause_path)
+        except (ValueError, json.JSONDecodeError) as exc:
+            print(f"refusing this CAPTCHA pause: {exc}", file=sys.stderr)
+            return EXIT_REFUSED
+
     if as_json:
         payload = dict(safe)
         if decisions is not None:
@@ -348,6 +364,8 @@ def report(
                 "counts": decisions.counts(),
                 "plan": [entry.to_dict() for entry in decisions.plan()],
             }
+        if captcha_pause is not None:
+            payload["captcha"] = captcha_pause.to_dict()
         print(json.dumps(payload, sort_keys=True))
         return EXIT_OK
 
@@ -366,6 +384,10 @@ def report(
         )
         for entry in decisions.plan():
             print(f"  {entry.step:<14} {entry.state.value:<8} {entry.action.value:<9} {entry.note}")
+    if captcha_pause is not None:
+        print(f"captcha    paused  {captcha_pause.source.value}  {captcha_pause.reason}")
+        if captcha_pause.confirmation_required:
+            print("           timeout signal; confirm the visible page is clear by eye")
     return EXIT_OK
 
 

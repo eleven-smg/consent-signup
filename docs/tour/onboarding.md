@@ -400,7 +400,7 @@ state:
 $ consent-browser steps
 step     selectors verified  action
 email            2        2  fill the address field and continue
-captcha          2        0  hand the page to the operator, then confirm it is clear
+captcha          2        0  detect, show the blocked-step control, and continue only when clear
 signup           4        0  fill the reviewed fields and submit on request
 verify           2        0  retrieve the code and let the operator paste it
 profile          4        0  apply the optional photo, name and bio
@@ -411,14 +411,28 @@ a live drive needs every selector for its step (the email step has both)
 ```
 
 Two selectors are already recorded from X's real entry page on 2026-12-06; the other thirteen
-wait for a live signup. `rehearse` walks a scripted page sequence with no browser. The sample has
-a challenge at the CAPTCHA step, then shows the operator cleared it:
+wait for a live signup. Before rehearsing a whole run, check the fail-safe CAPTCHA detector on the
+unknown-page fixture. It must pause rather than call the page clear:
+
+```console
+$ consent-browser captcha tests/fixtures/captcha-unknown.json
+E-CHALLENGE-PRESENT: the page is unrecognised; treated as a challenge so the step cannot be skipped
+step captcha is blocked; the browser stays visible and nothing is clicked inside it
+What is a CAPTCHA? https://en.wikipedia.org/wiki/CAPTCHA
+Continue control: I've solved it — continue
+```
+
+Expected: exit `3`. `tests/fixtures/captcha-clear.json` prints `clear` and exits `0`. Add `--json`
+for the source and reason. The detector makes no network call and uses no key.
+
+`rehearse` walks a scripted page sequence with no browser. The sample has a challenge at the
+CAPTCHA step, then shows the operator cleared it:
 
 ```console
 $ consent-browser rehearse docs/tour/page-script.json
 ok    email    logged-out    a public landing page is on screen
 pause captcha  challenge     a human challenge is on screen
-      take over: hand the page to the operator, then confirm it is clear; the tool will not solve it
+      take over: detect, show the blocked-step control, and continue only when clear; nothing inside the page is clicked
 ok    captcha  logged-out    a public landing page is on screen
 ok    signup   signup-form   the account creation form is on screen
 ok    verify   verify-code   a code is being requested or checked
@@ -443,7 +457,7 @@ consent-signup step map  run cf30  state idle
    4  verify   pending
    5  profile  pending
    6  review   pending
-commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [reason], save, map, quit
+commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [code|reason], captcha [frame|container|page|timeout], solved, onboard [step [state]], unknown <prompt>, remember <state>, save, map, quit
 started at email
 email done; next captcha
 take over captcha; the run will not move until you continue
@@ -454,7 +468,14 @@ paused at signup; saved .runs/stepmap.json
 `handback` returns to the same row; `continue` marks it done and resumes at the next one. `skip`,
 `enter <step>` and `stuck [code|reason]` are recorded, and `quit` or end-of-input pauses into the
 checkpoint. `stuck E-CHALLENGE-PRESENT` takes its sentence from the failure taxonomy; `consent-signup --failures`
-prints the whole table. See `docs/STEPMAP.md` and `docs/FAILURES.md`.
+prints the whole table.
+
+For a detected challenge, type `captcha timeout` at the CAPTCHA row. Expected: the run is `paused`,
+the row shows the reason, and the map displays `solved = I've solved it — continue` plus a warning
+to confirm the page by eye. The reason is in `.runs/stepmap.captcha.json`. Close and reopen the map:
+the same reason and control are still there. Type `solved` only after the visible page is clear;
+expected: `continued past captcha; next signup`, and the CAPTCHA sidecar is removed. Plain `resume`
+and `enter <step>` cannot bypass the control. See `docs/STEPMAP.md` and `docs/FAILURES.md`.
 
 ---
 
@@ -621,7 +642,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `842 passed, 4 skipped`. The skips are platform-only tests that cannot run on Windows.
+Expected: `881 passed, 4 skipped` (885 collected). The skips are live/platform-gated tests that do not run in the default suite.
 
 ```console
 $ ruff check .

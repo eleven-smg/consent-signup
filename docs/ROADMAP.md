@@ -11,7 +11,8 @@ Goal: no code that touches a browser until the rules are written down and review
 - [x] Consent gate specification — #1
 - [x] Threat model for credential handling — #3
 - [x] Local encrypted vault specification — #4
-- [ ] CAPTCHA policy and detection, per ADR-0005 — #5
+- [x] CAPTCHA policy and detection, per ADR-0005 — #5 (fixture-proven fail-safe detection and the
+  restart-safe terminal control landed; a real provider challenge is still a live verification)
 - [x] Platform compliance checklist — #11
 - [x] Failure taxonomy and user-facing messages — #7
 

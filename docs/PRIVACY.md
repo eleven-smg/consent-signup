@@ -8,6 +8,8 @@ telemetry, no analytics and no account with this project.
 | Data | Location | Lifetime |
 | --- | --- | --- |
 | Run checkpoints (state, step, history) | `.runs/<run_id>/checkpoint.json` | until the operator deletes the run |
+| CAPTCHA pause (detection source, fixed reason, timeout flag; no page contents) | `<checkpoint>.captcha.json` | removed when the operator continues, or when the run is deleted |
+| Onboarding decisions and remembered prompt rules | `<checkpoint>.onboarding.json` | until the operator deletes the run |
 | Connection details for a mailbox (host, port, username) | local vault | until revoked |
 | Mailbox app password | OS keyring, key `consent-signup/mailbox` | until revoked |
 | CAPTCHA solver API key (only if `captcha.solve = auto`) | OS keyring, key `consent-signup/captcha` | until revoked |

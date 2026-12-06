@@ -94,6 +94,17 @@ In every mode the assistant must:
 - keep the browser visible,
 - stop after `max_solves` attempts or `max_consecutive_failures` and hand the step back.
 
+Detection checks a visible challenge frame, then a visible challenge container, then a page-level
+indicator, then a bounded timeout that the operator confirms by eye. An unrecognised page is
+`challenge-present`, never clear. The shared detector has no solver client, key or network call.
+The full contract is [ADR-0005](docs/adr/0005-captcha-solving-extension.md).
+
+A detected challenge produces `paused` with `step: captcha`, a short explanation and a persistent
+**I've solved it — continue** control. The reason and detection source are saved as
+`<checkpoint>.captcha.json`; `--report` includes them. In the terminal map, `solved` is the continue
+control and neither plain `resume` nor `enter` can bypass it. The assistant never clicks inside the challenge,
+scrolls it aggressively, reloads to dodge it, or retries the same challenge more than once.
+
 In `auto` mode the assistant must not:
 
 - run without a key in the vault,

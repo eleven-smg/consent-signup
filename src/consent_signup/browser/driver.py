@@ -26,6 +26,7 @@ from typing import Any, Protocol, cast
 from ..consent import Action, ActionKind, ConsentGate
 from ..state import Run
 from ..wait import WaitTimeout, wait_until
+from .captcha import CaptchaObservation, detect_captcha
 from .errors import E_BROWSER_NO_DRIVER, E_BROWSER_SELECTOR, BrowserError
 from .fields import FieldMoved
 from .pages import PageSignal, classify
@@ -63,6 +64,8 @@ class Driver(Protocol):
     def open(self, url: str) -> None: ...
 
     def signal(self) -> PageSignal: ...
+
+    def captcha_observation(self, *, timed_out: bool = False) -> CaptchaObservation: ...
 
     def wait_for(self, selector: str, *, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> bool: ...
 
@@ -170,7 +173,22 @@ def run_email_step(
     # profile; classifying that spinner would hand every run over before it started. If a challenge
     # replaces the field, the wait ends and the classification below names it.
     appeared = driver.wait_for(field_selector, timeout_ms=timeout_ms)
-    verdict = classify(driver.signal())
+    observation = driver.captcha_observation(timed_out=not appeared)
+    challenge = detect_captcha(observation)
+    verdict = classify(observation.page)
+    if challenge.present:
+        return StepResult(
+            step="email",
+            page="challenge",
+            reason=challenge.reason,
+            filled=False,
+            control=ControlState.ABSENT.value,
+            submitted=False,
+            note=(
+                "the operator has the page; check the visible challenge, then resume. "
+                "Nothing inside it was clicked"
+            ),
+        )
     if verdict.needs_takeover or verdict.is_unknown:
         return StepResult(
             step="email",
@@ -180,17 +198,6 @@ def run_email_step(
             control=ControlState.ABSENT.value,
             submitted=False,
             note="the operator has the page; finish it by hand, then resume",
-        )
-
-    if not appeared:
-        return StepResult(
-            step="email",
-            page=verdict.state.value,
-            reason=verdict.reason,
-            filled=False,
-            control=ControlState.ABSENT.value,
-            submitted=False,
-            note="the address field did not appear; take over and look at the page",
         )
 
     if address:
@@ -328,6 +335,49 @@ class PlaywrightDriver:
     def signal(self) -> PageSignal:
         text = self.page.evaluate("() => (document.body ? document.body.innerText : '')")
         return PageSignal(url=self.page.url, title=self.page.title(), text=str(text)[:4000])
+
+    def captcha_observation(self, *, timed_out: bool = False) -> CaptchaObservation:
+        """Read semantic frame/container facts; never enter a frame or read its source URL."""
+        raw = self.page.evaluate(
+            """() => {
+                const visible = (el) => {
+                    const style = getComputedStyle(el);
+                    const box = el.getBoundingClientRect();
+                    return !!(
+                        (el.offsetWidth || el.offsetHeight || el.getClientRects().length) &&
+                        style.visibility !== 'hidden' && style.display !== 'none' &&
+                        style.opacity !== '0' && box.width > 0 && box.height > 0
+                    );
+                };
+                const frames = [...document.getElementsByTagName('iframe')].map((el) => ({
+                    role: el.getAttribute('role') || '',
+                    name: el.getAttribute('aria-label') || el.getAttribute('title') || '',
+                    visible: visible(el),
+                }));
+                const containers = [
+                    ...document.querySelectorAll(
+                        '[role], [aria-label], [title], [id], [data-testid]'
+                    )
+                ].filter((el) => el.tagName !== 'IFRAME').slice(0, 1000).map((el) => ({
+                    role: el.getAttribute('role') || '',
+                    name: el.getAttribute('aria-label') || el.getAttribute('title') ||
+                        el.getAttribute('data-testid') || el.id || '',
+                    text: (el.innerText || '').slice(0, 500),
+                    visible: visible(el),
+                }));
+                return {frames, containers};
+            }"""
+        )
+        if not isinstance(raw, dict):  # pragma: no cover - protects the browser boundary
+            raise ValueError("the browser returned an invalid CAPTCHA observation")
+        return CaptchaObservation.from_dict(
+            {
+                **self.signal().to_dict(),
+                "frames": raw.get("frames", []),
+                "containers": raw.get("containers", []),
+                "timed_out": timed_out,
+            }
+        )
 
     def wait_for(self, selector: str, *, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> bool:
         from playwright.sync_api import TimeoutError as PlaywrightTimeoutError

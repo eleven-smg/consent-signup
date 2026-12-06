@@ -215,10 +215,10 @@ Extend ADR-0003 with an implementation contract:
 
 ## Acceptance criteria
 
-- [ ] ADR-0003 gains a "Detection" and a "UI" section
-- [ ] `docs/SAFETY.md` and the ADR agree word for word on what is forbidden
-- [ ] A fixture test proves detection fails safe (treated as "challenge present") when the page is unrecognised
-- [ ] No code path contains a solver client, key or endpoint
+- [x] ADR-0005 gains "Detection" and "UI" sections; superseded ADR-0003 links to them
+- [x] `docs/SAFETY.md` and the ADR agree word for word on what is forbidden
+- [x] A fixture test proves detection fails safe (treated as `challenge-present`) when the page is unrecognised
+- [x] No code path contains a solver client, key or endpoint
 
 ## Hints
 
@@ -240,6 +240,30 @@ What still holds, and is what this issue is mostly about:
 
 The implementation of the `auto` path is #33. This issue remains the policy, detection and UI
 contract that all three modes share.
+
+
+## Implementation landed (2026-12-06)
+
+`consent_signup.browser.captcha` implements the shared detector in reliability order: visible
+frame, visible container, page indicator, then a bounded timeout requiring visual confirmation.
+`consent-browser captcha OBSERVATION.json` returns `challenge-present` or `clear` offline; an
+unknown page is always `challenge-present`. The visible email driver uses the same observation
+before typing, and the rehearsal treats an unknown page as a fail-safe challenge pause.
+
+The terminal map gains `captcha [frame|container|page|timeout]` and `solved`, the terminal form of
+**I've solved it — continue**. Detection pauses at `captcha`; the source and fixed reason are saved
+atomically as `<checkpoint>.captcha.json`, survive restart, appear in `--report`, and are removed
+only after the operator continues. Neither plain `resume` nor `enter` can bypass the control. The checkpoint schema
+is unchanged.
+
+ADR-0005 now carries the Detection and UI contract, ADR-0003 links to it as the historical
+document, and `docs/SAFETY.md` repeats the four forbidden behaviours word for word. Tests prove the
+unknown-page fixture, signal precedence, hidden-element handling, timeout confirmation, restart
+recovery, CLI exits, report output, and the absence of a provider client, key or network import.
+
+Honest live limit: no real provider challenge was available during an operator-authorized run.
+The semantic DOM adapter is implemented and fixture-tested, but a real challenge detection check
+remains unverified. No CAPTCHA selector is marked verified, and automatic solving stays in #33.
 
 ## #6 — Step map UI with manual take-over and safe resume
 

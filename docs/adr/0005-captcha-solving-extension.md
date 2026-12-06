@@ -57,6 +57,60 @@ Conditions for `auto`, all enforced in code:
 7. **One challenge at a time.** No parallel solving, no retry storm on the same challenge; after the
    failure budget the assistant stops and says so.
 
+## Detection
+
+Detection is shared by all three modes and never contacts a solver. It tries these signals in order
+of reliability and records which one fired:
+
+1. **A visible challenge frame**, identified by its semantic role or accessible name. The detector
+   does not depend on one provider's frame id, never reads the frame's source URL, and never enters
+   the frame. A hidden frame is not a visible challenge.
+2. **A visible challenge container**, identified by its role, accessible name or visible text.
+3. **A page-level indicator** in the URL, title or visible text, using the existing page classifier.
+4. **A bounded wait that ended without a known clear page.** This is only a possible challenge: the
+   operator must confirm what the visible page shows by eye. A timeout is never treated as proof
+   that the page is clear.
+
+An unrecognised page is treated as `challenge-present`, with code `E-CHALLENGE-PRESENT`. This is a
+deliberate false-positive bias: an unnecessary pause costs one operator action, while a false
+negative could skip a consent gate. A recognised normal page with no stronger signal and no timeout
+is `clear`. A checkpoint or rate-limit page keeps its own state; the detector does not rename it a
+CAPTCHA.
+
+The detector returns `present`, `blocked`, `source`, `reason`, `confirmation_required` and
+`other_block`. Its reasons are fixed, short strings, so no page contents, credentials or challenge
+data need to be logged. A checkpoint or rate limit sets `other_block` and remains blocked without
+being renamed a CAPTCHA. The offline command is `consent-browser captcha OBSERVATION.json`; it
+exits `3` for `challenge-present` or another blocking page, `0` for `clear`, and `2` for an invalid
+observation.
+
+In every mode, the following behaviours are forbidden:
+
+- Click inside the challenge.
+- Scroll the challenge aggressively.
+- Reload the page to dodge the challenge.
+- Retry the same challenge more than once.
+
+## UI
+
+The blocked step shows a short explanation, a link explaining what a CAPTCHA is, and a persistent
+**I've solved it — continue** control. It always names `captcha` as the blocked step and keeps the
+browser visible. Nothing inside the challenge is clicked by the shared detection/control layer.
+
+The run becomes `paused` with `step: captcha`. The detection source, reason and whether visual
+confirmation is required are saved beside the checkpoint as `<checkpoint>.captcha.json`. The
+sidecar is written before the pausing checkpoint and removed after the resuming checkpoint, so a
+hard stop between writes restores the pause instead of losing it. `--report` prints the same reason.
+The checkpoint schema itself is unchanged.
+
+In the terminal map, `captcha [frame|container|page|timeout]` records the detected signal and
+`solved` is the **I've solved it — continue** control. Neither plain `resume` nor `enter` can
+bypass that control. The visible in-window button with the same label remains part of #6; this issue supplies the shared
+state and terminal control surface.
+
+`off` and `manual` use no key and make no solver network call. `auto` (#33) must use this detector,
+this blocked-step display and this pause record rather than introducing a second contract.
+
 ## Consequences
 
 - The project can no longer claim "no bypass". It claims **no hidden bypass** — which is a weaker

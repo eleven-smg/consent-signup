@@ -3,7 +3,7 @@
 The step map is the primary control surface, not a status display: the operator can see every step,
 take one over, finish it by hand, and resume without the tool repeating or skipping work. This
 version runs in the terminal and needs no browser, so the whole control loop is usable and tested
-today. The window and the visible browser driver are #6.
+today. The visible email driver exists; the in-window map and its per-row buttons remain #6.
 
 Open it with an optional checkpoint:
 
@@ -17,7 +17,7 @@ consent-signup step map  run cf30  state idle
    4  verify   pending
    5  profile  pending
    6  review   pending
-commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [reason], save, map, quit
+commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [code|reason], captcha [frame|container|page|timeout], solved, onboard [step [state]], unknown <prompt>, remember <state>, save, map, quit
 ```
 
 If the checkpoint exists it resumes; otherwise it starts a fresh run. One command per line.
@@ -39,6 +39,28 @@ continued past captcha; next signup
   stuck row never retries in a loop. `stuck E-CHALLENGE-PRESENT` takes the plain sentence from
   the failure taxonomy in [FAILURES.md](FAILURES.md).
 
+## A CAPTCHA pause survives a restart (#5)
+
+At the `captcha` row, `captcha frame`, `captcha container`, `captcha page` or `captcha timeout`
+records the detector's signal and moves the run to `paused`. A timeout adds a reminder to confirm
+the visible page by eye. The map shows the reason, a link explaining CAPTCHA, and the persistent
+control:
+
+```console
+captcha paused: the wait ended without a known clear page; look for a challenge and confirm by eye
+What is a CAPTCHA? https://en.wikipedia.org/wiki/CAPTCHA
+`solved` = I've solved it — continue
+the last signal was a timeout; confirm the page is clear by eye
+```
+
+Type `solved` only after the visible page is clear. It marks `captcha` done and resumes at
+`signup`. Plain `resume` and `enter <step>` both refuse to bypass this control.
+
+The reason lives in `<checkpoint>.captcha.json`. It is written before the pausing checkpoint and
+removed after the resuming one, so a hard stop cannot turn a detected challenge into a clear page.
+`consent-signup --report CHECKPOINT` prints the saved reason and source; `--json` includes a
+`captcha` object. The checkpoint schema itself is unchanged.
+
 ## Commands
 
 | Command | Effect |
@@ -52,6 +74,8 @@ continued past captcha; next signup
 | `skip` | move on without marking the step done; the row shows `skipped` |
 | `enter <step>` | begin at any step; earlier rows show `skipped`, the entry is in the history |
 | `stuck [code|reason]` | mark the row `stuck` with a reason or a failure code, and take over |
+| `captcha [source]` | pause at `captcha` with a `frame`, `container`, `page` or `timeout` reason |
+| `solved` | the **I've solved it — continue** control: complete `captcha` and resume at `signup` |
 | `save [path]` | write the checkpoint now |
 | `map` | reprint the table |
 | `quit` | pause a live run, save, exit |
@@ -97,9 +121,11 @@ Reopening with the same path resumes at that step. A finished run reloads as `do
 
 ```console
 $ pytest tests/test_stepmap.py -q
-18 passed
+19 passed
 ```
 
 The suite covers rows from `STEPS`, start, a full walk, take-over/handback, `continue` at a middle
 and the last step, skip, enter and its guards, stuck, save/reload with derived skips, EOF and `quit`
 pausing, a finished run reloading as done, unknown commands, and the console transcript.
+`tests/test_captcha.py` adds the CAPTCHA pause, the reason surviving restart, the hard-stop sidecar
+case, the `solved` transition, the `resume` refusal and `--report` output.

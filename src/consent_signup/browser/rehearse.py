@@ -6,7 +6,7 @@ observation with :func:`~consent_signup.browser.pages.classify` and then:
 * a take-over state (challenge, checkpoint, rate limit) **pauses** the walk at that step and
   records it; the next observation must show the operator cleared the page, otherwise the walk
   refuses to retry through it;
-* an ``unknown`` page stops the walk, because guessing is not allowed;
+* an ``unknown`` page is a fail-safe challenge pause, never a clear page or a guess;
 * a normal state marks the step done and moves on.
 
 It never clicks, fills or solves anything. It proves the order, the pause and the resume against
@@ -19,14 +19,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..state import STEPS
-from .errors import E_BROWSER_UNKNOWN
+from .captcha import CaptchaObservation, detect_captcha
 from .pages import PageSignal, PageState, classify
 from .selectors import ready_count
 
 #: What each step does once the page is clear. Rehearsal records this; it does not perform it.
 STEP_ACTIONS: dict[str, str] = {
     "email": "fill the address field and continue",
-    "captcha": "hand the page to the operator, then confirm it is clear",
+    "captcha": "detect, show the blocked-step control, and continue only when clear",
     "signup": "fill the reviewed fields and submit on request",
     "verify": "retrieve the code and let the operator paste it",
     "profile": "apply the optional photo, name and bio",
@@ -161,10 +161,11 @@ def run_rehearsal(script: RehearsalScript) -> RehearsalReport:
     previous_takeover = False
 
     for observation in script.observations:
+        challenge = detect_captcha(CaptchaObservation(page=observation.signal))
         verdict = classify(observation.signal)
-        final_state = verdict.state.value
+        final_state = "challenge" if challenge.present else verdict.state.value
 
-        if verdict.needs_takeover:
+        if challenge.present or verdict.needs_takeover:
             if previous_takeover and observation.step == previous_step:
                 stopped_at = observation.step
                 stop_reason = (
@@ -175,19 +176,14 @@ def run_rehearsal(script: RehearsalScript) -> RehearsalReport:
             records.append(
                 StepRecord(
                     step=observation.step,
-                    state=verdict.state.value,
-                    reason=verdict.reason,
+                    state="challenge" if challenge.present else verdict.state.value,
+                    reason=challenge.reason if challenge.present else verdict.reason,
                     action=STEP_ACTIONS[observation.step],
                     takeover=True,
                 )
             )
             previous_step, previous_takeover = observation.step, True
             continue
-
-        if verdict.is_unknown:
-            stopped_at = observation.step
-            stop_reason = f"{E_BROWSER_UNKNOWN}: {verdict.reason}"
-            break
 
         if observation.step not in done:
             records.append(
@@ -220,7 +216,7 @@ def render_report(report: RehearsalReport) -> str:
         mark = "pause" if record.takeover else "ok   "
         lines.append(f"{mark} {record.step:<8} {record.state:<13} {record.reason}")
         if record.takeover:
-            lines.append(f"      take over: {record.action}; the tool will not solve it")
+            lines.append(f"      take over: {record.action}; nothing inside the page is clicked")
     if report.stopped_at is not None:
         lines.append(f"stopped at {report.stopped_at}: {report.stop_reason}")
     elif report.missing:

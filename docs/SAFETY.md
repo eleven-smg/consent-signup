@@ -24,6 +24,21 @@ ability to stop it.
 | **No operating someone else's account.** | Consent is per person, not per account. |
 | **Research is read-only.** `xray` records public facts from one account per operator action: profile text, post text, public counts and media shape. It never downloads or republishes media, never posts, follows, likes or messages, and never runs on its own. | Analysing a public account is not the same as copying it or engaging with it. |
 
+## CAPTCHA detection and forbidden behaviour
+
+Detection fails safe: a visible challenge frame, then a visible challenge container, then a
+page-level marker, then a bounded timeout that the operator must confirm by eye. An unrecognised
+page is `challenge-present`, never a clear page. Detection itself has no provider client, key or
+network call. The run pauses at `captcha`, shows **I've solved it — continue**, and saves the reason
+next to the checkpoint so it survives a restart.
+
+In every mode, the following behaviours are forbidden:
+
+- Click inside the challenge.
+- Scroll the challenge aggressively.
+- Reload the page to dodge the challenge.
+- Retry the same challenge more than once.
+
 ## What the assistant may do
 
 - Read the page, find fields by semantic attributes, and report what it found.
