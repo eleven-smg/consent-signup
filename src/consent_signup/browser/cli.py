@@ -62,6 +62,11 @@ def _parser() -> argparse.ArgumentParser:
         default="",
         help="comma-separated field names that must be found, e.g. email,password",
     )
+    fields_cmd.add_argument(
+        "--strict",
+        action="store_true",
+        help="refuse when a field resolves only by a visible label",
+    )
     fields_cmd.add_argument("--json", action="store_true")
 
     sub.add_parser("drive", help="refuse: the live driver is not built (#6/#14)")
@@ -161,9 +166,10 @@ def _fields(args: argparse.Namespace) -> int:
             raise ValueError("fields must be a list")
         fields = [Field.from_dict(item) for item in raw]
         names = tuple(name.strip() for name in args.require.split(",") if name.strip())
-        matches = (
-            require(fields, locale=locale, names=names) if names else resolve(fields, locale=locale)
-        )
+        if names:
+            matches = require(fields, locale=locale, names=names, strict=args.strict)
+        else:
+            matches = resolve(fields, locale=locale, strict=args.strict)
     except ValueError as exc:
         print(f"{exc}", file=sys.stderr)
         return EXIT_USAGE

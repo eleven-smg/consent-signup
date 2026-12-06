@@ -31,3 +31,21 @@ Every issue in [issues/backlog.md](../issues/backlog.md) cites at least one row.
    single most requested behaviour in their issue trackers ("How to use?", "Working or not?").
 6. **Nothing is testable.** No fixtures, no state machine, no CI. Failures surface as screenshots in
    an issue titled "full of errors".
+
+## Live observation: X's new onboarding (2026-12-06)
+
+X now serves `/i/jf/onboarding/web?mode=signup` instead of the older `data-testid` signup flow.
+Seen in a fresh headed browser, without typing or submitting anything:
+
+- the address field is `<input name="username_or_email" id="jf-input-username_or_email"
+  type="text" autocomplete="username webauthn" pattern="^[a-zA-Z0-9@._+\-]+$">`, labelled
+  "Email or username";
+- the primary Continue control is a `<p>` inside the form, with no `role`, `id` or `data-testid`;
+  its only handle is its text;
+- a second `<input type="password">` exists but is `inert`, fully transparent and not clickable -
+  an autofill decoy, not a field;
+- the page shows a spinner for 6-10 s on a cold profile before the field appears.
+
+That is why `email_input` is `input[name="username_or_email"]`, `email_continue` is the exact
+text `Continue`, and the email rule accepts `username_or_email` as a stable name. The old repos'
+habit of copying one `data-testid` would find nothing on this page.

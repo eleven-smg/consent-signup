@@ -12,6 +12,7 @@ from consent_signup.browser.fields import Field, FieldMoved, render_matches, req
 from consent_signup.browser.selectors import (
     CONFIDENCE_ORDER,
     FIELD_RULES,
+    SELECTORS,
     TESTED_LOCALES,
     Confidence,
     FieldRule,
@@ -55,6 +56,25 @@ def test_the_french_signup_page_resolves_every_field() -> None:
     assert found["code"].confidence is Confidence.STABLE
     assert found["display_name"].confidence is Confidence.TEXT
     assert found["bio"].confidence is Confidence.TEXT
+
+
+def test_the_live_entry_page_finds_the_address_field_by_name() -> None:
+    locale, fields = load("signup-x-entry.json")
+
+    found = resolve(fields, locale=locale)
+
+    assert found["email"].confidence is Confidence.STABLE
+    assert found["email"].evidence == "name=username_or_email"
+
+
+def test_a_misleading_entry_label_does_not_beat_the_name() -> None:
+    """The live field is labelled 'Email or username'; the name is the stronger fact."""
+    locale, fields = load("signup-x-entry.json")
+
+    found = resolve(fields, locale=locale)
+
+    assert found["email"].confidence is not Confidence.TEXT
+    assert "label" not in found["email"].evidence
 
 
 def test_the_same_page_maps_the_same_way_in_both_locales() -> None:
@@ -200,6 +220,37 @@ def test_the_confidence_order_is_stable_then_landmark_then_text() -> None:
         Confidence.LANDMARK,
         Confidence.TEXT,
     )
+
+
+def test_strict_mode_refuses_a_label_only_match() -> None:
+    fields = [Field(label="Email address"), Field(name="password", type="password")]
+
+    assert resolve(fields, locale="en")["email"].confidence is Confidence.TEXT
+    with pytest.raises(FieldMoved, match="strict mode needs a stable attribute"):
+        resolve(fields, locale="en", strict=True)
+
+
+def test_strict_mode_accepts_the_live_entry_page() -> None:
+    locale, fields = load("signup-x-entry.json")
+
+    found = resolve(fields, locale=locale, strict=True)
+
+    assert found["email"].evidence == "name=username_or_email"
+
+
+def test_a_css_selector_value_lives_only_in_the_registry() -> None:
+    """A selector string copied into another module is a second source of truth."""
+    source = REPO / "src" / "consent_signup"
+    others = [
+        path.read_text(encoding="utf-8")
+        for path in source.rglob("*.py")
+        if path.name != "selectors.py"
+    ]
+    for selector in SELECTORS:
+        if selector.kind != "css" or not selector.value:
+            continue
+        for text in others:
+            assert selector.value not in text, (selector.name, selector.value)
 
 
 def test_the_registry_is_the_only_place_a_label_lives() -> None:

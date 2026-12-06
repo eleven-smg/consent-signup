@@ -25,6 +25,11 @@ versions follow [SemVer](https://semver.org/).
   sensitive-media handling, double measurement before a restriction is published, a
   score that excludes `unknown`, health bands for the warm-up gate, and a jittered 24-hour
   cache. No write action exists (#47).
+- `consent_signup.browser.selectors`: the first live selector pass. `email_input` and
+  `email_continue` are recorded from X's real signup entry page (2026-12-06), each with
+  `last_verified`; a verified selector cannot omit the date it was seen. `--strict` refuses a
+  label-only resolution and CI gates the live entry fixture on it; a test keeps every CSS
+  selector value inside the registry (#14).
 - `consent_signup.browser.fields`: locale-independent field resolution. Stable attributes
   (`autocomplete`, `name`, `type`, `data-testid`, role) win over labels; a per-locale table
   covers `en` and `fr` only; an ambiguous, unknown or untested-locale page stops with

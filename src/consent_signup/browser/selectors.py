@@ -11,6 +11,7 @@ before any selector is chosen.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from dataclasses import field as dc_field
 from enum import Enum
@@ -52,6 +53,7 @@ class Selector:
     description: str
     value: str = ""
     verified: bool = False
+    last_verified: str = ""
 
     def __post_init__(self) -> None:
         if self.step not in STEPS:
@@ -60,6 +62,14 @@ class Selector:
             raise ValueError(f"selector {self.name!r} has unknown kind {self.kind!r}")
         if self.verified and not self.value.strip():
             raise ValueError(f"selector {self.name!r} cannot be verified without a value")
+        if self.verified and not self.last_verified.strip():
+            raise ValueError(
+                f"selector {self.name!r} cannot be verified without the date it was seen"
+            )
+        if self.last_verified and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", self.last_verified):
+            raise ValueError(
+                f"selector {self.name!r} has a last_verified date that is not YYYY-MM-DD"
+            )
         if not self.description.strip():
             raise ValueError(f"selector {self.name!r} needs a description")
 
@@ -76,14 +86,31 @@ class Selector:
             "description": self.description,
             "value": self.value,
             "verified": self.verified,
+            "last_verified": self.last_verified,
             "ready": self.ready,
         }
 
 
 #: The checklist. Order follows the step map so a reviewer can read it top to bottom.
 SELECTORS: tuple[Selector, ...] = (
-    Selector("email", "email_input", "css", "the address field the operator's inbox feeds"),
-    Selector("email", "email_continue", "css", "the button that accepts the address"),
+    Selector(
+        "email",
+        "email_input",
+        "css",
+        "the address field the operator's inbox feeds",
+        value='input[name="username_or_email"]',
+        verified=True,
+        last_verified="2026-12-06",
+    ),
+    Selector(
+        "email",
+        "email_continue",
+        "text",
+        "the button that accepts the address",
+        value="Continue",
+        verified=True,
+        last_verified="2026-12-06",
+    ),
     Selector("captcha", "captcha_frame", "css", "the challenge iframe, if the site shows one"),
     Selector("captcha", "captcha_done", "css", "the marker that the operator cleared the page"),
     Selector("signup", "signup_name", "css", "the display-name field on the creation form"),
@@ -151,7 +178,7 @@ FIELD_RULES: tuple[FieldRule, ...] = (
         "email",
         Confidence.STABLE,
         autocomplete=("email",),
-        names=("email", "email_address", "user_email", "e-mail"),
+        names=("email", "email_address", "user_email", "e-mail", "username_or_email"),
         types=("email",),
         testids=("email", "signup-email"),
     ),

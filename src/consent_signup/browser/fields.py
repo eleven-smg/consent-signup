@@ -144,7 +144,12 @@ def _evidence(rule: FieldRule, field: Field, locale: str) -> str:
     return _stable_evidence(rule, field)
 
 
-def resolve(fields: list[Field] | tuple[Field, ...], *, locale: str) -> dict[str, Match]:
+def resolve(
+    fields: list[Field] | tuple[Field, ...],
+    *,
+    locale: str,
+    strict: bool = False,
+) -> dict[str, Match]:
     """Resolve every field the page offers, best confidence first.
 
     A field matched twice at the same confidence, or one input claimed by two rules, raises
@@ -194,6 +199,15 @@ def resolve(fields: list[Field] | tuple[Field, ...], *, locale: str) -> dict[str
                 ),
             )
             used.add(index)
+
+    if strict:
+        weak = [match for match in found.values() if match.confidence is Confidence.TEXT]
+        if weak:
+            names = ", ".join(repr(match.field) for match in weak)
+            raise FieldMoved(
+                f"{names} resolved only by a visible label; strict mode needs a stable "
+                "attribute, so the page needs a hand and the registry needs a rule"
+            )
     return found
 
 
@@ -202,9 +216,10 @@ def require(
     *,
     locale: str,
     names: tuple[str, ...],
+    strict: bool = False,
 ) -> dict[str, Match]:
     """Resolve and then insist that every named field is present."""
-    found = resolve(fields, locale=locale)
+    found = resolve(fields, locale=locale, strict=strict)
     missing = [name for name in names if name not in found]
     if missing:
         raise FieldMoved(
