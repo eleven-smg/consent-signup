@@ -50,12 +50,13 @@ from .egress_health import E_EGRESS_CONFIG, EgressHealthError, read_config
 from .export import ExportError, export_run
 from .failures import render_table
 from .mailbox import ImapMailbox, MailboxError
+from .onboarding import Onboarding
 from .passwords import MAILBOX_SECRET, KeyringStore, PasswordError
 from .profiles import ProfileBuilder, ProfileError, age_on
 from .redact import mask_address, redact_mapping
 from .session import DEFAULT_ROOT, Session, SessionError, spawn
 from .state import STEPS, Run, TransitionError
-from .stepmap import DEFAULT_MAP_PATH, console
+from .stepmap import DEFAULT_MAP_PATH, console, onboarding_path_for
 from .usernames import AVAILABLE, UsernameError, UsernameVault
 from .vault import EmailVault
 
@@ -103,7 +104,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--report",
         metavar="CHECKPOINT",
-        help="print a redacted summary of a checkpoint JSON file",
+        help="print a redacted summary of a checkpoint JSON file, including any "
+        "onboarding decisions saved next to it",
+    )
+    parser.add_argument(
+        "--onboarding",
+        metavar="DECISIONS",
+        help="read onboarding decisions from DECISIONS instead of the checkpoint's sibling",
     )
     parser.add_argument(
         "--vault",
@@ -297,7 +304,13 @@ def dry_run(as_json: bool = False) -> int:
     return EXIT_OK
 
 
-def report(path: Path, *, as_json: bool = False, strict: bool = False) -> int:
+def report(
+    path: Path,
+    *,
+    as_json: bool = False,
+    strict: bool = False,
+    onboarding: Path | None = None,
+) -> int:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -319,8 +332,23 @@ def report(path: Path, *, as_json: bool = False, strict: bool = False) -> int:
 
     safe = redact_mapping(run.to_checkpoint())
 
+    decisions_path = onboarding if onboarding is not None else onboarding_path_for(path)
+    decisions: Onboarding | None = None
+    if decisions_path.exists():
+        try:
+            decisions = Onboarding.load(decisions_path)
+        except (ValueError, json.JSONDecodeError) as exc:
+            print(f"refusing these onboarding decisions: {exc}", file=sys.stderr)
+            return EXIT_REFUSED
+
     if as_json:
-        print(json.dumps(safe, sort_keys=True))
+        payload = dict(safe)
+        if decisions is not None:
+            payload["onboarding"] = {
+                "counts": decisions.counts(),
+                "plan": [entry.to_dict() for entry in decisions.plan()],
+            }
+        print(json.dumps(payload, sort_keys=True))
         return EXIT_OK
 
     print(f"run        {safe['run_id']}")
@@ -330,6 +358,14 @@ def report(path: Path, *, as_json: bool = False, strict: bool = False) -> int:
     print(f"history    {len(safe['history'])} transition(s)")
     for entry in safe["history"]:
         print(f"  {entry.get('at', '?')}  {entry.get('from', '?')} -> {entry.get('to', '?')}")
+    if decisions is not None:
+        counts = decisions.counts()
+        print(
+            f"onboarding {counts['done']} done, {counts['skip']} skipped, "
+            f"{counts['pending']} pending"
+        )
+        for entry in decisions.plan():
+            print(f"  {entry.step:<14} {entry.state.value:<8} {entry.action.value:<9} {entry.note}")
     return EXIT_OK
 
 
@@ -815,7 +851,12 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_USAGE
 
     if args.report:
-        return report(Path(args.report), as_json=args.json, strict=args.strict)
+        return report(
+            Path(args.report),
+            as_json=args.json,
+            strict=args.strict,
+            onboarding=Path(args.onboarding) if args.onboarding else None,
+        )
 
     if args.vault:
         return vault_report(Path(args.vault), as_json=args.json)

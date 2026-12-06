@@ -47,7 +47,8 @@ typing and the operator making every decision.
 - [x] Account record with a credential reference — #37
 - [x] Password generation and optional pool rotation — #38
 - [x] Profile fields from local sources — #39
-- [ ] Onboarding sub-steps, each skippable — #40
+- [x] Onboarding sub-steps, each skippable — #40 (the decisions, the rules and the report
+  landed; clicking the real decline control waits on #6/#14)
 - [x] Already-registered address detection and rotation — #42
 - [x] xray: read-only account sampler and local store — #61
 - [x] xray: growth report from a saved sample — #62

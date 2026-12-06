@@ -7,6 +7,13 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Onboarding as seven decided sub-steps (#40).** `consent_signup.onboarding` models avatar,
+  bio, topics, follow, notifications, app-download and contact-sync, each with a state and a
+  derived action. Only the two profile steps may be automatic; `follow` does nothing without an
+  operator selection; the three opt-in screens are always declined. An unknown prompt pauses with
+  `E-ONBOARD-UNKNOWN` and `remember` stores a reusable per-platform, per-locale rule. Decisions
+  save next to the checkpoint, the step map shows them, and `--report` lists what was done and
+  what was skipped. 30 new tests, all against fake pages.
 - **A fixture harness with no browser (#12).** `tests/fakes.py` adds `FakePage` and `PageDriver`,
   so the email step runs end to end against a described page; `tests/conftest.py` skips `live`
   tests unless both `CONSENT_LIVE_URL` and `CONSENT_LIVE_ACK=i-am-watching` are set;
