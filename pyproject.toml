@@ -93,3 +93,10 @@ ignore = ["S101"]  # asserts are for tests and internal invariants
 python_version = "3.10"
 strict = true
 files = ["src"]
+
+# Playwright is an optional extra, so CI's lint job does not install it. The driver imports it
+# inside `launch` only; typing the boundary as `Any` is honest, and the real call is exercised by
+# the live smoke run, not by the suite.
+[[tool.mypy.overrides]]
+module = ["playwright", "playwright.*"]
+ignore_missing_imports = true

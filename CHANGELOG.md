@@ -7,6 +7,16 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Visible browser driver, email step (#6).** `consent_signup.browser.driver` and
+  `consent-browser drive` open one headed Playwright window with a persistent profile, wait for
+  `input[name="username_or_email"]`, fill it, and stop before submit unless `--submit` carries a
+  fresh consent action. The enabled check reads whether the visible Continue sits inside a
+  `<button>` (X renders the disabled one as a styled `div`); two visible matches raise
+  `E-SELECTOR-MOVED`. A challenge, a missing field or a control that never enables is a waiting
+  result, not an exception. Playwright is imported only inside `launch`; bundled Chromium is tried
+  first and installed Chrome second. Live smoke on 2026-12-06: filled, `control: enabled`,
+  `submitted: no`. `pages.py` learns the 2026 onboarding markers (`see what's happening`,
+  `select an option below`, `continue with phone`). 20 new tests.
 - CI: a `dependency audit` job runs `pip-audit --strict` over the resolved dependency set
   with a documented policy (a fix blocks, a no-fix advisory is recorded with its issue),
   and every third-party action is pinned to a commit SHA with the tag in a comment (#13).

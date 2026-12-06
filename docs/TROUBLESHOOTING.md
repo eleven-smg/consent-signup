@@ -25,7 +25,7 @@ tool prints. Exit code `3` means the tool refused on purpose; it is not a crash.
 | [`E-WARMUP-REFERENCE-PRIVATE`](WARMUP.md) | a named reference account's following list is private | `pytest tests/test_warmup_session.py -k private_reference` | `2 passed`; a typed refusal naming the handle, never a silent empty pool | verified (test; library only) |
 | [`E-WARMUP-APPROVAL`](WARMUP.md) | no approval record, or the plan changed since it was approved | `pytest tests/test_warmup_session.py -k "no_action_without or changed_count or changed_source"` | `3 passed`; the refusal says the plan changed since the approval | verified (test; library only) |
 | [`E-WARMUP-HEALTH`](WARMUP.md) | the visibility result is weak, or the account is not usable | `pytest tests/test_warmup_session.py -k "weak_result or dead_account"` | `7 passed`; `poor` needs an override, a dead account refuses even with one | verified (test; library only) |
-| [`E-BROWSER-NO-DRIVER`](BROWSER.md) | `drive` was called; the live browser layer is not built | `consent-browser drive` | exit `3`, #6/#14 named | verified |
+| [`E-BROWSER-NO-DRIVER`](BROWSER.md) | the `browser` extra is missing, or neither bundled Chromium nor installed Chrome could open | `consent-browser drive` in a virtual environment without `.[browser]` | `E-BROWSER-NO-DRIVER: the browser extra is not installed: pip install -e ".[browser]"`, exit `3` | verified |
 | [`E-SELECTOR-MOVED`](BROWSER.md) | a field could not be identified unambiguously | `consent-browser fields tests/fixtures/unknown-page.json --require email,password` | `E-SELECTOR-MOVED: could not find 'email', 'password' on the page (locale 'en')`, exit `3` | verified |
 | [`E-BROWSER-SELECTOR`](BROWSER.md) | a step still has an unset or unverified selector | `consent-browser steps --require-ready` | the map, then the step and selector names, exit `3` | verified |
 | [`E-BROWSER-UNKNOWN`](BROWSER.md) | a page matched no known marker | `consent-browser classify page.json` (a page-signal JSON, e.g. `{"text": "nothing familiar here"}`) | `unknown  no known marker matched; the operator must look at the page`, exit `3` | verified |
@@ -299,15 +299,16 @@ after reading it. See [WARMUP.md](WARMUP.md).
 
 ```console
 $ consent-browser drive
-E-BROWSER-NO-DRIVER: the live driver is not built (#6) and 15 of 15 selectors are unverified
-(#14); use `consent-browser rehearse` to walk the step map offline
+E-BROWSER-NO-DRIVER: the browser extra is not installed: pip install -e ".[browser]"
 
 $ consent-browser classify page.json
 unknown  no known marker matched; the operator must look at the page
 ```
 
-`drive` failing is the honest state of the project, not a bug: there is no visible browser driver
-and no selector has been recorded on a real page. `rehearse` is the supported path. See
+`E-BROWSER-NO-DRIVER` means the optional extra is missing, or neither bundled Chromium nor
+installed Chrome could be opened; the message names the install line and every channel it tried.
+A missing field, a challenge or a control that never enables is not an error: `drive` prints a
+waiting result, exits `3`, and the operator finishes the page by hand. See
 [BROWSER.md](BROWSER.md).
 
 ## Error code index

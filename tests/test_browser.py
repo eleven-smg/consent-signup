@@ -9,7 +9,6 @@ import pytest
 
 from consent_signup.browser.cli import main as browser_main
 from consent_signup.browser.errors import (
-    E_BROWSER_NO_DRIVER,
     E_BROWSER_SELECTOR,
     BrowserError,
 )
@@ -23,7 +22,6 @@ from consent_signup.browser.rehearse import (
     STEP_ACTIONS,
     Observation,
     RehearsalScript,
-    refuse_live_drive,
     render_report,
     run_rehearsal,
 )
@@ -76,6 +74,16 @@ def clean_script() -> RehearsalScript:
         (PageSignal(text="Too many requests. Try again later."), PageState.RATE_LIMITED),
         (PageSignal(text="Enter the code we sent you"), PageState.VERIFY_CODE),
         (PageSignal(text="Create your account"), PageState.SIGNUP_FORM),
+        (
+            PageSignal(
+                url="https://x.com/i/jf/onboarding/web?mode=signup",
+                text=(
+                    "See what's happening\nSelect an option below:\nContinue with phone\n"
+                    "Continue with Google\nEmail or username\nContinue"
+                ),
+            ),
+            PageState.SIGNUP_FORM,
+        ),
         (PageSignal(text="Edit profile"), PageState.PROFILE_FORM),
         (PageSignal(text="Sign in to your account"), PageState.LOGIN_FORM),
         (PageSignal(url="https://example.test/explore"), PageState.LOGGED_IN),
@@ -332,14 +340,6 @@ def test_the_report_says_how_many_selectors_are_verified() -> None:
     assert "rehearsal uses names only" in rendered
 
 
-def test_the_live_drive_refusal_names_both_issues() -> None:
-    error = refuse_live_drive()
-
-    assert error.code == E_BROWSER_NO_DRIVER
-    assert "#6" in str(error)
-    assert "#14" in str(error)
-
-
 def test_every_step_has_an_action() -> None:
     assert set(STEP_ACTIONS) == set(STEPS)
 
@@ -423,6 +423,6 @@ def test_cli_rehearse_ok_and_blocked(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert "refusing to retry" in capsys.readouterr().out
 
 
-def test_cli_drive_refuses(capsys: pytest.CaptureFixture[str]) -> None:
-    assert browser_main(["drive"]) == 3
-    assert E_BROWSER_NO_DRIVER in capsys.readouterr().err
+def test_cli_drive_needs_an_address_to_submit(capsys: pytest.CaptureFixture[str]) -> None:
+    assert browser_main(["drive", "--submit"]) == 2
+    assert "--submit needs --fill" in capsys.readouterr().err

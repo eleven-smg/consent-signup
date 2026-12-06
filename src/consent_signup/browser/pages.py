@@ -5,8 +5,9 @@ from a sleep. A page is a URL, a title and some visible text; those three signal
 name the state and to decide whether the operator must take over. The classifier is pure, so it
 is fully tested without a browser.
 
-The live Playwright driver that supplies the signals is not built yet (#6). This module is the
-contract it will implement, and ``consent-browser rehearse`` exercises it today.
+The live Playwright driver that supplies the signals is :mod:`consent_signup.browser.driver`
+(#6). This module is the contract it implements, and ``consent-browser rehearse`` exercises it
+offline.
 """
 
 from __future__ import annotations
@@ -153,6 +154,11 @@ RULES: tuple[Rule, ...] = (
             "phone, email, or username",
             "date of birth",
             "sign up for",
+            # X's 2026 onboarding entry (`/i/jf/onboarding/web?mode=signup`): the chooser above
+            # the address field. These phrases do not appear on the sign-in page.
+            "see what's happening",
+            "select an option below",
+            "continue with phone",
         ),
         "text",
         "the account creation form is on screen",

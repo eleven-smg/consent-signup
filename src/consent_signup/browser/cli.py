@@ -1,8 +1,9 @@
-"""``consent-browser``: name a page state, check the selector list, rehearse the step map.
+"""``consent-browser``: name a page state, check the selector list, rehearse, then drive.
 
-This tool never opens a browser. It is the offline half of the visible browser layer: the state
-classifier (#6), the selector checklist (#14) and a scripted walk that proves take-over and
-resume. ``drive`` exists only to refuse, so nobody mistakes the rehearsal for a live run.
+Everything except ``drive`` is offline: the state classifier (#6), the selector checklist
+(#14) and a scripted walk that proves take-over and resume. ``drive`` opens one headed window
+and runs the email step. It stops before submit unless ``--submit`` is passed, and even then
+the consent gate must grant the action.
 """
 
 from __future__ import annotations
@@ -13,17 +14,20 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ..state import STEPS
+from ..consent import ActionKind, ConsentGate
+from ..state import STEPS, Run
+from .driver import (
+    DEFAULT_TIMEOUT_MS,
+    SIGNUP_URL,
+    PlaywrightDriver,
+    render_step,
+    run_email_step,
+    with_screenshot,
+)
 from .errors import E_BROWSER_SCRIPT, BrowserError
 from .fields import Field, FieldMoved, render_matches, require, resolve
 from .pages import PageSignal, classify, render_verdict
-from .rehearse import (
-    STEP_ACTIONS,
-    RehearsalScript,
-    refuse_live_drive,
-    render_report,
-    run_rehearsal,
-)
+from .rehearse import STEP_ACTIONS, RehearsalScript, render_report, run_rehearsal
 from .selectors import SELECTORS, ready_count, require_ready, selectors_for
 
 EXIT_OK = 0
@@ -69,7 +73,24 @@ def _parser() -> argparse.ArgumentParser:
     )
     fields_cmd.add_argument("--json", action="store_true")
 
-    sub.add_parser("drive", help="refuse: the live driver is not built (#6/#14)")
+    drive = sub.add_parser(
+        "drive", help="open one headed window and run the email step up to submit"
+    )
+    drive.add_argument("--url", default=SIGNUP_URL, help="the page to open")
+    drive.add_argument(
+        "--fill", default="", help="the address to type; nothing is typed when empty"
+    )
+    drive.add_argument(
+        "--submit", action="store_true", help="press Continue once, with a consent action"
+    )
+    drive.add_argument(
+        "--profile", default="", help="profile directory (default .runs/browser/profile)"
+    )
+    drive.add_argument("--screenshot", default="", help="write a PNG after the step")
+    drive.add_argument(
+        "--timeout", type=float, default=DEFAULT_TIMEOUT_MS / 1000, help="seconds per wait"
+    )
+    drive.add_argument("--json", action="store_true")
     return parser
 
 
@@ -196,9 +217,51 @@ def _fields(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-def _drive() -> int:
-    print(refuse_live_drive(), file=sys.stderr)
-    return EXIT_REFUSED
+def _drive(args: argparse.Namespace) -> int:
+    if args.submit and not args.fill.strip():
+        print("--submit needs --fill", file=sys.stderr)
+        return EXIT_USAGE
+
+    profile = Path(args.profile) if args.profile else Path(".runs/browser/profile")
+    timeout_ms = max(1, int(args.timeout * 1000))
+    driver = None
+    try:
+        driver = PlaywrightDriver.launch(profile_dir=profile, headless=False, timeout_ms=timeout_ms)
+        if args.submit:
+            run = Run()
+            run.start()
+            gate = ConsentGate()
+            action = gate.ask(run=run, step="email", kind=ActionKind.SUBMIT)
+            result = run_email_step(
+                driver,
+                url=args.url,
+                address=args.fill,
+                submit=True,
+                run=run,
+                gate=gate,
+                action=action,
+                timeout_ms=timeout_ms,
+            )
+        else:
+            result = run_email_step(driver, url=args.url, address=args.fill, timeout_ms=timeout_ms)
+        if args.screenshot:
+            driver.screenshot(Path(args.screenshot))
+            result = with_screenshot(result, args.screenshot)
+    except BrowserError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except ValueError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+    finally:
+        if driver is not None:
+            driver.close()
+
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2, sort_keys=True))
+    else:
+        print(render_step(result))
+    return EXIT_OK if result.ready else EXIT_REFUSED
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -211,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
         return _rehearse(args)
     if args.command == "fields":
         return _fields(args)
-    return _drive()
+    return _drive(args)
 
 
 if __name__ == "__main__":  # pragma: no cover

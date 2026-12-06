@@ -311,7 +311,7 @@ Acceptance for these is in addition to the list above:
 `login-form`, `logged-in`, `logged-out`, `unknown`), and `consent-browser rehearse` walks the six
 steps against a scripted page sequence: a take-over pauses at the step, the next observation must
 show it cleared, and a second challenge at the same step stops the walk instead of retrying.
-`consent-browser steps` prints the map and `drive` refuses with `E-BROWSER-NO-DRIVER`.
+`consent-browser steps` prints the map. `drive` now runs the email step (see below).
 
 The terminal control surface also works: `consent-signup --map` renders the six rows, and
 `takeover`, `handback` (same step), `continue` (next step), `skip`, `enter <step>` and
@@ -320,6 +320,23 @@ and save. See `docs/STEPMAP.md`.
 
 Still open here: the visible window, per-row buttons, keyboard-only focus, and the live driver that
 produces the page signals. See `docs/BROWSER.md`.
+
+## Visible driver landed (2026-12-06)
+
+`consent-browser drive` now opens one headed Playwright window and runs the email step for real: it
+waits for `input[name="username_or_email"]`, fills it, and stops before submit unless `--submit`
+carries a fresh consent action. The enabled check requires the visible "Continue" text to sit inside
+a `<button>`; X renders the disabled control as a styled `div` and swaps in a real button once the
+field has a value. Two visible matches raise `E-SELECTOR-MOVED`. A challenge, a missing field or a
+control that never enables is a `waiting` result that exits `3`, not an exception.
+
+Live smoke on 2026-12-06 (system Chrome 158.0.8127.108): `page signup-form`, `control: enabled`,
+`submitted: no`. The page classifier also learned the 2026 onboarding markers so the entry page is
+named `signup-form` instead of `unknown`.
+
+Still open here: the in-window step map, per-row take-over buttons, keyboard-only focus, the other
+five steps (their selectors are #14), and the screen recording. The terminal map remains the control
+surface until the window lands.
 
 ## #7 — Failure taxonomy and user-facing messages
 

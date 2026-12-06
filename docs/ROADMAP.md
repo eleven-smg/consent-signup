@@ -24,8 +24,8 @@ typing and the operator making every decision.
 
 - [ ] Prelim feature set, tracked in #24
 - [x] Run state machine with checkpoints — #2
-- [ ] Step map with take-over and resume — #6 (terminal map and offline classifier landed; the
-  visible window and driver wait on #14)
+- [ ] Step map with take-over and resume — #6 (terminal map, offline classifier and the visible
+  email step landed; the other five steps and the in-window map wait on #14)
 - [x] Redacting logger — #10
 - [x] Email adapter interface + IMAP adapter — #17
 - [x] OTP retrieval with expiry and bounded polling — #18
