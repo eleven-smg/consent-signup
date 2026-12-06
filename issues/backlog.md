@@ -2220,24 +2220,24 @@ and the tool cannot widen it.
 ## Acceptance criteria
 
 - [ ] `off` and `--no-warmup` perform no follow or like action (test)
-- [ ] A zero count and an empty source set mark the stage `skipped`, not failed (test)
-- [ ] `range` is uniform inside `min`/`max`; `choices` only returns listed values; `fixed` is exact
+- [x] A zero count and an empty source set mark the stage `skipped`, not failed (test)
+- [x] `range` is uniform inside `min`/`max`; `choices` only returns listed values; `fixed` is exact
       (property tests)
-- [ ] `first_n`, `random_n` and `positions` select the documented items (fixture tests)
-- [ ] A follow cannot come from outside the enabled sources (test with a decoy handle)
-- [ ] A like cannot come from an unenabled surface (test with a fixture page set)
-- [ ] A private reference following list raises `E-WARMUP-REFERENCE-PRIVATE` (test)
-- [ ] The reference account itself is never followed (test)
-- [ ] Replies, reposts, ads, own posts and already-liked posts are excluded (fixture tests)
-- [ ] Sensitive media is excluded by default (fixture test)
-- [ ] No follow or like happens without an approval record (test)
-- [ ] A changed source or count invalidates the saved `auto` approval (test)
-- [ ] The daily ceiling refuses an oversized plan before acting (test)
-- [ ] One session plan drives every account and no per-account override exists (test)
-- [ ] The same seed produces the same resolved list (test)
-- [ ] The stage survives a restart and never repeats an action (test)
-- [ ] No post, DM, repost or quote path exists (grep test)
-- [ ] `docs/WARMUP.md` documents every source, pick mode, cap and the approval model
+- [x] `first_n`, `random_n` and `positions` select the documented items (fixture tests)
+- [x] A follow cannot come from outside the enabled sources (test with a decoy handle)
+- [x] A like cannot come from an unenabled surface (test with a fixture page set)
+- [x] A private reference following list raises `E-WARMUP-REFERENCE-PRIVATE` (test)
+- [x] The reference account itself is never followed (test)
+- [x] Replies, reposts, ads, own posts and already-liked posts are excluded (fixture tests)
+- [x] Sensitive media is excluded by default (fixture test)
+- [x] No follow or like happens without an approval record (test)
+- [x] A changed source or count invalidates the saved `auto` approval (test)
+- [x] The daily ceiling refuses an oversized plan before acting (test)
+- [x] One session plan drives every account and no per-account override exists (test)
+- [x] The same seed produces the same resolved list (test)
+- [x] The stage survives a restart and never repeats an action (test)
+- [x] No post, DM, repost or quote path exists (grep test)
+- [x] `docs/WARMUP.md` documents every source, pick mode, cap and the approval model
 
 ## Hints
 

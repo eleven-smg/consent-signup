@@ -76,6 +76,112 @@ $ consent-warmup show plan.json [--json]
   `seed + account_index`.
 - A plan is deterministic for a given seed. The same command twice gives the same table.
 
+## The session plan (#48)
+
+The planner above budgets the days. `consent_signup.warmup.session` decides **which** handle and
+**which** post an action would be, and proves that none of them came from outside the operator's
+fence. It is a library today: the live follow and like clicks wait for the driver (#6).
+
+### One plan for the whole session
+
+`SessionPlan` is frozen and has no account field at all - a test asserts that no field name
+contains "account". The account id is an input to the *seed*, never to the plan, so two accounts in
+one session cannot be given different rules.
+
+- `mode`: `off`, `ask` or `auto`. `off` resolves no actions even with full sources, and
+  `skipped_reason()` says why. `auto` still needs one approval record: there is no `none` mode.
+- `approval`: `batch` (the resolved list is shown once) or `per_action` (a pause before each one).
+
+### The shared count object
+
+```json
+{"mode": "range", "min": 1, "max": 5}
+{"mode": "choices", "choices": [1, 3, 5, 7]}
+{"mode": "fixed", "value": 5}
+```
+
+`range` is uniform between `min` and `max` inclusive (tested over 5,000 draws), `choices` only ever
+returns a listed value, `fixed` is exact. A count that can only be zero marks the stage `skipped`,
+not failed.
+
+### Follow sources
+
+| Source | What it supplies |
+| --- | --- |
+| `saved_pool` | one handle per line from the operator's file |
+| `signup_suggestions` | handles captured on the recommendation screen during onboarding |
+| `reference_accounts` | the **public** following list of accounts the operator named |
+| `previous_accounts` | the operator's own earlier accounts |
+| `manual` | handles pasted at approval time |
+
+Only the enabled sources are unioned, and every handle keeps its provenance. A handle that appears
+in two sources records both. A **decoy handle** in a disabled source can never be picked: a test
+puts one in `signup_suggestions` while only `saved_pool` is enabled and asserts it is absent.
+
+A private following list raises `E-WARMUP-REFERENCE-PRIVATE` instead of silently returning nothing.
+The reference account itself is never followed, even when it appears in its own following list or
+in the saved pool.
+
+### Like surfaces
+
+`home_first`, `home_refresh`, `home_after_follow`, `search_keywords`, `approved_profiles`. Only the
+enabled surfaces contribute items, and each item keeps its surface so "why did it like that post"
+has an answer.
+
+**Eligibility**: original posts only. Replies, reposts, quotes, ads, promoted posts, the account's
+own posts and anything already liked are excluded. Sensitive media is excluded unless
+`allow_sensitive` is true.
+
+### Pick modes
+
+| Mode | Rule |
+| --- | --- |
+| `first_n` | the first N eligible items in load order |
+| `random_n` | N distinct items, drawn uniformly from the seeded pool |
+| `positions` | only the 1-based positions listed, e.g. `[1, 3, 5, 7]`; positions past the end are ignored |
+
+### Caps
+
+- Follows at most **20** per account per day, likes at most **50**: a count whose maximum exceeds
+  the ceiling raises `E-WARMUP-CAP` in the constructor, before any target is resolved.
+- 20 + 50 is 70 actions, so the 75-action daily ceiling cannot be crossed by any plan that passes
+  the two per-kind caps. The planner's own `--actions-per-day` ceiling still applies to the budget.
+- `follows_total_max` (30) and `likes_total_max` (100) bound the plan's lifetime, and the draw is
+  capped by the pool size as well.
+
+### Seed and record
+
+Every choice comes from `random.Random(f"{account_id}:{day}:{stage}:{nonce}")`. The same seed gives
+the same resolved list; a different nonce changes the draw. `Resolved.to_dict()` records the account,
+the day, the nonce, the counts drawn and every target with its sources.
+
+### Approval
+
+`approve(plan, at=...)` stores the plan's SHA-256 fingerprint. `require_approval` refuses with
+`E-WARMUP-APPROVAL` when there is no record, or when the fingerprint no longer matches: changing a
+source or a count invalidates the saved `auto` approval, and a test proves both.
+
+### Health gate
+
+`check_health(health)` reads the visibility result (#47):
+
+| Result | What happens |
+| --- | --- |
+| `good`, `ok` | start |
+| `poor`, `unknown`, `not-measurable` | `E-WARMUP-HEALTH` unless the operator passes `override=True` |
+| `suspended`, `deleted`, `protected`, `logged-out` | refused even with an override |
+
+### Restart
+
+`Progress` records each completed target as `follow:<handle>` or `like:<post id>` and saves
+atomically. `remaining()` skips what was spent, and `complete()` raises on a repeat. A progress file
+for another account or day is refused rather than reused.
+
+### No write path
+
+A test reads the module and fails on `requests.`, `urlopen`, an `http` URL, or any
+`post`/`dm`/`repost`/`quote` function. This module resolves targets; it never performs them.
+
 ## The runner core (#65)
 
 `consent-warmup run` owns the state file, the resume rule and the budget arithmetic. It does not own

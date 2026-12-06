@@ -536,13 +536,29 @@ cache.
 
 ---
 
-## 22. Run the suite
+## 22. Resolve a warm-up target inside the fence
+
+The session plan is a library today, so its rules are visible in the tests:
+
+```console
+$ pytest tests/test_warmup_session.py -q
+```
+
+Expected: `69 passed`. Read the names as the feature list: a decoy handle in a disabled
+source can never be picked, a private reference following list is refused, the reference
+account itself is never followed, replies/ads/own posts are not likeable, a changed count
+invalidates the approval, an oversized plan is refused before anything runs, and a restart
+never replays an action.
+
+---
+
+## 23. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `676 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
+Expected: `745 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .
@@ -550,12 +566,12 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 46 source
+Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 47 source
 files`. The file count depends on what is in your checkout, so only the three verdicts matter.
 
 ---
 
-## 23. Clean up
+## 24. Clean up
 
 ```console
 $ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
@@ -584,6 +600,8 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - fields found by attribute in two locales, with an unknown page stopping instead of guessing,
 - a visibility check that reports signals, confirms before publishing and keeps `unknown`
   distinct,
+- a warm-up session plan whose targets cannot leave the operator's sources, with caps,
+  approval, a health gate and restart-safe progress,
 - a run profile that starts empty and is removed on exit, with no system-wide kill anywhere,
 - a worker plan bounded by live proxies and measured RAM, with no fixed cap,
 - a terminal step map where take-over, handback, continue and skip move the run exactly once,
