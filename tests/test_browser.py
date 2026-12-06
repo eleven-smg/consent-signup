@@ -120,14 +120,26 @@ def test_verdict_renders_the_takeover_instruction() -> None:
 # ------------------------------------------------------------------- selectors
 
 
-def test_every_step_has_a_selector_and_none_is_verified_yet() -> None:
+def test_every_step_has_a_selector_and_only_the_live_pass_is_verified() -> None:
     for step in STEPS:
         assert selectors_for(step)
 
     ready, total = ready_count()
-    assert ready == 0
     assert total == len(SELECTORS)
-    assert len(unverified()) == total
+    # The #14 live pass recorded the two email-step selectors on X's real entry page.
+    assert ready == 2
+    assert {selector.name for selector in SELECTORS if selector.ready} == {
+        "email_input",
+        "email_continue",
+    }
+    assert len(unverified()) == total - 2
+
+
+def test_the_live_email_step_is_ready_and_the_rest_is_not() -> None:
+    require_ready("email")
+
+    assert [selector.ready for selector in selectors_for("email")] == [True, True]
+    assert all(not selector.ready for selector in selectors_for("signup"))
 
 
 def test_a_live_driver_refuses_an_unverified_selector() -> None:
@@ -147,7 +159,25 @@ def test_a_selector_cannot_claim_verification_without_a_value() -> None:
     with pytest.raises(ValueError):
         Selector("signup", "x", "css", "a field", verified=True)
 
-    assert Selector("signup", "x", "css", "a field", value="#x", verified=True).ready
+    assert Selector(
+        "signup", "x", "css", "a field", value="#x", verified=True, last_verified="2026-12-06"
+    ).ready
+
+
+def test_a_verified_selector_needs_the_date_it_was_seen() -> None:
+    with pytest.raises(ValueError, match="date it was seen"):
+        Selector("signup", "x", "css", "a field", value="#x", verified=True)
+
+    with pytest.raises(ValueError, match="YYYY-MM-DD"):
+        Selector(
+            "signup",
+            "x",
+            "css",
+            "a field",
+            value="#x",
+            verified=True,
+            last_verified="6 December 2026",
+        )
 
 
 def test_a_selector_validates_its_step_and_kind() -> None:
@@ -298,7 +328,7 @@ def test_script_round_trips_and_report_serialises() -> None:
 def test_the_report_says_how_many_selectors_are_verified() -> None:
     rendered = render_report(run_rehearsal(clean_script()))
 
-    assert "0 of 15 verified" in rendered
+    assert "2 of 15 verified" in rendered
     assert "rehearsal uses names only" in rendered
 
 
@@ -321,15 +351,18 @@ def test_cli_steps_lists_the_unverified_checklist(capsys: pytest.CaptureFixture[
     assert browser_main(["steps"]) == 0
     out = capsys.readouterr().out
     assert "unverified" in out
-    assert "0 of 15 verified" in out
+    assert "2 of 15 verified" in out
+    assert "email            2        2" in out
     assert "signup" in out
 
 
 def test_cli_steps_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert browser_main(["steps", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["ready"] == 0
+    assert payload["ready"] == 2
     assert payload["total"] == 15
+    ready = [item["name"] for item in payload["steps"][0]["selectors"]]
+    assert ready == ["email_input", "email_continue"]
     assert [item["step"] for item in payload["steps"]] == list(STEPS)
 
 
@@ -338,8 +371,9 @@ def test_cli_steps_refuses_when_a_selector_is_unverified(
 ) -> None:
     assert browser_main(["steps", "--require-ready"]) == 3
     captured = capsys.readouterr()
-    assert "0 of 15 verified" in captured.out
+    assert "2 of 15 verified" in captured.out
     assert captured.err.startswith("E-BROWSER-SELECTOR:")
+    assert "captcha" in captured.err
     assert "record them on a live page" in captured.err
 
 

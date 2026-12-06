@@ -14,15 +14,15 @@ state. If nothing matches, the state is `unknown` and the walk stops; it never g
 ```console
 $ consent-browser steps
 step     selectors verified  action
-email            2        0  fill the address field and continue
+email            2        2  fill the address field and continue
 captcha          2        0  hand the page to the operator, then confirm it is clear
 signup           4        0  fill the reviewed fields and submit on request
 verify           2        0  retrieve the code and let the operator paste it
 profile          4        0  apply the optional photo, name and bio
 review           1        0  summarise what was created
 
-selectors: 0 of 15 verified
-  unverified  email    email_input      the address field the operator's inbox feeds
+selectors: 2 of 15 verified
+  unverified  captcha  captcha_frame    the challenge iframe, if the site shows one
   ...
 a live drive is refused until every selector is recorded on a real page (#14)
 ```
@@ -33,7 +33,7 @@ map, then refuses on stderr with the step and the selector names and exits `3`:
 ```console
 $ consent-browser steps --require-ready
 ...
-E-BROWSER-SELECTOR: step 'email' still has unverified selector(s): email_input, email_continue;
+E-BROWSER-SELECTOR: step 'captcha' still has unverified selector(s): captcha_frame, captcha_done;
 record them on a live page before driving (#14)
 ```
 
@@ -71,11 +71,41 @@ challenge. A take-over is a pause, not an error: the operator finishes the page,
 `src/consent_signup/browser/selectors.py` is the single list of elements the step map needs: 15 of
 them, from the email field to the signed-in marker that ends the run. Every one starts **unset and
 unverified**. The value is recorded from a real, visible page during the #14 live pass, and only
-then does `verified` become true.
+then does `verified` become true. A verified entry also records `last_verified`, the date it was
+seen; a selector cannot claim verification without one.
 
-A selector cannot claim verification without a value. A live driver calls `require_ready(step)`
-and is refused if any selector for that step is still unverified. That is why a guess can never
-quietly become automation.
+Two are recorded today, both on the email step. Thirteen are not, because they live behind the
+signup form, the code page and the profile editor, which need a real operator-authorized signup.
+A live driver calls `require_ready(step)` and is refused if any selector for that step is still
+unverified. That is why a guess can never quietly become automation.
+
+`consent-browser fields --strict` refuses when a field resolves only by a visible label, and CI
+runs that gate against the live entry fixture. A test reads every module except `selectors.py` and
+fails if a CSS selector value appears in one, so the registry stays the only source of truth.
+
+### The first live pass (2026-12-06)
+
+Two selectors were recorded from X's real signup entry in a headed browser on this machine. Nothing
+was typed and nothing was submitted.
+
+| Selector | Value | What was seen |
+| --- | --- | --- |
+| `email_input` | `input[name="username_or_email"]` | one visible text input, `id="jf-input-username_or_email"`, `autocomplete="username webauthn"`, `pattern="^[a-zA-Z0-9@._+\-]+$"` |
+| `email_continue` | `Continue` (text) | a `p` inside the form, with no `role` and no `data-testid`; the page's primary button is a styled `div`, so a role selector cannot find it |
+
+What the pass proves:
+
+- X now serves `/i/jf/onboarding/web?mode=signup`, not the older `data-testid` flow. The visible
+  field is named `username_or_email` even when the operator feeds an email, which is why the email
+  rule now accepts that name.
+- The label reads "Email or username". The name wins: `consent-browser fields` reports
+  `name=username_or_email` at `stable`, not the label at `text`.
+- Two "Continue" paragraphs exist in the DOM; one is hidden. The driver must require exactly one
+  **visible** match, or stop with `E-SELECTOR-MOVED`.
+- A cold profile shows a spinner for 6-10 s before the field exists. The driver waits for the
+  field, never for a fixed number of seconds.
+- A second password input is present with `inert`, `opacity: 0` and `pointer-events: none`. It is
+  an autofill decoy, not a field; a driver must ignore invisible inputs.
 
 ## Finding a field without reading its label (#9)
 

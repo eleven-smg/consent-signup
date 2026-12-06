@@ -654,10 +654,10 @@ resume.
 ```console
 $ consent-browser steps
 step     selectors verified  action
-email            2        0  fill the address field and continue
+email            2        2  fill the address field and continue
 captcha          2        0  hand the page to the operator, then confirm it is clear
 ...
-selectors: 0 of 15 verified
+selectors: 2 of 15 verified
 a live drive is refused until every selector is recorded on a real page (#14)
 ```
 
@@ -670,8 +670,11 @@ a live drive is refused until every selector is recorded on a real page (#14)
   description without reading their labels, and stops with `E-SELECTOR-MOVED` when it cannot.
 - `consent-browser drive` refuses with `E-BROWSER-NO-DRIVER`: no browser is launched, no selector
   is verified, and a guess cannot become automation.
-- The selector checklist is 15 entries, all unverified until the #14 live pass; a selector cannot
-  claim verification without a value.
+- The selector checklist is 15 entries: 2 recorded from X's live entry page on 2026-12-06
+  (`email_input`, `email_continue`), 13 still unverified. A selector cannot claim verification
+  without a value and the date it was seen.
+- `consent-browser fields --strict` refuses a label-only resolution; CI gates the live entry
+  fixture on it, and a test keeps every CSS selector value inside the registry.
 
 See `docs/BROWSER.md`.
 
@@ -739,7 +742,7 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 748 collected, 745 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 755 collected, 752 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
 - **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 47 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
@@ -749,7 +752,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-745 passed, 3 skipped
+752 passed, 3 skipped
 
 $ ruff check .
 All checks passed!
@@ -763,7 +766,7 @@ so.
 
 | Area | Issue |
 | --- | --- |
-| Browser automation, step map UI, take-over | #6, #8, #14 |
+| Browser automation, step map UI, take-over | #6, #8 |
 | Proxy or VPN egress per account | #25 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |

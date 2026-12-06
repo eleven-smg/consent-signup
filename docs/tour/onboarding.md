@@ -341,19 +341,20 @@ URL, a title and visible text and returns one state:
 ```console
 $ consent-browser steps
 step     selectors verified  action
-email            2        0  fill the address field and continue
+email            2        2  fill the address field and continue
 captcha          2        0  hand the page to the operator, then confirm it is clear
 signup           4        0  fill the reviewed fields and submit on request
 verify           2        0  retrieve the code and let the operator paste it
 profile          4        0  apply the optional photo, name and bio
 review           1        0  summarise what was created
 
-selectors: 0 of 15 verified
+selectors: 2 of 15 verified
 a live drive is refused until every selector is recorded on a real page (#14)
 ```
 
-`drive` refuses; `rehearse` walks a scripted page sequence. The sample has a challenge at the
-CAPTCHA step, then shows the operator cleared it:
+Two selectors are already recorded from X's real entry page on 2026-12-06; the other thirteen
+wait for a live signup. `drive` refuses; `rehearse` walks a scripted page sequence. The sample has
+a challenge at the CAPTCHA step, then shows the operator cleared it:
 
 ```console
 $ consent-browser rehearse docs/tour/page-script.json
@@ -366,7 +367,7 @@ ok    verify   verify-code   a code is being requested or checked
 ok    profile  profile-form  the profile editor is on screen
 ok    review   logged-in     the session is inside the signed-in app
 walk complete: 6 steps, final state logged-in
-selectors: 0 of 15 verified; a live drive is refused until #14 (rehearsal uses names only)
+selectors: 2 of 15 verified; a live drive is refused until #14 (rehearsal uses names only)
 ```
 
 Two challenges in a row at the same step stop the walk instead of retrying through it. No browser
@@ -558,7 +559,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `745 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
+Expected: `752 passed, 3 skipped`. The skips are platform-only tests that cannot run on Windows.
 
 ```console
 $ ruff check .

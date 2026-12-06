@@ -1,0 +1,13 @@
+{
+  "locale": "en",
+  "url": "https://x.com/i/jf/onboarding/web?mode=signup",
+  "note": "Captured 2026-12-06 from X's public signup entry page in a headed browser. Attributes only: no values, no session data, no account. The visible input is named username_or_email even though the signup step feeds an address.",
+  "fields": [
+    {
+      "name": "username_or_email",
+      "type": "text",
+      "autocomplete": "username webauthn",
+      "label": "Email or username"
+    }
+  ]
+}

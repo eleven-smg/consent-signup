@@ -553,10 +553,10 @@ Create `consent_signup/selectors.py`:
 
 ## Acceptance criteria
 
-- [ ] The registry covers every field in the six-step map
-- [ ] Each entry records when it was last verified against a fixture
-- [ ] A test fails if a selector string appears in another module
-- [ ] `strict` mode is on in CI and off only with an explicit flag
+- [x] The registry covers every field in the six-step map
+- [x] Each entry records when it was last verified against a fixture
+- [x] A test fails if a selector string appears in another module
+- [x] `strict` mode is on in CI and off only with an explicit flag
 
 ## Hints
 

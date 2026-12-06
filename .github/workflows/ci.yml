@@ -52,6 +52,10 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[dev]"
       - run: pytest -q --maxfail=1
+      # Strict mode on the one fixture recorded from a live page: the address field must
+      # resolve by a stable attribute, never by its label (#14).
+      - name: selector gate (strict)
+        run: python -m consent_signup.browser.cli fields tests/fixtures/signup-x-entry.json --require email --strict
       - name: dry run smoke test
         run: python -m consent_signup --dry-run
 
