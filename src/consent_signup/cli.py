@@ -46,6 +46,7 @@ from .concurrency import Concurrency, ConcurrencyError
 from .concurrency import plan as worker_plan_for
 from .diagnostics import DiagnosticsError, find_bundle
 from .egress import DEFAULT_STATE_FILE, Allocation, EgressError
+from .egress_health import E_EGRESS_CONFIG, EgressHealthError, read_config
 from .export import ExportError, export_run
 from .failures import render_table
 from .mailbox import ImapMailbox, MailboxError
@@ -153,6 +154,11 @@ def build_parser() -> argparse.ArgumentParser:
         const=DEFAULT_STATE_FILE,
         metavar="PATH",
         help=f"print the proxy plan, account -> proxy label (default: {DEFAULT_STATE_FILE})",
+    )
+    parser.add_argument(
+        "--egress-check",
+        metavar="CONFIG",
+        help="prove the egress route in CONFIG before a run: one probe, no page opened",
     )
     parser.add_argument(
         "--diagnose",
@@ -446,6 +452,41 @@ def egress_report(path: Path, *, as_json: bool = False) -> int:
     print(f"dropped    {allocation.dropped}")
     for account_id, label in sorted(allocation.assignments.items()):
         print(f"  {account_id:<24} {label}")
+    return EXIT_OK
+
+
+def egress_check(path: Path, *, as_json: bool = False, store: Any | None = None) -> int:
+    """Prove the route in a config file. One request, no page, no fallback.
+
+    A route that cannot be proven is a refusal, not a warning: the run would otherwise type into
+    a page through an egress nobody checked.
+    """
+    try:
+        health = read_config(path, store=store)
+    except ValueError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+    except EgressHealthError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE if exc.code == E_EGRESS_CONFIG else EXIT_REFUSED
+
+    if as_json:
+        print(json.dumps(health.to_dict(), sort_keys=True))
+        return EXIT_OK
+
+    print(f"mode       {health.choice.mode}")
+    print(f"endpoint   {health.label}")
+    print(f"exit_ip    {health.exit.ip}")
+    print(f"country    {health.exit.country or 'unknown'}")
+    if health.tunnel:
+        print(f"tunnel     {health.tunnel}")
+    if health.direct is not None:
+        print(f"direct_ip  {health.direct.ip}")
+    if health.choice.mode == "vpn":
+        print(
+            "note       a tunnel interface is up and traffic flows; this cannot prove the traffic "
+            "uses it"
+        )
     return EXIT_OK
 
 
@@ -787,6 +828,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.egress:
         return egress_report(Path(args.egress), as_json=args.json)
+
+    if args.egress_check:
+        return egress_check(Path(args.egress_check), as_json=args.json)
 
     if args.mailbox_check:
         return mailbox_check(

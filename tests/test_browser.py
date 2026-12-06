@@ -444,3 +444,40 @@ def test_cli_drive_rejects_a_run_id_that_is_not_a_directory_name(
 ) -> None:
     assert browser_main(["drive", "--run-id", "..", "--root", str(tmp_path)]) == 2
     assert "not a directory name" in capsys.readouterr().err
+
+
+def test_cli_drive_refuses_a_dead_route_before_opening_a_window(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "dead.json"
+    config.write_text(
+        json.dumps(
+            {
+                "egress": {
+                    "mode": "proxy",
+                    "proxy": {"scheme": "http", "host": "127.0.0.1", "port": 1},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    root = tmp_path / "runs"
+
+    code = browser_main(
+        ["drive", "--run-id", "r1", "--root", str(root), "--egress-config", str(config)]
+    )
+
+    assert code == 3
+    assert "E-EGRESS-DOWN" in capsys.readouterr().err
+    assert not (root / "r1").exists(), "the refusal must come before the run directory"
+
+
+def test_cli_drive_reports_an_unreadable_egress_config_as_usage(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = browser_main(
+        ["drive", "--root", str(tmp_path), "--egress-config", str(tmp_path / "missing.json")]
+    )
+
+    assert code == 2
+    assert "cannot read" in capsys.readouterr().err

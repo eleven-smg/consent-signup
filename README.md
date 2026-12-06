@@ -70,7 +70,8 @@ transitions: idle -> running
   that masks itself in `str()` and `repr()`.
 - `consent_signup.cli` — `--dry-run`, `--map`, `--failures`, `--report <checkpoint.json>`, `--vault <emails.txt>`,
   `--usernames <usernames.txt>`, `--accounts [path]`, `--export`, `--reveal`,
-  `--profile-preview <seed>`, `--egress`, `--mailbox-check`, `--session-check`, `--worker-plan`,
+  `--profile-preview <seed>`, `--egress`, `--egress-check`, `--mailbox-check`, `--session-check`,
+`--worker-plan`,
   `--diagnose`, `--json`, `--strict`, and a documented exit-code contract
   ([docs/CLI.md](docs/CLI.md)).
 - `consent_signup.stepmap` — `--map`, a terminal control surface for the six steps: take over one
@@ -101,6 +102,9 @@ transitions: idle -> running
   credentials and a redacted payload, and no inbound path ([docs/NOTIFICATIONS.md](docs/NOTIFICATIONS.md)).
 - `consent_signup.egress` — a direct/proxy switch and a sticky, saveable account-to-proxy plan
   with a health filter ([docs/EGRESS.md](docs/EGRESS.md)).
+- `consent_signup.egress_health` — proves the chosen route before the first step (direct, one proxy
+  or an existing VPN tunnel), refuses a silent fallback or a missing tunnel, and fixes the route for
+  the run ([docs/EGRESS.md](docs/EGRESS.md)).
 - `consent_signup.export` — a redacted `export.jsonl` per run whose lines are re-scanned before
   anything is written ([docs/CLI.md](docs/CLI.md)).
 - `consent_signup.lab` — `xray`, a read-only research tool for one public account at a time:
@@ -135,7 +139,7 @@ transitions: idle -> running
   by measured free memory instead of a fixed cap, with the arithmetic printed before
   anything starts ([docs/CONCURRENCY.md](docs/CONCURRENCY.md)).
 
-778 tests, no network, no browser: `pytest -q`.
+805 tests, no network, no browser: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

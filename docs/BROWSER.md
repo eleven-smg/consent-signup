@@ -50,7 +50,7 @@ Everything except `drive` is offline. `drive` opens one headed window:
 | `classify FILE` | name the state of one page signal (`-` reads stdin) | `0` known, `3` take-over or unknown |
 | `rehearse FILE [--json]` | walk a scripted page sequence, including a take-over | `0` complete, `3` stopped |
 | `fields FILE [--locale L] [--require a,b] [--json]` | resolve the fields on a page description without reading their labels | `0` resolved, `3` `E-SELECTOR-MOVED` |
-| `drive [--fill ADDRESS] [--submit] [--screenshot FILE]` | open one headed window and run the email step up to submit; `--submit` needs a consent action | `0` ready, `3` handed over |
+| `drive [--fill ADDRESS] [--submit] [--screenshot FILE] [--egress-config FILE]` | open one headed window and run the email step up to submit; `--submit` needs a consent action | `0` ready, `3` handed over |
 
 ## Driving the entry page
 
@@ -68,6 +68,21 @@ step email  page signup-form
 `--json` prints the same facts as one object. The exit code is `0` only when the field was
 filled and the control reached `enabled`; a challenge, a missing field or a control that never
 enables is a `waiting` result that exits `3` and tells the operator to finish the page by hand.
+
+`--egress-config config.json` proves the network route before the run directory is created, so
+a dead proxy cannot leave a window or a profile behind. The route is passed to Playwright at
+context level; system proxy settings are never touched. See [EGRESS.md](EGRESS.md).
+
+```console
+$ consent-browser drive --egress-config config.json
+egress     direct  203.0.113.7 NG
+step email  page signup-form
+...
+$ consent-browser drive --egress-config dead-proxy.json
+E-EGRESS-DOWN: http://127.0.0.1:1 did not answer the probe: URLError
+$ echo $LASTEXITCODE
+3
+```
 
 Three rules from the live pass are encoded in `browser/driver.py`:
 

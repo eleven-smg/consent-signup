@@ -1,11 +1,14 @@
 # Egress
 
-`consent_signup.egress` pins each account to one proxy for its whole life. It is the queue half of
-#25: one egress is chosen and health-checked per account, and this module distributes that pool
-across the accounts waiting to run.
+Two modules share the work:
 
-It does not launch a browser, rotate per request or test a proxy over the network. The health check
-is passed in as a function, so #25 owns the network call and this module stays testable offline.
+- `consent_signup.egress` pins each account to one proxy for its whole life. It distributes a
+  pool across the accounts waiting to run and never tests one over the network.
+- `consent_signup.egress_health` proves the chosen route before the first step: direct, one
+  proxy, or an existing VPN tunnel. A route that cannot be proven is refused, and the route is
+  fixed for the run.
+
+Neither launches a browser or rotates per request.
 
 ## The switch
 
@@ -115,3 +118,82 @@ dropped    0
 ```
 
 `--egress PATH` reads another state file; `--json` emits the same object. Only labels are printed.
+
+## Health check before the first step (#25)
+
+The operator picks one route. It is checked once, before anything is typed, and cannot change
+for the rest of the run.
+
+```json
+{ "egress": { "mode": "direct" } }
+{ "egress": { "mode": "vpn" } }
+{ "egress": { "mode": "proxy", "proxy": {
+    "scheme": "http", "host": "10.0.0.1", "port": 8080,
+    "username": "user", "password_ref": "consent-signup/egress" } } }
+```
+
+The password is passed in from the vault at check time; it is never read from the config file,
+and a proxy URL that carries one is refused.
+
+| Mode | What is proven |
+| --- | --- |
+| `direct` | one probe over the normal connection |
+| `proxy` | a probe over the proxy, compared with the direct exit IP |
+| `vpn` | a local tunnel interface is up, then one probe |
+
+VPN mode is the weakest of the three and says so. It can prove that an interface whose name
+looks like a tunnel is up and that traffic flows; it cannot prove that this traffic uses that
+interface, because a split tunnel may route only some destinations. The command prints the
+matched interface name and a `note` line, so the operator can judge. Proxy mode does not have
+this gap: it compares the exit IP with the direct route and refuses a silent fallback.
+
+A proxy that reports the same exit IP as the direct route is refused: that is a silent
+fallback, not a working proxy. VPN mode only reads interface names; it never starts, stops or
+reconfigures a service, and it never shells out.
+
+```python
+from consent_signup.egress_health import EgressChoice, RunEgress, check
+
+choice = EgressChoice.from_config(payload, password=vault_value)
+run_egress = RunEgress(choice, check(choice))
+run_egress.checkpoint()  # {"mode": "proxy", "endpoint": "http://10.0.0.1:8080", ...}
+```
+
+The checkpoint records the mode, the credential-free endpoint label, the exit IP and the exit
+country. It never records a username or a password. `RunEgress.assert_unchanged` refuses a
+different route mid-run.
+
+The probe endpoint is `https://api.country.is/` by default: no key, and it answers
+`{"ip": ..., "country": ...}`. Set `probe_url` to use another one. A 429 is reported as
+`HTTP 429`, so a rate limit is not mistaken for a dead route.
+
+## Check a route from the command line
+
+```console
+$ consent-signup --egress-check config.json
+mode       direct
+endpoint   direct
+exit_ip    203.0.113.7
+country    NG
+$ consent-signup --egress-check dead-proxy.json
+E-EGRESS-DOWN: http://127.0.0.1:1 did not answer the probe: URLError
+$ consent-signup --egress-check vpn.json
+mode       vpn
+endpoint   vpn
+exit_ip    203.0.113.7
+country    NG
+tunnel     wg0
+note       a tunnel interface is up and traffic flows; this cannot prove the traffic uses it
+```
+
+Exit `0` proven, `3` refused (`E-EGRESS-DOWN`, `E-NETWORK-NO-TUNNEL`, or a missing keyring
+secret), `2` for a bad file or a config error (`E-EGRESS-CONFIG`). A config file with a byte-order
+mark, as Notepad writes one, is read correctly. The password named by `password_ref` is read from
+the OS keyring; it is never read from the file, and a proxy URL that carries one is refused.
+
+| Refusal | When |
+| --- | --- |
+| `E-EGRESS-DOWN` | the proxy did not answer, timed out, or reported the direct exit IP |
+| `E-NETWORK-NO-TUNNEL` | `vpn` mode and no interface matched `wireguard`, `wg`, `tun`, `tap`, `vpn` or `tailscale` |
+| `E-EGRESS-FIXED` | the route changed after the run started |
+| `E-EGRESS-CONFIG` | bad mode, a proxy without an endpoint, or a credential in the config |

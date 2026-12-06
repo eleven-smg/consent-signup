@@ -473,7 +473,7 @@ by default.
 
 See `docs/NOTIFICATIONS.md`.
 
-## Proxy pool allocation
+## Proxy pool allocation and egress health
 
 `consent_signup.egress` pins each account to one proxy for the whole account.
 
@@ -486,6 +486,16 @@ See `docs/NOTIFICATIONS.md`.
   `E-EGRESS-LOST` and pauses; it is never swapped.
 - Labels are `scheme://host:port`; credentials never appear in a label, a report or the state file.
 - `consent-signup --egress [path] [--json]` prints `account -> label`.
+- `consent-signup --egress-check config.json [--json]` proves the chosen route once and prints
+  the mode, endpoint, exit IP and country. Exit `0` proven, `3` refused, `2` config error.
+
+`consent_signup.egress_health` proves the route before the first step. `direct` probes once;
+`proxy` probes the proxy and refuses if it reports the same exit IP as the direct route;
+`vpn` checks for a local tunnel interface and refuses with `E-NETWORK-NO-TUNNEL` if none is up;
+it prints the matched interface and says plainly that it cannot prove the traffic uses it.
+The route is fixed for the run (`E-EGRESS-FIXED`), the checkpoint stores the mode, endpoint
+label, exit IP and country, and the password comes from the vault at check time. VPN mode only
+reads interface names; it never starts, stops or reconfigures a service.
 
 See `docs/EGRESS.md`.
 
@@ -675,6 +685,9 @@ a live drive needs every selector for its step (the email step has both)
   missing field or a control that never enables exits `3` with the operator told to finish the
   page by hand. `--screenshot` writes a PNG. Nothing is typed by default and nothing is clicked
   without `--submit`, which also needs a `Run` and a fresh `ConsentGate` action.
+- `--egress-config config.json` proves the network route before the run directory is created
+  and passes the proxy to Playwright at context level. A dead proxy exits `3` and leaves no
+  window, no profile and no run directory.
 
 ```console
 $ consent-browser drive --fill preview@example.invalid --screenshot entry.png
@@ -769,9 +782,9 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 778 collected, 775 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 805 collected, 802 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 48 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 49 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -779,7 +792,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-775 passed, 3 skipped
+802 passed, 3 skipped
 
 $ ruff check .
 All checks passed!
@@ -794,7 +807,7 @@ so.
 | Area | Issue |
 | --- | --- |
 | The five later browser steps and the step-map window (the email step, take-over and the terminal map work) | #6, #14 |
-| Proxy or VPN egress per account | #25 |
+| Live egress check on a real run (the three modes, refusals and fixity work) | #25 with #6 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
 | Onboarding step | #40 |
