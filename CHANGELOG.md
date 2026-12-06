@@ -12,6 +12,13 @@ versions follow [SemVer](https://semver.org/).
   and every third-party action is pinned to a commit SHA with the tag in a comment (#13).
 - `.github/dependabot.yml`: one grouped weekly pull request for Python and one for the
   actions, so the pins do not rot (#13).
+- `consent_signup.warmup.session`: the session-wide warm-up plan. Shared
+  `range`/`choices`/`fixed` counts, `first_n`/`random_n`/`positions` pick modes, follow
+  targets drawn only from enabled operator sources (with provenance), like eligibility,
+  hard daily caps, seeded and recorded targets, an approval record a changed plan
+  invalidates, the visibility health gate, and restart-safe progress. A private reference
+  list is `E-WARMUP-REFERENCE-PRIVATE`; the reference account itself is never followed;
+  no write path exists (#48).
 - `consent_signup.visibility`: four read-only visibility checks (`search-ban`,
   `suggestion-ban`, `ghost-ban`, `deboosting`) returning `clear`/`restricted`/`unknown`,
   with account status mapping, the 15-minute post-age rule, the 7-day reply window,

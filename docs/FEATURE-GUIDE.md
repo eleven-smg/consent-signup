@@ -565,6 +565,31 @@ boolean called "shadowbanned".
 The live half is the driver (#6); `--health` lands with the run layer. See
 `docs/HEALTH.md`.
 
+## Warm-up session plan: targets inside the operator's fence
+
+`warmup.planner` budgets the days; `warmup.session` decides which handle and which post
+an action would be, and proves none came from outside the operator's fence. The plan is
+one frozen object with no account field: a test asserts no field name contains
+"account".
+
+| Piece | Rule |
+| --- | --- |
+| count | `range` (uniform, tested over 5,000 draws), `choices` (listed values only), `fixed` (exact); a zero count is `skipped` |
+| follow sources | `saved_pool`, `signup_suggestions`, `reference_accounts`, `previous_accounts`, `manual`; only enabled ones |
+| like surfaces | `home_first`, `home_refresh`, `home_after_follow`, `search_keywords`, `approved_profiles` |
+| pick modes | `first_n`, `random_n`, `positions` (1-based, past the end ignored) |
+| eligibility | original posts only: no replies, reposts, quotes, ads, own or already-liked posts; sensitive media off by default |
+| caps | follows 20/day, likes 50/day; `E-WARMUP-CAP` in the constructor |
+| seed | `account_id:day:stage:nonce`, recorded with every target |
+| approval | `E-WARMUP-APPROVAL` with no record, or when a changed source or count invalidates the fingerprint |
+| health gate | `good`/`ok` start; `poor`/`unknown`/`not-measurable` need an override; dead accounts refuse |
+| restart | `Progress` skips spent targets and refuses a repeat |
+
+A private reference following list is `E-WARMUP-REFERENCE-PRIVATE`; the reference account
+itself is never followed. A decoy handle in a disabled source can never be picked. A test
+reads the module and fails on any post, DM, repost or quote path. See
+`docs/WARMUP.md`.
+
 ## Warm-up planner: `consent-warmup`
 
 Warm-up is a session policy: one plan, the same counts for every account, different jitter.
@@ -714,9 +739,9 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 679 collected, 676 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
+- **Tests:** 748 collected, 745 pass, 3 platform skips (two POSIX permission-bit checks on Windows,
   and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 46 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 47 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -724,7 +749,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-676 passed, 3 skipped
+745 passed, 3 skipped
 
 $ ruff check .
 All checks passed!
@@ -742,12 +767,13 @@ so.
 | Proxy or VPN egress per account | #25 |
 | CAPTCHA detection and the solving extension | #5, #33 |
 | One browser profile per account | #34 |
-| Onboarding and email-in-use rotation | #40, #42 |
+| Onboarding step | #40 |
 | Unattended mode | #43 |
 | Per-worker runs, `Stop all`, serialised CAPTCHA (the plan and both bounds work) | #44 with #6, #14 |
-| Account visibility check and the warm-up policy | #47, #48 |
+| Live visibility probe and `--health` (the checks, confirmation, score and cache work) | #47 |
+| `--no-warmup`, `--warmup` and the live follow/like clicks (the plan, fence, caps, approval and progress work) | #48 with #6 |
 | Live `xray sample HANDLE` (fixture import works) | #6, #14 |
-| Live warm-up run (state, budget and dry-run work) | #65 |
+| Live warm-up run (state, budget, target resolution and dry-run work) | #6, #14, #48 |
 
 The offline half of the browser layer *is* running: `consent-browser steps`, `classify` and
 `rehearse` work today, and `consent-signup --map` is a working terminal control surface with
