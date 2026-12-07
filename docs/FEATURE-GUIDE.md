@@ -753,6 +753,16 @@ a live drive needs every selector for its step (the email step has both)
 - `--egress-config config.json` proves the network route before the run directory is created
   and passes the proxy to Playwright at context level. A dead proxy exits `3` and leaves no
   window, no profile and no run directory.
+- `consent-browser record --minutes 10` keeps one headed window open and saves the structural facts
+  of every page you reach by hand: one file per settled page with the fields, the controls and the
+  CSS candidates in the resolver's order (`data-testid`, `name`, `autocomplete`, then a label). It
+  types nothing, clicks nothing, never reads an input's `value`, never stores page text and cuts
+  the query string off the URL, so a capture is safe to commit. A page is saved once it has been
+  stable for `--settle` reads; `--poll` sets the gap and `--out` the directory. A generated `id` is
+  recorded but never proposed. This is what turned "guess the selector" into evidence: on
+  2026-12-07 the live flow landed on `https://x.com/i/jf/onboarding/web` with one visible field,
+  `input[name="username_or_email"]`, and a password input that stays hidden until the address is
+  submitted.
 
 ```console
 $ consent-browser drive --fill preview@example.invalid --screenshot entry.png
@@ -861,11 +871,11 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 933 collected, 928 pass, 5 skips (three POSIX permission-bit checks on Windows, one
+- **Tests:** 949 collected, 944 pass, 5 skips (three POSIX permission-bit checks on Windows, one
   link check this Windows account does not permit, and one live browser test gated by
   `CONSENT_LIVE_URL` plus `CONSENT_LIVE_ACK`). No other test touches a live page, a real mailbox or a
   network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 53 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 54 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -873,7 +883,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-928 passed, 5 skipped
+944 passed, 5 skipped
 
 $ ruff check .
 All checks passed!

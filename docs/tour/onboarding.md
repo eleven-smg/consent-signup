@@ -644,7 +644,45 @@ and exit `3`. Nothing was guessed and nothing was clicked.
 
 ---
 
-## 22. Read a visibility check
+## 22. Record a live page without guessing a selector
+
+The recorder turns a walk through the real site into evidence. It types nothing and clicks
+nothing, so the tour can show its rules without opening a window:
+
+```console
+$ consent-browser record --help
+```
+
+Expected: the usage line plus `--url`, `--out`, `--run-id`, `--root`, `--minutes`, `--poll`,
+`--settle` and `--json`.
+
+```console
+$ pytest tests/test_record.py -q
+```
+
+Expected: `16 passed`. The tests prove a capture never stores an input's `value` or a query string,
+that a stable attribute is proposed before a label, that a generated `id` is recorded but never
+proposed, that a blank page is `unknown` rather than an error, that each page is saved once, that a
+page which never settles is not saved, and that a bad budget is refused.
+
+Real output from 2026-12-07, on the live entry page:
+
+```text
+captured 2 page(s) after 11 poll(s)
+1. unknown  https://x.com/i/flow/signup
+2. signup-form  https://x.com/i/jf/onboarding/web
+   field  text       input[name="username_or_email"]
+   field  password   input[name="password"]
+   button Continue with phone      enabled  text=Continue with phone
+```
+
+Read it as three facts: the flow now lands on `/i/jf/onboarding/web`, the only visible field is the
+one the registry already uses, and the password field exists but stays hidden until the address is
+submitted. No selector was invented to get there.
+
+---
+
+## 23. Read a visibility check
 
 The check is a library today; the driver supplies the observations. Run its tests to see
 the rules in action:
@@ -660,7 +698,7 @@ cache.
 
 ---
 
-## 23. Resolve a warm-up target inside the fence
+## 24. Resolve a warm-up target inside the fence
 
 The session plan is a library today, so its rules are visible in the tests:
 
@@ -676,13 +714,13 @@ never replays an action.
 
 ---
 
-## 24. Run the suite
+## 25. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `928 passed, 5 skipped` (933 collected). The skips are live/platform-gated tests that do not run in the default suite.
+Expected: `944 passed, 5 skipped` (949 collected). The skips are live/platform-gated tests that do not run in the default suite.
 
 ```console
 $ ruff check .
@@ -695,7 +733,7 @@ files`. The file count depends on what is in your checkout, so only the three ve
 
 ---
 
-## 25. Clean up
+## 26. Clean up
 
 ```console
 $ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); Path('demo-captcha.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
@@ -722,6 +760,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a warm-up runner core that resumes without repeating a slot and refuses to overspend,
 - a page state named from what the page says, and a take-over that pauses instead of retrying,
 - fields found by attribute in two locales, with an unknown page stopping instead of guessing,
+- a recorder that saves what a page offers without ever saving a value or a query string,
 - a visibility check that reports signals, confirms before publishing and keeps `unknown`
   distinct,
 - a warm-up session plan whose targets cannot leave the operator's sources, with caps,

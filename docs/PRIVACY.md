@@ -24,6 +24,11 @@ telemetry, no analytics and no account with this project.
 Nothing is written outside the working directory except the keyring entry. A run directory is
 created with the owner's permissions and contains no HTML dumps and no screenshots.
 
+`consent-browser record` writes one JSON file per settled page: field and control *attributes*,
+the classified page state and a structural fingerprint. It never reads an input's `value`, never
+stores page text and cuts the query string off the URL, so a capture cannot carry a typed address,
+a code or a flow token.
+
 The profile is the one place a cookie lives, and it is per run: `.runs/<run_id>/profile` is
 created empty, used by that run only, and removed on reset and on exit. The removal is checked,
 not assumed. `--keep-profile` keeps it for debugging, and then deleting it is the operator's job;

@@ -7,6 +7,16 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **A recorder that turns a live walk into evidence (#14).** `consent-browser record` keeps one
+  headed window open for `--minutes` and writes one JSON file per settled page: the classified
+  state, every input and control, and the CSS candidates in the resolver's order (`data-testid`,
+  `name`, `autocomplete`, then a visible label). It types nothing, clicks nothing, never reads an
+  input's `value`, never stores page text and cuts the query string off the URL, so a capture is
+  safe to commit. A page must agree with itself for `--settle` reads before it is saved, so a
+  half-drawn form is never recorded; a generated `id` is recorded but never proposed. 16 new tests,
+  all against a fake page reader. The live pass on 2026-12-07 showed the flow now lands on
+  `https://x.com/i/jf/onboarding/web` with one visible field, `input[name="username_or_email"]`,
+  and a password input that stays hidden until the address is submitted.
 - **The CAPTCHA switch, budgets and pinning (#33, offline half).** `consent_signup.captcha_policy`
   persists `off` / `manual` / `auto` (default `manual`) plus `max_solves` and
   `max_consecutive_failures` in `data/captcha-settings.json`, atomically and with no key inside;
