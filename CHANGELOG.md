@@ -7,6 +7,18 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Unattended headed mode (#43, the half that needs no display).** `consent_signup.unattended`
+  holds the refusal and the pause matrix. `--headless` is accepted by the CLI only so it can be
+  refused: `drive --headless` and `record --headless` exit `2` with `E-HEADLESS`, and
+  `PlaywrightDriver.launch(headless=True)` refuses the same code before Playwright is imported. No
+  environment variable is read. `pause_decision` returns every reason a run must stop (a challenge
+  when the mode is not `auto`, an identity/checkpoint/rate-limit page, an unknown page, a pending
+  consent, a failure that needs a choice) and continues on an ordinary step; a raw observation is
+  detected first so "I did not look" cannot be reported as "no challenge". A test greps `src/` for
+  `Xvfb`, `xvfb-run` and off-screen window flags. 28 new tests, all offline. The live view, the
+  **Restore window** button and `--unattended` itself wait on the visible map in #6 and are not
+  documented as if they exist.
+
 - **The bounded worker pool (#44, run-layer half).** `consent_signup.workers` turns a `WorkerPlan`
   into workers: one `Slot` per worker with its own profile (through the identity registry), its own
   checkpoint and its own proxy label, at most `plan.workers` jobs at a time, and a summary grouped by

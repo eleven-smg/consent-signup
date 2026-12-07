@@ -71,7 +71,8 @@ Goal: the project is safe to accept pull requests into.
 - [x] Troubleshooting matrix — #21
 - [x] Dev container — #22
 - [x] Optional TOTP enrolment, skippable — #41
-- [ ] Unattended headed mode with a live view — #43
+- [ ] Unattended headed mode with a live view - #43 (the `--headless` refusal, the pause matrix and the
+  no-virtual-display check landed; the live view, Restore window and `--unattended` wait on #6)
 - [ ] Parallel workers, off by default, bounded by proxies and RAM — #44 (the switch, the bounds, the pool, per-worker profiles, `Stop all` and one solver at a time landed; the worker that drives the browser waits on #6/#14)
 - [x] Failure diagnostics bundle — #45
 - [x] Telegram or Discord notifications — #46

@@ -45,7 +45,7 @@ from .driver import (
     run_email_step,
     with_screenshot,
 )
-from .errors import E_BROWSER_SCRIPT, BrowserError
+from .errors import E_BROWSER_SCRIPT, E_HEADLESS, BrowserError
 from .fields import Field, FieldMoved, render_matches, require, resolve
 from .pages import PageSignal, classify, render_verdict
 from .record import render_record, run_recorder
@@ -60,6 +60,19 @@ from .solver import (
 EXIT_OK = 0
 EXIT_USAGE = 2
 EXIT_REFUSED = 3
+
+
+def _add_headless(parser: argparse.ArgumentParser) -> None:
+    """Accept ``--headless`` so the refusal is a typed answer, not an argparse typo.
+
+    The flag exists only to be refused: accepting it as an argument means the operator gets
+    ``E-HEADLESS`` and the reason, instead of ``unrecognized arguments`` and a hunt for a typo.
+    """
+    parser.add_argument(
+        "--headless",
+        action="store_true",
+        help="refused: this tool always opens a visible window (E-HEADLESS)",
+    )
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -164,6 +177,7 @@ def _parser() -> argparse.ArgumentParser:
     drive.add_argument(
         "--timeout", type=float, default=DEFAULT_TIMEOUT_MS / 1000, help="seconds per wait"
     )
+    _add_headless(drive)
     record = sub.add_parser(
         "record",
         help="keep one window open and save the structure of each page you reach",
@@ -182,6 +196,7 @@ def _parser() -> argparse.ArgumentParser:
         "--settle", type=int, default=2, help="reads that must agree before a page is saved"
     )
     record.add_argument("--json", action="store_true")
+    _add_headless(record)
 
     profiles = sub.add_parser(
         "profiles",
@@ -705,6 +720,13 @@ def _open_profile(profile: Path, *, minutes: float) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if getattr(args, "headless", False):
+        # Refused before any dispatch, so no command can reach Playwright with an invisible window.
+        print(
+            f"{E_HEADLESS}: this tool never runs headless - the window must stay visible so you "
+            "can see and stop what is happening. Start it headed and minimise the window instead."
+        )
+        return EXIT_USAGE
     if args.command == "steps":
         return _steps(args)
     if args.command == "classify":

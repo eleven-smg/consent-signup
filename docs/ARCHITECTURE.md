@@ -29,6 +29,8 @@ consent gate (a human action per step)
 | Mailbox reader | `mailbox` | working against a real IMAP host |
 | Session isolation | `session` | directory and process half working |
 | Parallel worker arithmetic | `concurrency` | working, starts nothing |
+| Parallel worker pool | `workers` | working without a browser (#44) |
+| Unattended rules | `unattended` | refusal and pause matrix working; live view is #6 (#43) |
 | Step map | `stepmap` | terminal control surface working |
 | Browser driver | `browser` | email step in a headed window (#6, #14) |
 | Warm-up budget and runner core | `warmup` | working without a browser (#65) |

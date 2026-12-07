@@ -163,8 +163,11 @@ transitions: idle -> running
   profile, checkpoint and proxy label, `stop_all()` that stops intake and lets the running step
   finish, one failing worker that leaves the others alone, one global CAPTCHA gate and one lock in
   front of vault reservations ([docs/CONCURRENCY.md](docs/CONCURRENCY.md)).
+- `consent_signup.unattended` — `--headless` refused at the CLI and below it, and the pause matrix
+  that names every reason an unattended run must stop instead of guessing
+  ([docs/SAFETY.md](docs/SAFETY.md#why-there-is-no-headless-mode)).
 
-996 tests collected (990 passed, 6 live-gated skips), no network or browser in the default suite: `pytest -q`.
+1024 tests collected (1018 passed, 6 live-gated skips), no network or browser in the default suite: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

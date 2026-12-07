@@ -745,7 +745,39 @@ a browser and both live variables.
 
 ---
 
-## 24. Read a visibility check
+## 24. Try to hide the window and be refused
+
+Headless is the one thing this project will not do. The flag exists only so the refusal is an
+answer instead of a typo:
+
+```console
+$ consent-browser drive --headless
+E-HEADLESS: this tool never runs headless - the window must stay visible so you can see and stop
+what is happening. Start it headed and minimise the window instead.
+$ echo $LASTEXITCODE
+2
+```
+
+`record` refuses it the same way. Nothing opened, nothing was typed, and no environment variable
+turns it on: the code reads none.
+
+The rule an unattended run will follow is a list of reasons, not a boolean:
+
+```console
+$ pytest tests/test_unattended.py -q
+```
+
+Expected: `28 passed`. A challenge pauses unless the saved mode is `auto`; a checkpoint, a rate limit
+and an unknown page always pause; an ordinary step continues; a raw observation is detected first, so
+"I did not look" is never reported as "no challenge". One test greps `src/` for `Xvfb`, `xvfb-run`,
+`--window-position` and `window-position=-10000` and fails if any helper smuggles in a hidden window.
+
+The live view, the **Restore window** button and `--unattended` itself are not built yet; they belong
+to the visible map in #6.
+
+---
+
+## 25. Read a visibility check
 
 The check is a library today; the driver supplies the observations. Run its tests to see
 the rules in action:
@@ -761,7 +793,7 @@ cache.
 
 ---
 
-## 25. Resolve a warm-up target inside the fence
+## 26. Resolve a warm-up target inside the fence
 
 The session plan is a library today, so its rules are visible in the tests:
 
@@ -777,13 +809,13 @@ never replays an action.
 
 ---
 
-## 26. Run the suite
+## 27. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `990 passed, 6 skipped` (996 collected). The skips are live/platform-gated tests that do not run in the default suite.
+Expected: `1018 passed, 6 skipped` (1024 collected). The skips are live/platform-gated tests that do not run in the default suite.
 
 ```console
 $ ruff check .
@@ -791,12 +823,12 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 53 source
+Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 57 source
 files`. The file count depends on what is in your checkout, so only the three verdicts matter.
 
 ---
 
-## 27. Clean up
+## 28. Clean up
 
 ```console
 $ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('data/identities.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); Path('demo-captcha.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
@@ -827,6 +859,8 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - fields found by attribute in two locales, with an unknown page stopping instead of guessing,
 - a recorder that saves what a page offers without ever saving a value or a query string,
 - one isolated browser profile per account, with a registry that refuses your own browser data,
+- a headless request refused at both the CLI and the driver, with a pause matrix that names
+  every reason a run must stop,
 - a visibility check that reports signals, confirms before publishing and keeps `unknown`
   distinct,
 - a warm-up session plan whose targets cannot leave the operator's sources, with caps,

@@ -791,6 +791,24 @@ sits inside a `<button>`, because X renders the disabled one as a styled `div`; 
 matches raise `E-SELECTOR-MOVED` instead of picking one. Playwright is imported only inside
 `launch`; bundled Chromium is tried first and installed Chrome second.
 
+**No headless mode, ever (#43).** `consent-browser drive --headless` and
+`consent-browser record --headless` exit `2` with `E-HEADLESS`, and
+`PlaywrightDriver.launch(headless=True)` raises the same code before Playwright is imported. The flag
+is accepted by the parser only so the answer is "here is why", not "unrecognized arguments". No
+environment variable is read. A test greps `src/` for `Xvfb`, `xvfb-run`, `--window-position` and
+`window-position=-10000`, so a hidden-window helper cannot be smuggled in.
+
+`consent_signup.unattended.pause_decision` is the rule an unattended run will follow: it returns
+every reason to stop, not a boolean — `captcha` when a challenge is present and the saved mode is not
+`auto`, `checkpoint` / `rate-limited` for those pages, `unknown-page` for a page no rule can name,
+`consent` for a pending consent action, and `decision` for a failure that needs a choice. An ordinary
+step continues. A raw observation is detected first, so "I did not look" can never be reported as "no
+challenge".
+
+**Not built yet:** the live view (one downscaled screenshot per second with input values blanked),
+the **Restore window** button, and `--unattended` itself. They belong to the visible map in #6 and
+are not documented here as if they exist.
+
 **CAPTCHA live-verification limit:** fixture tests prove the detector and the semantic DOM adapter,
 but no real provider challenge has been available during an authorised run. That live check is
 still needed; the provider interface and token channel are separately tracked in #33.
@@ -908,11 +926,11 @@ becomes part of an image.
 
 ## Repository plumbing
 
-- **Tests:** 996 collected, 990 pass, 6 skips (three POSIX permission-bit checks on Windows, one
+- **Tests:** 1024 collected, 1018 pass, 6 skips (three POSIX permission-bit checks on Windows, one
   link check this Windows account does not permit, one live browser test gated by
   `CONSENT_LIVE_URL` plus `CONSENT_LIVE_ACK`, and one live two-context cookie test). No other test
   touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 56 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 57 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -920,7 +938,7 @@ becomes part of an image.
 
 ```console
 $ pytest -q
-990 passed, 6 skipped
+1018 passed, 6 skipped
 
 $ ruff check .
 All checks passed!
@@ -939,7 +957,7 @@ so.
 | Real provider-challenge detection check, a solver provider and token injection (the fail-safe detector, saved switch, budgets, pinning, refusals and terminal control work) | #33; live verification follows #5 |
 | One browser profile per account | #34 |
 | Onboarding decline clicks on a real page (the seven decisions, rules, skip and report work offline) | #40 with #6, #14 |
-| Unattended mode | #43 |
+| Unattended mode: live view, Restore window and `--unattended` (the headless refusal and the pause matrix work) | #43 with #6 |
 | Per-worker runs, `Stop all`, serialised CAPTCHA (the plan and both bounds work) | #44 with #6, #14 |
 | Live visibility probe and `--health` (the checks, confirmation, score and cache work) | #47 |
 | `--no-warmup`, `--warmup` and the live follow/like clicks (the session plan, fence, caps, approval, progress and `--off`/`--show-config`/`--dry-run` CLI work) | #48 with #6 |
