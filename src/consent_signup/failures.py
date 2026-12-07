@@ -226,6 +226,15 @@ FAILURES: tuple[Failure, ...] = (
         log="the step, the code and the field name; never the page text",
     ),
     Failure(
+        code="E-BROWSER-SELECTOR",
+        meaning="a control did not appear or enable in time",
+        message="A control the tool expected did not appear.",
+        state=RunState.PAUSED,
+        retry="after the page is checked",
+        recovery="Look at the window; the field list may need an update.",
+        log="the step, the code, the control text and the last observed state; never page text",
+    ),
+    Failure(
         code="E-ONBOARD-UNKNOWN",
         meaning="the onboarding page asked something the tool does not know",
         message="The page is asking something this tool does not recognise.",

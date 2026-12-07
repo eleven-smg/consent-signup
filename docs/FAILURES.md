@@ -27,6 +27,7 @@ A message never contains an address, a code, a password or a token.
 | `E-CAPTCHA-MODE` | automatic solving was called while the switch is off or manual | Automatic CAPTCHA solving is not switched on. | `paused` | after the operator switches it on | Switch to auto, or take over the challenge by hand. |
 | `E-CAPTCHA-BUSY` | another CAPTCHA attempt is already in progress | Another CAPTCHA attempt is already in progress. | `paused` | after the current attempt ends | Wait for the current attempt to finish, then continue. |
 | `E-SELECTOR-MOVED` | a required field could not be found | A field the tool expected is not on the page. | `takeover` | never automatically | Finish this step by hand, then continue; the field list needs an update. |
+| `E-BROWSER-SELECTOR` | a control did not appear or enable in time | A control the tool expected did not appear. | `paused` | after the page is checked | Look at the window; the field list may need an update. |
 | `E-ONBOARD-UNKNOWN` | the onboarding page asked something the tool does not know | The page is asking something this tool does not recognise. | `paused` | after the operator decides | Look at the window, then record what to do with `remember`. |
 | `E-MAILBOX-AUTH` | the mailbox rejected the sign-in | The mailbox refused the sign-in. | `paused` | after the operator fixes the mailbox | Use an app password for the mailbox, then resume. |
 | `E-MAILBOX-DOWN` | the mailbox could not be reached | The mailbox could not be reached. | `paused` | after the network or the host is fixed | Check the network and the mailbox host, then resume. |
@@ -67,6 +68,7 @@ A message never contains an address, a code, a password or a token.
 | `E-CAPTCHA-MODE` | the step, the code and the saved mode |
 | `E-CAPTCHA-BUSY` | the step, the code and the attempt number |
 | `E-SELECTOR-MOVED` | the step, the code and the field name; never the page text |
+| `E-BROWSER-SELECTOR` | the step, the code, the control text and the last observed state; never page text |
 | `E-ONBOARD-UNKNOWN` | the platform, the locale and a short prompt label; never a typed value |
 | `E-MAILBOX-AUTH` | the step, the code and the mailbox host; never the address or the password |
 | `E-MAILBOX-DOWN` | the step, the code and the mailbox host; never the address or the password |
