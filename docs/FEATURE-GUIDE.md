@@ -205,6 +205,34 @@ checkpoint and removes that sidecar. Plain `resume` and `enter <step>` cannot by
 challenge. A timeout always asks for visual confirmation. `quit` and end-of-input pause a live run and write the
 checkpoint, so closing the terminal never kills a run silently. See `docs/STEPMAP.md`.
 
+## Step-map window: `--map-window`
+
+The same map in a small Tk window, for an operator who would rather click than type.
+
+```console
+$ consent-signup --map-window
+```
+
+- **Six rows from `STEPS`**, never a hardcoded list, with the buttons the selected row offers and a
+  transcript underneath. Only the selected row is actionable, and the selection follows the run, so
+  after `continue` the next row's buttons are already on screen.
+- **Buttons match the state**: active offers **Take over** and **Skip**; after a take-over, **Hand
+  back** and **Continue**; paused, **Resume**; a CAPTCHA pause, **I've solved it — continue**;
+  pending, **Go to step**. Global buttons: **Start**, **Save checkpoint**, **Close and pause**.
+- **Keyboard alone works**: arrows, Tab and Shift-Tab to move, Home/End to jump, Enter for the row's
+  first button, `t`/`h`/`c`/`s` for the terminal words, Escape to close.
+- **Closing pauses and saves** through the same `finish()` as `quit`. It never kills a run silently.
+- **No display is a typed refusal**, exit `3` with `E-UI-NO-TOOLKIT` and a pointer to `--map`.
+  Tkinter is imported only inside `open_window`, so the package still imports in the dev container.
+
+The window is two thin shells: `stepwindow` draws, `stepview` decides, `StepMap` rules. Nothing about
+take-over or resume is implemented twice. 39 tests cover it, including real Tk widgets built
+withdrawn (so nothing flashes on screen) that are clicked and closed. A transcript of a real driven
+window is in `docs/tour/window-transcript.txt`.
+
+**Not built:** screen recording, and wiring the window to the live browser driver — today it moves
+the run state, not a page.
+
 ## Credential store
 
 Secrets live in the OS keyring, and an account record keeps only a reference
@@ -936,13 +964,13 @@ becomes part of an image.
 
 ## Repository plumbing
 
-- **Tests:** 1031 collected, 1025 pass, 4 skips, 2 live tests **deselected**. The skips are three
+- **Tests:** 1070 collected, 1064 pass, 4 skips, 2 live tests **deselected**. The skips are three
   POSIX permission-bit checks on Windows and one link check this Windows account does not permit.
   The two live tests (a real page, and two contexts not sharing cookies) are deselected by
   `addopts = -m "not live"` and run only under `pytest -m live` with `CONSENT_LIVE_URL` plus
   `CONSENT_LIVE_ACK=i-am-watching`; `tests/test_live_gate.py` proves the selection in a subprocess.
   No other test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 57 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 59 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -950,7 +978,7 @@ becomes part of an image.
 
 ```console
 $ pytest -q
-1025 passed, 4 skipped, 2 deselected
+1064 passed, 4 skipped, 2 deselected
 
 $ ruff check .
 All checks passed!
@@ -964,7 +992,7 @@ so.
 
 | Area | Issue |
 | --- | --- |
-| The five later browser steps and the step-map window (the email step, take-over and the terminal map work) | #6, #14 |
+| The five later browser steps, and wiring the map window to the live driver (the email step, take-over, the terminal map and the Tk window work) | #6, #14 |
 | Live egress check on a real run (the three modes, refusals and fixity work) | #25 with #6 |
 | Real provider-challenge detection check, a solver provider and token injection (the fail-safe detector, saved switch, budgets, pinning, refusals and terminal control work) | #33; live verification follows #5 |
 | Onboarding decline clicks on a real page (the seven decisions, rules, skip and report work offline) | #40 with #6, #14 |

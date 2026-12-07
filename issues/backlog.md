@@ -290,11 +290,11 @@ Behaviour:
 
 ## Acceptance criteria
 
-- [ ] The step map renders all six steps from `STEPS`, not a hardcoded list
-- [ ] Take-over and hand-back are covered by tests at the state-machine level
-- [ ] The active step is reachable by keyboard alone
-- [ ] Closing the window produces `paused` plus a checkpoint, verified by test
-- [ ] A screen recording or transcript is attached to the PR
+- [x] The step map renders all six steps from `STEPS`, not a hardcoded list
+- [x] Take-over and hand-back are covered by tests at the state-machine level
+- [x] The active step is reachable by keyboard alone
+- [x] Closing the window produces `paused` plus a checkpoint, verified by test
+- [x] A screen recording or transcript is attached to the PR
 
 ## Hints
 
@@ -361,6 +361,47 @@ named `signup-form` instead of `unknown`.
 Still open here: the in-window step map, per-row take-over buttons, keyboard-only focus, the other
 five steps (their selectors are #14), and the screen recording. The terminal map remains the control
 surface until the window lands.
+
+## The window landed (2026-12-07)
+
+`consent-signup --map-window` opens a real Tk window over the same `StepMap` the terminal uses. Two
+thin shells: `stepwindow` draws, `stepview` decides, `StepMap` rules. No take-over rule is written
+twice.
+
+- **Six rows from `STEPS`**, with the buttons the selected row offers and a transcript. Only the
+  selected row is actionable, and the selection follows the run, so `continue` brings the next row's
+  buttons on screen without the operator hunting for them.
+- **Buttons match the state**: active offers Take over and Skip; after a take-over, Hand back and
+  Continue (not `skip`, which the map would refuse); paused, Resume; a CAPTCHA pause, **I've solved
+  it - continue**; pending, Go to step. Global: Start, Save checkpoint, Close and pause.
+- **Keyboard alone**: arrows, Tab, Shift-Tab, Home/End, Enter for the row's first button,
+  `t`/`h`/`c`/`s` for the terminal words, Escape to close.
+- **Close pauses and saves** through the same `finish()` as `quit`.
+- **No display is a typed refusal**: exit 3 with `E-UI-NO-TOOLKIT`, pointing at `--map`. Tkinter is
+  imported only inside `open_window`, proven by importing the module in a subprocess and asserting
+  `tkinter` is not in `sys.modules`.
+
+## Evidence
+
+- `tests/test_stepview.py`: 26 tests with no display - buttons per state, only the selected row
+  actionable, selection following the run, keyboard navigation, close pausing exactly once, close
+  being the same decision as `quit`, and a resumed paused row offering Resume.
+- `tests/test_stepwindow.py`: 13 tests against **real Tk widgets**, built withdrawn so nothing
+  flashes on screen: every step from `STEPS` drawn, a real `invoke()` on Take over, buttons
+  following the run, keyboard events moving the selection and acting, the transcript, and the close
+  handler saving a `paused` checkpoint before destroying the widgets. They skip where there is no Tk
+  or no display.
+- Transcript of a real driven window: `docs/tour/window-transcript.txt`.
+- Full suite: 1064 passed, 4 skipped, 2 deselected. `ruff`, `ruff format --check`, `mypy --strict`
+  clean on 59 modules.
+
+## Still open
+
+- **Screen recording.** The window keeps a transcript; capturing video is not built.
+- **Wiring to the live browser driver.** The window moves the run state, not a page. That belongs
+  with #14 and the remaining five steps.
+- The window was verified as widgets, not watched by a human. A short human look at the real window
+  is still worth doing when an operator is present.
 
 ## #7 — Failure taxonomy and user-facing messages
 

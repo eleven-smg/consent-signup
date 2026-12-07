@@ -266,6 +266,22 @@ Prints the newest archive for the run under `--runs-dir` (default `.runs`). It d
 anything; the bundle is written when a step fails. A missing bundle is exit code `2` with
 `E-DIAGNOSTICS-NOT-FOUND`. See `docs/TROUBLESHOOTING.md`.
 
+## `--map` and `--map-window` - the step map, terminal or window
+
+```console
+$ consent-signup --map
+$ consent-signup --map-window .runs/stepmap.json
+```
+
+Both open the same six-step map on the same checkpoint, so a run started in one can be finished in
+the other. `--map` is a terminal control surface (`takeover`, `handback`, `continue`, `skip`,
+`enter`, `save`, `quit`). `--map-window` opens a Tk window with the same rows as buttons, a
+transcript, keyboard navigation, and a close button that pauses the run and saves.
+
+`--map-window` exits `3` with `E-UI-NO-TOOLKIT` where there is no Tk or no display, and the message
+points at `--map`. Both exit `2` for a checkpoint that cannot be read. See
+[STEPMAP.md](STEPMAP.md#the-same-map-in-a-window).
+
 ## `--headless` - accepted, then refused
 
 ```console
