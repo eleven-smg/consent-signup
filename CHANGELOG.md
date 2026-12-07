@@ -336,6 +336,11 @@ versions follow [SemVer](https://semver.org/).
 
 ### Fixed
 
+- A bounded browser wait that times out with `E-BROWSER-SELECTOR` no longer crashes the tool. The
+  code was raised by the visible driver's Continue wait but had never been added to the failure
+  taxonomy, so the lookup raised `KeyError` on the first live run instead of reporting a paused
+  page. The code is now registered with its state, retry rule, recovery text and log allowlist, and
+  a test walks the real wait to prove the message renders.
 - The email vault accepts a UTF-8 byte-order mark on the first line. Notepad and PowerShell write one;
   before this, the first address silently became a different string and could not match an inbox.
 

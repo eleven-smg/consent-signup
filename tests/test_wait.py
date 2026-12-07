@@ -57,6 +57,22 @@ def test_a_caller_can_choose_the_failure_code() -> None:
     assert caught.value.code == "E-CHALLENGE-PRESENT"
 
 
+def test_a_browser_selector_wait_never_crashes_on_an_unknown_code() -> None:
+    clock = FakeClock()
+    with pytest.raises(WaitTimeout) as caught:
+        wait_until(
+            lambda: None,
+            timeout=5,
+            reason="the 'Continue' control to enable",
+            poll=1,
+            clock=clock,
+            code="E-BROWSER-SELECTOR",
+        )
+
+    assert caught.value.code == "E-BROWSER-SELECTOR"
+    assert "did not appear" in str(caught.value)
+
+
 def test_the_timeout_hook_runs_before_the_error() -> None:
     clock = FakeClock()
     seen: list[str] = []

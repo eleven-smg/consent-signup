@@ -682,7 +682,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `927 passed, 5 skipped` (932 collected). The skips are live/platform-gated tests that do not run in the default suite.
+Expected: `928 passed, 5 skipped` (933 collected). The skips are live/platform-gated tests that do not run in the default suite.
 
 ```console
 $ ruff check .

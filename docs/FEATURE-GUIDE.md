@@ -861,7 +861,7 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 932 collected, 927 pass, 5 skips (three POSIX permission-bit checks on Windows, one
+- **Tests:** 933 collected, 928 pass, 5 skips (three POSIX permission-bit checks on Windows, one
   link check this Windows account does not permit, and one live browser test gated by
   `CONSENT_LIVE_URL` plus `CONSENT_LIVE_ACK`). No other test touches a live page, a real mailbox or a
   network service.
@@ -873,7 +873,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-927 passed, 5 skipped
+928 passed, 5 skipped
 
 $ ruff check .
 All checks passed!
