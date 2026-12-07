@@ -138,6 +138,16 @@ def _parser() -> argparse.ArgumentParser:
     )
     drive.add_argument("--screenshot", default="", help="write a PNG after the step")
     drive.add_argument(
+        "--captcha-settings",
+        default=str(DEFAULT_CAPTCHA_SETTINGS),
+        help="the saved CAPTCHA switch; auto refuses before the window opens",
+    )
+    drive.add_argument(
+        "--captcha-extension",
+        default=str(DEFAULT_EXTENSION_DIR),
+        help="the pinned extension directory checked when auto is saved",
+    )
+    drive.add_argument(
         "--egress-config",
         default="",
         help="prove the route in this JSON file before opening the window",
@@ -312,6 +322,30 @@ def _captcha_extension(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _auto_settings(args: argparse.Namespace) -> CaptchaSettings:
+    """Load the saved switch and prove auto prerequisites before any browser is opened."""
+    settings = CaptchaSettings.load_or_default(Path(args.captcha_settings))
+    if settings.mode is not CaptchaMode.AUTO:
+        return settings
+    try:
+        from ..passwords import KeyringStore
+
+        secrets = KeyringStore()
+    except Exception as exc:  # noqa: BLE001 - keyring backends vary
+        raise CaptchaError(
+            f"auto needs a solver key in the vault at {CAPTCHA_SECRET}; "
+            "the saved mode was not changed",
+            code=E_CAPTCHA_KEY,
+        ) from exc
+    require_auto_ready(
+        settings,
+        headless=False,
+        secrets=secrets,
+        extension_dir=Path(args.captcha_extension),
+    )
+    return settings
+
+
 def _rehearse(args: argparse.Namespace) -> int:
     try:
         script = RehearsalScript.from_dict(_read_json(args.path))
@@ -381,6 +415,15 @@ def _drive(args: argparse.Namespace) -> int:
         return EXIT_USAGE
 
     timeout_ms = max(1, int(args.timeout * 1000))
+    try:
+        settings = _auto_settings(args)
+    except CaptchaError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except (OSError, ValueError) as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
     proxy: dict[str, str] | None = None
     if args.egress_config:
         try:
@@ -407,6 +450,7 @@ def _drive(args: argparse.Namespace) -> int:
                 profile=session.profile,
                 timeout_ms=timeout_ms,
                 proxy=proxy,
+                captcha_mode=settings.mode.value,
             )
     except SessionError as exc:
         print(f"{exc.code}: {exc}", file=sys.stderr)
@@ -431,6 +475,7 @@ def _drive_step(
     profile: Path,
     timeout_ms: int,
     proxy: dict[str, str] | None = None,
+    captcha_mode: str = "manual",
 ) -> StepResult:
     """Open the one window for this run, run the step, and close it before teardown."""
     driver = None
@@ -440,6 +485,7 @@ def _drive_step(
         )
         if args.submit:
             run = Run()
+            run.captcha_mode = captcha_mode
             run.start()
             gate = ConsentGate()
             action = gate.ask(run=run, step="email", kind=ActionKind.SUBMIT)

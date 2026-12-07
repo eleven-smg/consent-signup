@@ -140,9 +140,11 @@ The offline half of `auto` is in place, and it is deliberately not a solver yet.
 - **What is not wired, on purpose.** This chunk ships no `SolverProvider` implementation, no
   provider endpoint, no key transport to the extension and no token injection. The MV3 files are
   detection-only observers; they request no permission and make no network call. `off` and `manual`
-  therefore remain genuinely offline, and a blocked-socket test proves it. The provider interface,
-  the extension-to-tool channel and a live solver call remain the rest of #33; until those land, do
-  not describe this repository as able to solve a challenge.
+  therefore remain genuinely offline, and a blocked-socket test proves it. `consent-browser drive`
+  loads the saved switch and proves `auto` prerequisites before the window opens: a missing key is
+  `E-CAPTCHA-KEY` and a headless request is `E-CAPTCHA-HEADLESS`, with no browser and no profile
+  left behind. The provider interface, the extension-to-tool channel and a live solver call remain
+  the rest of #33; until those land, do not describe this repository as able to solve a challenge.
 
 ## Consequences
 

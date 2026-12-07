@@ -54,7 +54,7 @@ Everything except `drive` is offline. `drive` opens one headed window:
 | `captcha-extension [PATH] [--json]` | verify every file in the pinned extension against `PINNED.json`; does not load it | `0` verified, `3` `E-CAPTCHA-PIN` |
 | `rehearse FILE [--json]` | walk a scripted page sequence, including a take-over | `0` complete, `3` stopped |
 | `fields FILE [--locale L] [--require a,b] [--json]` | resolve the fields on a page description without reading their labels | `0` resolved, `3` `E-SELECTOR-MOVED` |
-| `drive [--fill ADDRESS] [--submit] [--screenshot FILE] [--egress-config FILE]` | open one headed window and run the email step up to submit; `--submit` needs a consent action | `0` ready, `3` handed over |
+| `drive [--fill ADDRESS] [--submit] [--screenshot FILE] [--egress-config FILE] [--captcha-settings FILE]` | open one headed window and run the email step up to submit; `auto` proves its key and pinned extension before launch | `0` ready, `3` handed over or refused |
 
 ## Driving the entry page
 
@@ -347,6 +347,12 @@ has no provider client, storage, token channel or network call. No solver provid
 yet, so `captcha-mode --set auto` makes a run ready to attempt solving but cannot yet solve. The
 rest of #33 is the provider interface and the extension-to-tool channel.
 
+`consent-browser drive` reads the same saved switch before it opens a window. In `manual` or `off`
+it does not read the vault or the extension; in `auto` it proves the key and the pinned directory
+first. A missing key exits `3` with `E-CAPTCHA-KEY` before a browser, profile or run directory
+exists, and the saved mode is not reset. When `--submit` creates a run, that run records the mode it
+started under.
+
 `--report` shows the mode and the secret-free attempt records when they exist:
 
 ```console
@@ -372,7 +378,7 @@ attempts   1  1 solved  estimated cost $0.0025
 
 ```console
 $ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py tests/test_captcha.py tests/test_captcha_solver.py -q
-186 passed, 1 skipped
+188 passed, 1 skipped
 ```
 
 The suite covers every state and the ordering that makes a challenge win over a logged-in URL,

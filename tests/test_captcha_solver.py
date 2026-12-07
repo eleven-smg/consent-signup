@@ -784,3 +784,88 @@ def test_the_extension_command_refuses_a_tampered_copy(
 
     assert browser_main(["captcha-extension", str(directory)]) == EXIT_REFUSED
     assert E_CAPTCHA_PIN in capsys.readouterr().err
+
+
+# ------------------------------------------------------------------- drive gate
+
+
+def test_drive_refuses_auto_without_a_key_before_launch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from consent_signup import passwords
+    from consent_signup.browser.driver import PlaywrightDriver
+
+    launched: list[int] = []
+
+    def boom(*_args: object, **_kwargs: object) -> None:
+        launched.append(1)
+        raise AssertionError("launch must not be reached")
+
+    class NoKey:
+        def get_secret(self, ref: str) -> str:
+            raise KeyError(ref)
+
+    monkeypatch.setattr(PlaywrightDriver, "launch", staticmethod(boom))
+    monkeypatch.setattr(passwords, "KeyringStore", NoKey)
+    settings = CaptchaSettings().with_mode("auto").save(tmp_path / "captcha.json")
+
+    code = browser_main(
+        [
+            "drive",
+            "--captcha-settings",
+            str(settings),
+            "--captcha-extension",
+            str(tmp_path / "absent"),
+            "--root",
+            str(tmp_path / "runs"),
+            "--run-id",
+            "auto-refused",
+            "--fill",
+            "preview@example.invalid",
+        ]
+    )
+
+    assert code == EXIT_REFUSED
+    assert E_CAPTCHA_KEY in capsys.readouterr().err
+    assert launched == []
+
+
+def test_drive_manual_does_not_read_the_vault_or_the_extension(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from consent_signup import passwords
+    from consent_signup.browser.driver import PlaywrightDriver
+    from consent_signup.browser.errors import BrowserError
+
+    launched: list[int] = []
+
+    def stop(*_args: object, **_kwargs: object) -> None:
+        launched.append(1)
+        raise BrowserError("stop after proving the gate let the run through")
+
+    class NoVault:
+        def __init__(self) -> None:
+            raise AssertionError("manual must not construct the vault")
+
+    monkeypatch.setattr(PlaywrightDriver, "launch", staticmethod(stop))
+    monkeypatch.setattr(passwords, "KeyringStore", NoVault)
+
+    code = browser_main(
+        [
+            "drive",
+            "--captcha-settings",
+            str(tmp_path / "missing.json"),
+            "--captcha-extension",
+            str(tmp_path / "absent"),
+            "--root",
+            str(tmp_path / "runs"),
+            "--run-id",
+            "manual-allowed",
+            "--fill",
+            "preview@example.invalid",
+        ]
+    )
+
+    assert code == EXIT_REFUSED
+    assert launched == [1]
+    assert "E-CAPTCHA" not in capsys.readouterr().err
