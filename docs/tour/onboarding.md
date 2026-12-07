@@ -479,7 +479,47 @@ and `enter <step>` cannot bypass the control. See `docs/STEPMAP.md` and `docs/FA
 
 ---
 
-## 17. Sample a public account and read the brief
+## 17. Point the CAPTCHA switch and verify the pinned extension
+
+The switch is a saved setting, not a per-run prompt. The default is `manual`, and checking it needs
+no key, no extension and no network call. The commands here use a throwaway `demo-captcha.json`, so
+your real setting is untouched:
+
+```console
+$ consent-browser captcha-mode --settings demo-captcha.json --set manual --check
+captcha.solve  manual
+max_solves     3
+failures       2 consecutive
+settings       demo-captcha.json (saved)
+manual        no key, extension or network call needed
+provider       not wired; no solving or token injection is available
+```
+
+Expected: exit `0`. The last line is deliberate: this build has no solver provider yet. Now ask for
+`auto` with no solver key:
+
+```console
+$ consent-browser captcha-mode --settings demo-captcha.json --set auto --check
+E-CAPTCHA-KEY: auto needs a solver key in the vault at consent-signup/captcha; the saved mode was not changed
+```
+
+Expected: exit `3`. The throwaway file now says `auto` and was **not** reset; add the key to the
+system credential store when you want to use it. Verify the packaged extension on its own; it must
+not open a browser:
+
+```console
+$ consent-browser captcha-extension
+pinned  0.1.0  4 files  extension\captcha
+verification only; the extension was not loaded and no browser was opened
+```
+
+Expected: exit `0`. Change one byte in a copy of that directory and the command exits `3` with
+`E-CAPTCHA-PIN`. The shipped extension is detection-only; there is no provider client, token
+channel or network call, so `auto` is allowed to start but cannot solve a challenge yet.
+
+---
+
+## 18. Sample a public account and read the brief
 
 The sample below is fictional and lives in `docs/tour/sample.json`. Nothing is fetched from X.
 
@@ -540,7 +580,7 @@ does not call a model. See `docs/XRAY.md`.
 
 ---
 
-## 18. Prove a run directory is fresh and gone
+## 19. Prove a run directory is fresh and gone
 
 ```console
 $ consent-signup --session-check demo
@@ -562,7 +602,7 @@ directory and no browser process carrying its path.
 
 ---
 
-## 19. Check what parallel workers would cost
+## 20. Check what parallel workers would cost
 
 ```console
 $ consent-signup --worker-plan 4 --proxy-count 10 --available-mb 32768
@@ -580,7 +620,7 @@ names the largest count that fits. `--allow-memory-risk` drops the reserve only 
 
 ---
 
-## 20. Resolve a field without reading its label
+## 21. Resolve a field without reading its label
 
 Two pages, two locales, the same five fields:
 
@@ -604,7 +644,7 @@ and exit `3`. Nothing was guessed and nothing was clicked.
 
 ---
 
-## 21. Read a visibility check
+## 22. Read a visibility check
 
 The check is a library today; the driver supplies the observations. Run its tests to see
 the rules in action:
@@ -620,7 +660,7 @@ cache.
 
 ---
 
-## 22. Resolve a warm-up target inside the fence
+## 23. Resolve a warm-up target inside the fence
 
 The session plan is a library today, so its rules are visible in the tests:
 
@@ -636,13 +676,13 @@ never replays an action.
 
 ---
 
-## 23. Run the suite
+## 24. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `881 passed, 4 skipped` (885 collected). The skips are live/platform-gated tests that do not run in the default suite.
+Expected: `925 passed, 5 skipped` (930 collected). The skips are live/platform-gated tests that do not run in the default suite.
 
 ```console
 $ ruff check .
@@ -650,15 +690,15 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 48 source
+Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 53 source
 files`. The file count depends on what is in your checkout, so only the three verdicts matter.
 
 ---
 
-## 24. Clean up
+## 25. Clean up
 
 ```console
-$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
+$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); Path('demo-captcha.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
 ```
 
 The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/usernames.txt`, `data/proxies.txt` and
@@ -690,6 +730,8 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a worker plan bounded by live proxies and measured RAM, with no fixed cap,
 - a terminal step map where take-over, handback, continue and skip move the run exactly once,
 - a consent gate where one confirmation covers one move, once, for two minutes,
+- a saved CAPTCHA switch whose `auto` prerequisites refuse without a key, and a pinned
+  detection-only extension that refuses a changed file,
 - a failure taxonomy where every code has one plain sentence and exactly one run state,
 - a read-only account report and a brief that never calls a model,
 - atomic checkpoints and a redacted reader,

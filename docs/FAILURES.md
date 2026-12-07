@@ -18,6 +18,14 @@ A message never contains an address, a code, a password or a token.
 | `E-CONSENT-UNFOCUSED` | the window was not focused when the action arrived | The window did not have focus, so the confirmation was ignored. | `paused` | after the window regains focus | Click back into the window and confirm the step again. |
 | `E-VAULT-PLAINTEXT` | the credential store would save secrets unencrypted | The credential store would save secrets without encryption. | `paused` | after a real credential store is installed | Install a system credential store, or set one up, then resume. |
 | `E-CHALLENGE-PRESENT` | a human challenge is blocking the step | The site is asking for a human check. | `paused` | never automatically | Review the visible challenge, then continue only after the page is clear. |
+| `E-CAPTCHA-SETTINGS` | the saved CAPTCHA switch file cannot be read | The CAPTCHA setting could not be read. | `paused` | after the operator fixes the file | Set the switch again with `consent-browser captcha-mode --set manual`. |
+| `E-CAPTCHA-KEY` | automatic solving is on but no solver key is stored | Automatic CAPTCHA solving needs a solver key. | `paused` | after the key is added to the credential store | Add the solver key, or switch back to manual solving. |
+| `E-CAPTCHA-HEADLESS` | automatic solving was attempted without a visible browser | Automatic CAPTCHA solving needs a visible browser. | `paused` | never automatically | Run with a visible browser, or switch to manual solving. |
+| `E-CAPTCHA-PIN` | the packaged extension does not match its checksums | The CAPTCHA extension does not match the shipped copy. | `paused` | after the extension is restored | Restore the shipped extension, or switch to manual solving. |
+| `E-CAPTCHA-BUDGET` | the solve budget for this run is spent | The CAPTCHA solve budget is spent. | `paused` | never automatically | Take over the challenge by hand. |
+| `E-CAPTCHA-FAILED` | the solver did not get past this challenge | The automatic solver did not get past the challenge. | `paused` | never automatically | Take over the challenge by hand and do not retry the same challenge. |
+| `E-CAPTCHA-MODE` | automatic solving was called while the switch is off or manual | Automatic CAPTCHA solving is not switched on. | `paused` | after the operator switches it on | Switch to auto, or take over the challenge by hand. |
+| `E-CAPTCHA-BUSY` | another CAPTCHA attempt is already in progress | Another CAPTCHA attempt is already in progress. | `paused` | after the current attempt ends | Wait for the current attempt to finish, then continue. |
 | `E-SELECTOR-MOVED` | a required field could not be found | A field the tool expected is not on the page. | `takeover` | never automatically | Finish this step by hand, then continue; the field list needs an update. |
 | `E-ONBOARD-UNKNOWN` | the onboarding page asked something the tool does not know | The page is asking something this tool does not recognise. | `paused` | after the operator decides | Look at the window, then record what to do with `remember`. |
 | `E-MAILBOX-AUTH` | the mailbox rejected the sign-in | The mailbox refused the sign-in. | `paused` | after the operator fixes the mailbox | Use an app password for the mailbox, then resume. |
@@ -50,6 +58,14 @@ A message never contains an address, a code, a password or a token.
 | `E-CONSENT-UNFOCUSED` | the step, the code and whether the window had focus |
 | `E-VAULT-PLAINTEXT` | the step, the code and the backend name; never a stored value |
 | `E-CHALLENGE-PRESENT` | the step, the code, the detection source and the pause reason; never the challenge contents |
+| `E-CAPTCHA-SETTINGS` | the settings path and the parse error; never a key |
+| `E-CAPTCHA-KEY` | the vault key name and the saved mode; never the key |
+| `E-CAPTCHA-HEADLESS` | the step, the code and the browser mode |
+| `E-CAPTCHA-PIN` | the extension version and the file names that failed; never file contents |
+| `E-CAPTCHA-BUDGET` | the step, the code and the attempt count; never a token |
+| `E-CAPTCHA-FAILED` | the step, the code, the attempt count and the outcome; never a token |
+| `E-CAPTCHA-MODE` | the step, the code and the saved mode |
+| `E-CAPTCHA-BUSY` | the step, the code and the attempt number |
 | `E-SELECTOR-MOVED` | the step, the code and the field name; never the page text |
 | `E-ONBOARD-UNKNOWN` | the platform, the locale and a short prompt label; never a typed value |
 | `E-MAILBOX-AUTH` | the step, the code and the mailbox host; never the address or the password |

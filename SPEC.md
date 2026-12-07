@@ -84,9 +84,12 @@ Three modes, held as a saved setting and recorded per run in the checkpoint. See
 | `manual` (default) | Detect, bring into view, explain, wait for the operator, continue on their action. |
 | `auto` | Solving stays enabled until the operator switches it off; the pinned extension obtains and injects a token. |
 
-The mode persists between runs. It is displayed at all times, and a change takes effect at the next
-step boundary — never in the middle of a challenge. Each run's checkpoint records the mode it ran
-under, so a report can say what happened without inferring it.
+The mode persists between runs in `data/captcha-settings.json`. It is displayed at all times, and a
+change takes effect at the next step boundary — never in the middle of a challenge. Each run's
+checkpoint records the mode it ran under, so a report can say what happened without inferring it.
+`consent-browser captcha-mode` shows or saves the switch; `--check` proves the prerequisites for the
+current mode without starting a solver, and `auto` without a key refuses with `E-CAPTCHA-KEY`
+without changing the saved value. `consent-browser captcha-extension` verifies every pinned file.
 
 In every mode the assistant must:
 
@@ -131,9 +134,17 @@ cookies, API keys. A log file must never contain a value that could be replayed 
   "state": "paused",
   "step": "verify",
   "completed": ["email", "captcha", "signup"],
-  "history": [{"at": "2026-01-01T00:00:00Z", "from": "running", "to": "paused", "step": "verify"}]
+  "history": [{"at": "2026-01-01T00:00:00Z", "from": "running", "to": "paused", "step": "verify"}],
+  "captcha_mode": "manual",
+  "captcha_attempts": []
 }
 ```
+
+`captcha_mode` and `captcha_attempts` record the switch that was in force and the typed, secret-free
+solve accounting: provider, step, challenge reference (a SHA-256 of public frame facts), attempt
+number, duration, outcome and estimated cost. There is no token or key field, and an attempt object
+with an unknown field is rejected. Older checkpoints without these two fields still load under
+`strict`, defaulting to `manual` and no attempts.
 
 A checkpoint never stores passwords, OTPs, cookies or tokens. On load, an unknown `schema` is a hard
 error, not a migration.

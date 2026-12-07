@@ -1395,6 +1395,41 @@ What replaces the per-run prompt:
 - a mode change applies at the next step boundary;
 - the checkpoint records the mode used for that run, so a report never has to guess.
 
+## Offline half landed (2026-12-07)
+
+`consent_signup.captcha_policy` now owns the saved switch: `off` / `manual` / `auto` (default
+`manual`) plus `max_solves` (3) and `max_consecutive_failures` (2), written atomically to
+`data/captcha-settings.json`. The file contains no key and rejects an unknown field, so a
+hand-edited `token` cannot ride along. `consent-browser captcha-mode` shows, saves and checks it;
+`auto` with no key at `consent-signup/captcha` exits `3` with `E-CAPTCHA-KEY` and leaves the saved
+value untouched.
+
+`CaptchaRunPolicy` snapshots the saved mode at a step boundary and refuses every unsafe start:
+`E-CAPTCHA-MODE` (off/manual or the wrong step), `E-CAPTCHA-HEADLESS`, `E-CAPTCHA-BUDGET`,
+`E-CAPTCHA-FAILED` (two consecutive failures or the same challenge twice) and `E-CAPTCHA-BUSY`.
+Every refusal pauses at `captcha`; a mode change waits for the next boundary.
+
+`extension/captcha/` is an MV3 detection-only observer with no permissions and no host permissions.
+`PINNED.json` covers every file except itself; `consent-browser captcha-extension` refuses a
+missing, extra, changed or linked file, a non-MV3 manifest, a version mismatch or any permission
+with `E-CAPTCHA-PIN`. `off` and `manual` read no key, no extension and open no socket (blocked-socket
+test).
+
+The checkpoint records `captcha_mode` and typed `SolveAttempt` records: provider, step, challenge
+reference (SHA-256 of public frame facts), attempt number, duration, outcome and estimated cost.
+There is no token or key field, and an attempt object with an unknown field is rejected. `--report`
+prints the mode, attempts, solved count and summed cost as a decimal.
+
+Honest remaining work, which keeps this issue open:
+
+- no `SolverProvider` implementation (`create_task`, `poll`, `balance`) and no provider endpoint;
+- the extension does not request or inject a token and has no channel to the tool;
+- `drive` does not yet load the saved settings or call `require_auto_ready` before launch;
+- no live provider challenge or live solve has been verified.
+
+Detection-only observation is not a solver. Do not describe this build as able to solve a CAPTCHA
+until the provider and token channel land.
+
 ## #34 — One browser identity per account, beyond Chrome's profile limit
 
 **Milestone:** M2 — MVP  

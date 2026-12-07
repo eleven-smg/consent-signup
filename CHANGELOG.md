@@ -7,6 +7,21 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **The CAPTCHA switch, budgets and pinning (#33, offline half).** `consent_signup.captcha_policy`
+  persists `off` / `manual` / `auto` (default `manual`) plus `max_solves` and
+  `max_consecutive_failures` in `data/captcha-settings.json`, atomically and with no key inside;
+  unknown fields are rejected. `CaptchaRunPolicy` snapshots the saved mode at a step boundary and
+  refuses a mid-call change, a non-auto or wrong-step start, a headless start, a spent budget, two
+  consecutive failures, a repeated challenge and an out-of-order finish. `extension/captcha/` is a
+  permission-free MV3 detection-only observer pinned by SHA-256 in `PINNED.json`; a missing, extra,
+  changed or linked file, a non-MV3 manifest or any permission is `E-CAPTCHA-PIN`.
+  `consent-browser captcha-mode` shows, saves and checks the switch without starting a solver;
+  `captcha-extension` verifies the package without loading it. The checkpoint records
+  `captcha_mode` and typed `SolveAttempt` records (provider, duration, outcome, estimated cost,
+  never a token), and `--report` prints the mode, attempts and total cost. `off` and `manual` read
+  no key, the extension or a socket. No provider client or token channel is implemented yet; a
+  run switched to `auto` can prove it is allowed to start but cannot solve, and the docs say so.
+  45 new tests.
 - **Fail-safe CAPTCHA detection and a restart-safe blocked-step control (#5).**
   `consent_signup.browser.captcha` checks visible challenge frames, visible containers and page
   indicators before treating a bounded timeout as a possible challenge. An unrecognised page is

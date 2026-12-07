@@ -15,6 +15,14 @@ import time
 from pathlib import Path
 from typing import Any
 
+from ..captcha_policy import (
+    CAPTCHA_SECRET,
+    DEFAULT_CAPTCHA_SETTINGS,
+    E_CAPTCHA_KEY,
+    CaptchaError,
+    CaptchaMode,
+    CaptchaSettings,
+)
 from ..consent import ActionKind, ConsentGate
 from ..egress_health import E_EGRESS_CONFIG, EgressHealthError, read_config
 from ..session import DEFAULT_ROOT, Session, SessionError
@@ -34,6 +42,11 @@ from .fields import Field, FieldMoved, render_matches, require, resolve
 from .pages import PageSignal, classify, render_verdict
 from .rehearse import STEP_ACTIONS, RehearsalScript, render_report, run_rehearsal
 from .selectors import SELECTORS, ready_count, require_ready, selectors_for
+from .solver import (
+    DEFAULT_EXTENSION_DIR,
+    require_auto_ready,
+    verify_extension,
+)
 
 EXIT_OK = 0
 EXIT_USAGE = 2
@@ -67,6 +80,23 @@ def _parser() -> argparse.ArgumentParser:
     )
     captcha.add_argument("path", nargs="?", default="-", help="JSON file, or - for stdin")
     captcha.add_argument("--json", action="store_true")
+
+    captcha_mode = sub.add_parser(
+        "captcha-mode", help="show or save the CAPTCHA switch; never starts a solver"
+    )
+    captcha_mode.add_argument("--settings", default=str(DEFAULT_CAPTCHA_SETTINGS))
+    captcha_mode.add_argument("--set", dest="mode", choices=[item.value for item in CaptchaMode])
+    captcha_mode.add_argument(
+        "--check", action="store_true", help="check auto prerequisites without starting a run"
+    )
+    captcha_mode.add_argument("--extension", default=str(DEFAULT_EXTENSION_DIR))
+    captcha_mode.add_argument("--json", action="store_true")
+
+    captcha_extension = sub.add_parser(
+        "captcha-extension", help="verify every pinned extension file; does not load it"
+    )
+    captcha_extension.add_argument("path", nargs="?", default=str(DEFAULT_EXTENSION_DIR))
+    captcha_extension.add_argument("--json", action="store_true")
 
     rehearse = sub.add_parser("rehearse", help="walk a scripted page sequence")
     rehearse.add_argument("path", help="rehearsal script JSON")
@@ -197,6 +227,89 @@ def _captcha(args: argparse.Namespace) -> int:
     else:
         print(render_captcha_detection(detection))
     return EXIT_REFUSED if detection.blocked else EXIT_OK
+
+
+def _captcha_mode(args: argparse.Namespace) -> int:
+    saved = False
+    checked = False
+    pinned = None
+    try:
+        settings = CaptchaSettings.load_or_default(Path(args.settings))
+        if args.mode:
+            settings = settings.with_mode(args.mode)
+            settings.save(Path(args.settings))
+            saved = True
+        if args.check:
+            checked = True
+            if settings.mode is CaptchaMode.AUTO:
+                try:
+                    from ..passwords import KeyringStore
+
+                    secrets = KeyringStore()
+                except Exception as exc:  # noqa: BLE001 - keyring backends vary
+                    raise CaptchaError(
+                        f"auto needs a solver key in the vault at {CAPTCHA_SECRET}; "
+                        "the saved mode was not changed",
+                        code=E_CAPTCHA_KEY,
+                    ) from exc
+                pinned = require_auto_ready(
+                    settings,
+                    headless=False,
+                    secrets=secrets,
+                    extension_dir=Path(args.extension),
+                )
+            else:
+                pinned = require_auto_ready(
+                    settings,
+                    headless=False,
+                    secrets=None,
+                    extension_dir=Path(args.extension),
+                )
+    except CaptchaError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except (OSError, ValueError) as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    payload: dict[str, Any] = {
+        **settings.to_dict(),
+        "settings_path": args.settings,
+        "saved": saved,
+        "checked": checked,
+        "ready": checked,
+        "provider_wired": False,
+    }
+    if pinned is not None:
+        payload["extension"] = pinned.to_dict()
+    if args.json:
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        print(f"captcha.solve  {settings.mode.value}")
+        print(f"max_solves     {settings.max_solves}")
+        print(f"failures       {settings.max_consecutive_failures} consecutive")
+        print(f"settings       {args.settings}" + (" (saved)" if saved else ""))
+        if checked:
+            if settings.mode is CaptchaMode.AUTO and pinned is not None:
+                print(f"extension      pinned {pinned.version}; auto prerequisites are present")
+            else:
+                print(f"{settings.mode.value:<13} no key, extension or network call needed")
+        print("provider       not wired; no solving or token injection is available")
+    return EXIT_OK
+
+
+def _captcha_extension(args: argparse.Namespace) -> int:
+    try:
+        pinned = verify_extension(Path(args.path))
+    except CaptchaError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    if args.json:
+        print(json.dumps(pinned.to_dict(), indent=2, sort_keys=True))
+    else:
+        print(f"pinned  {pinned.version}  {len(pinned.files)} files  {pinned.path}")
+        print("verification only; the extension was not loaded and no browser was opened")
+    return EXIT_OK
 
 
 def _rehearse(args: argparse.Namespace) -> int:
@@ -359,6 +472,10 @@ def main(argv: list[str] | None = None) -> int:
         return _classify(args)
     if args.command == "captcha":
         return _captcha(args)
+    if args.command == "captcha-mode":
+        return _captcha_mode(args)
+    if args.command == "captcha-extension":
+        return _captcha_extension(args)
     if args.command == "rehearse":
         return _rehearse(args)
     if args.command == "fields":

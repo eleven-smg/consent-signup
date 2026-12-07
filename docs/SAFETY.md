@@ -32,6 +32,15 @@ page is `challenge-present`, never a clear page. Detection itself has no provide
 network call. The run pauses at `captcha`, shows **I've solved it — continue**, and saves the reason
 next to the checkpoint so it survives a restart.
 
+The saved switch lives in `data/captcha-settings.json` (`off` / `manual` / `auto`, default
+`manual`) and each run's checkpoint records the mode it used. `consent-browser captcha-mode` shows,
+saves or checks it without starting a solver; `consent-browser captcha-extension` verifies every
+pinned file and refuses a changed copy. `auto` without a key at `consent-signup/captcha` refuses
+before any provider could be reached and leaves the setting alone. The extension is pinned in this
+repository and may not be downloaded at runtime, request permissions or be run headless. The
+currently shipped extension is a detection-only observer: no provider client or token channel
+exists in this build yet.
+
 In every mode, the following behaviours are forbidden:
 
 - Click inside the challenge.

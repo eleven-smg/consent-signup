@@ -28,7 +28,7 @@ This project takes the opposite position:
 | --- | --- |
 | **Visible** | A headed browser only. No headless mode, no hidden automation. |
 | **Authorized** | Every step is gated on an explicit user action. Unattended mode pauses for every decision. |
-| **No hidden bypass** | CAPTCHA is solved by the operator, or by a pinned extension the operator switched on and left on — with a budget, a record, and the browser on screen. |
+| **No hidden bypass** | CAPTCHA is solved by the operator, or through the `auto` path the operator switched on and left on — with a budget, a record, a pinned extension and the browser on screen. The provider client is not wired yet; the shipped extension observes only. |
 | **No leaks** | Secrets live in a local vault; logs are redacted by default; CI runs secret scanning. |
 | **Testable** | Selectors, states and redaction rules are covered by unit and fixture tests. |
 
@@ -116,7 +116,9 @@ transitions: idle -> running
 - `consent_signup.browser` — `consent-browser`, the visible browser layer: a headed Playwright
   driver that fills the email step and stops before submit without a consent action, a page-state
   classifier, fail-safe CAPTCHA detection (`consent-browser captcha`) with a restart-safe paused
-  reason and terminal continue control, a locale-independent field resolver (stable attributes
+  reason and terminal continue control, a saved `off`/`manual`/`auto` switch with budgets, a
+  checksum-pinned detection-only extension, and secret-free solve accounting in `--report`
+  (`captcha-mode`, `captcha-extension`), a locale-independent field resolver (stable attributes
   first, `en`/`fr` labels second, `E-SELECTOR-MOVED` instead of a guess), one selector checklist
   (2 of 15 verified on a live page) and a scripted step-map rehearsal with take-over and resume
   ([docs/BROWSER.md](docs/BROWSER.md)).
