@@ -869,6 +869,23 @@ becomes `email.max_address_attempts` with the run config layer. The live form is
 driver's half (#6, #14); the rotation, the vault marking and the bound are tested with a
 fake form. See `docs/VAULTS.md`.
 
+## Run it in a container, or with nothing installed
+
+`.devcontainer/` is a real environment, not a suggestion: `python:3.12-slim` pinned by digest,
+the package installed editable with the dev and browser extras, `git`, a C toolchain, `tzdata`, and
+Playwright's Chromium plus its system libraries baked into the image layer.
+
+- **Codespaces:** repository -> **Code** -> **Codespaces** -> **Create codespace on main**. The
+  image builds once; `pytest -q` and `--dry-run` work immediately afterwards.
+- **Docker:** `docker build -f .devcontainer/Dockerfile -t consent-signup:dev .` then
+  `docker run --rm consent-signup:dev`. The default command is `pytest -q`.
+- **VS Code:** Dev Containers extension -> **Reopen in Container**.
+
+A `devcontainer` CI job builds that image and runs the suite and the dry run **inside** it on every
+pull request, so the documented path cannot drift from the real one. `.dockerignore` keeps `.git`,
+`.runs`, `data` and the caches out of the build context, so a contributor's live run directory never
+becomes part of an image.
+
 ## Repository plumbing
 
 - **Tests:** 949 collected, 944 pass, 5 skips (three POSIX permission-bit checks on Windows, one
