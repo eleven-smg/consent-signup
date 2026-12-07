@@ -69,9 +69,12 @@ packages = ["src/consent_signup"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+# Live tests are deselected, not merely skipped: a plain `pytest` must not even collect a test that
+# can open a browser. `pytest -m live` is the only way to select them, and the two live variables in
+# tests/conftest.py still have to be set before one will run.
+addopts = "-q -m \"not live\""
 markers = [
-  "live: reaches a real page; skipped unless CONSENT_LIVE_URL and CONSENT_LIVE_ACK are set",
+  "live: reaches a real page; deselected by default, and still needs CONSENT_LIVE_URL and CONSENT_LIVE_ACK",
 ]
 filterwarnings = [
   # covered by test_reuse_warns_exactly_once_per_run; other tests use reuse on purpose

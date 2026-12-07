@@ -51,8 +51,9 @@ belongs in a test.
 ## What a fixture is not
 
 - Not a recording. There is no HAR file, no cookie jar and no storage state here.
-- Not a live page. A test that needs the real site is marked `live` and needs both
-  `CONSENT_LIVE_URL` and `CONSENT_LIVE_ACK=i-am-watching`; see `tests/conftest.py`.
+- Not a live page. A test that needs the real site is marked `live`, is **deselected** by a plain
+  `pytest`, and is selected only by `pytest -m live` — which still needs both `CONSENT_LIVE_URL`
+  and `CONSENT_LIVE_ACK=i-am-watching`; see `tests/conftest.py` and `tests/test_live_gate.py`.
 - Not personal data. No address, handle, avatar or message belongs in a fixture, even one that is
   already public, because the next person to read the test cannot tell whether it was.
 
