@@ -28,6 +28,11 @@ A message never contains an address, a code, a password or a token.
 | `E-CAPTCHA-BUSY` | another CAPTCHA attempt is already in progress | Another CAPTCHA attempt is already in progress. | `paused` | after the current attempt ends | Wait for the current attempt to finish, then continue. |
 | `E-SELECTOR-MOVED` | a required field could not be found | A field the tool expected is not on the page. | `takeover` | never automatically | Finish this step by hand, then continue; the field list needs an update. |
 | `E-BROWSER-SELECTOR` | a control did not appear or enable in time | A control the tool expected did not appear. | `paused` | after the page is checked | Look at the window; the field list may need an update. |
+| `E-PROFILE-LIMIT` | the profile registry already holds the maximum number of profiles | The profile limit has been reached. | `paused` | after a profile is reset | Reset a profile you no longer need, or raise max_profiles deliberately. |
+| `E-PROFILE-DIR` | a profile directory overlaps the operator's own browser data | That profile directory is not safe to use. | `failed` | never automatically | Choose a profile directory outside Chrome, Edge and Firefox, then start again. |
+| `E-PROFILE-UNKNOWN` | no profile is registered for that account | There is no browser profile for that account yet. | `failed` | never automatically | Create the account's profile first, or pick an account id that exists. |
+| `E-PROFILE-STATE` | the identity registry file is unreadable or from another version | The profile registry is not in a shape this version understands. | `failed` | never automatically | Restore the registry from a backup, or delete it and let the profiles be re-created. |
+| `E-PROFILE-ROUTE` | a profile was created with one proxy label and is being reused with another | That profile belongs to a different network route. | `failed` | never automatically | Reuse the proxy the profile was created with, or reset the profile and create it again under the new one. |
 | `E-ONBOARD-UNKNOWN` | the onboarding page asked something the tool does not know | The page is asking something this tool does not recognise. | `paused` | after the operator decides | Look at the window, then record what to do with `remember`. |
 | `E-MAILBOX-AUTH` | the mailbox rejected the sign-in | The mailbox refused the sign-in. | `paused` | after the operator fixes the mailbox | Use an app password for the mailbox, then resume. |
 | `E-MAILBOX-DOWN` | the mailbox could not be reached | The mailbox could not be reached. | `paused` | after the network or the host is fixed | Check the network and the mailbox host, then resume. |
@@ -69,6 +74,11 @@ A message never contains an address, a code, a password or a token.
 | `E-CAPTCHA-BUSY` | the step, the code and the attempt number |
 | `E-SELECTOR-MOVED` | the step, the code and the field name; never the page text |
 | `E-BROWSER-SELECTOR` | the step, the code, the control text and the last observed state; never page text |
+| `E-PROFILE-LIMIT` | the account count, the limit and the code |
+| `E-PROFILE-DIR` | the code and the resolved profile path; never a cookie, a URL or page text |
+| `E-PROFILE-UNKNOWN` | the account id and the code |
+| `E-PROFILE-STATE` | the registry path, the offending field and the code; never a profile path |
+| `E-PROFILE-ROUTE` | the account id, both proxy labels and the code; never a profile path |
 | `E-ONBOARD-UNKNOWN` | the platform, the locale and a short prompt label; never a typed value |
 | `E-MAILBOX-AUTH` | the step, the code and the mailbox host; never the address or the password |
 | `E-MAILBOX-DOWN` | the step, the code and the mailbox host; never the address or the password |

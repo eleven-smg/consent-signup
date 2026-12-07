@@ -7,6 +7,21 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **One isolated browser profile per account (#34).** `consent_signup.identities` keeps a registry
+  at `data/identities.state.json` mapping an account id to `.runs/profiles/<account_id>`, the proxy
+  label it was created under and two timestamps — no password, no address, no cookie. The isolation
+  is a Playwright persistent context, not a Chrome profile: a separate directory means separate
+  cookies, localStorage, cache and service workers, with no picker and no shared lock. A profile is
+  refused with `E-PROFILE-DIR` when it sits inside — or would contain — the operator's real Chrome,
+  Edge, Chromium, Brave or Firefox data, so a reset can never delete real browsing data and no
+  browser is ever closed by name. Reusing a profile under a different proxy label is refused with
+  `E-PROFILE-ROUTE`, the 51st profile is refused with `E-PROFILE-LIMIT` instead of filling the disk,
+  and a reset removes the directory before the entry so a failed removal stays honest.
+  `consent-browser profiles [list|reserve|reset|open]` is the control surface; `open` shows one
+  context for inspection without starting a run. 28 new tests, including 25 sequential accounts and
+  a live two-context cookie test that runs only with both live variables set. The live cookie proof
+  is still pending.
+
 - **A recorder that turns a live walk into evidence (#14).** `consent-browser record` keeps one
   headed window open for `--minutes` and writes one JSON file per settled page: the classified
   state, every input and control, and the CSS candidates in the resolver's order (`data-testid`,

@@ -25,6 +25,14 @@ from ..captcha_policy import (
 )
 from ..consent import ActionKind, ConsentGate
 from ..egress_health import E_EGRESS_CONFIG, EgressHealthError, read_config
+from ..identities import (
+    DEFAULT_MAX_PROFILES,
+    DEFAULT_PROFILES_ROOT,
+    IdentityError,
+    IdentityRegistry,
+    render_identities,
+)
+from ..identities import DEFAULT_STATE as DEFAULT_IDENTITIES
 from ..session import DEFAULT_ROOT, Session, SessionError
 from ..state import STEPS, Run
 from .captcha import CaptchaObservation, detect_captcha, render_captcha_detection
@@ -174,6 +182,36 @@ def _parser() -> argparse.ArgumentParser:
         "--settle", type=int, default=2, help="reads that must agree before a page is saved"
     )
     record.add_argument("--json", action="store_true")
+
+    profiles = sub.add_parser(
+        "profiles",
+        help="list, reserve, reset or open one isolated browser profile per account",
+    )
+    profiles.add_argument(
+        "action",
+        nargs="?",
+        default="list",
+        choices=["list", "reserve", "reset", "open"],
+        help="what to do with the registry (default list)",
+    )
+    profiles.add_argument("account", nargs="?", default="", help="account id")
+    profiles.add_argument(
+        "--state", default=str(DEFAULT_IDENTITIES), help="where the registry lives"
+    )
+    profiles.add_argument(
+        "--root", default=str(DEFAULT_PROFILES_ROOT), help="where profile directories live"
+    )
+    profiles.add_argument(
+        "--proxy", default="", help="the proxy label this profile was created with"
+    )
+    profiles.add_argument(
+        "--max-profiles", type=int, default=DEFAULT_MAX_PROFILES, help="hard cap on profiles"
+    )
+    profiles.add_argument("--all", action="store_true", help="reset every profile")
+    profiles.add_argument(
+        "--minutes", type=float, default=30.0, help="how long `open` keeps the window up"
+    )
+    profiles.add_argument("--json", action="store_true")
     return parser
 
 
@@ -580,6 +618,91 @@ def _drive_step(
             driver.close()
 
 
+def _profiles(args: argparse.Namespace) -> int:
+    """List, reserve, reset or debug-open one profile per account (#34)."""
+    try:
+        registry = IdentityRegistry.load(args.state, max_profiles=args.max_profiles)
+    except IdentityError as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_REFUSED
+
+    if args.action == "list":
+        if args.json:
+            payload = {
+                "state": str(registry.path),
+                "count": len(registry),
+                "max_profiles": registry.max_profiles,
+                "identities": [item.to_dict() for item in registry],
+            }
+            print(json.dumps(payload, indent=2))
+        else:
+            print(render_identities(registry))
+        return EXIT_OK
+
+    if args.action == "reset":
+        if args.all:
+            removed = registry.reset_all()
+            print(f"reset {removed} profile(s); {len(registry)} remain")
+            return EXIT_OK
+        if not args.account:
+            print("profiles reset needs an account id, or --all", file=sys.stderr)
+            return EXIT_USAGE
+        if not registry.reset(args.account):
+            print(f"no profile is registered for {args.account!r}", file=sys.stderr)
+            return EXIT_REFUSED
+        print(f"reset {args.account}")
+        return EXIT_OK
+
+    if not args.account:
+        print(f"profiles {args.action} needs an account id", file=sys.stderr)
+        return EXIT_USAGE
+
+    try:
+        if args.action == "reserve":
+            identity = registry.reserve(
+                args.account, profiles_root=Path(args.root), proxy=args.proxy
+            )
+            if args.json:
+                print(json.dumps(identity.to_dict(), indent=2))
+            else:
+                print(f"reserved {identity.account_id} at {identity.profile}")
+            return EXIT_OK
+
+        identity = registry.require(args.account)
+    except IdentityError as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_REFUSED
+
+    return _open_profile(identity.path, minutes=args.minutes)
+
+
+def _open_profile(profile: Path, *, minutes: float) -> int:
+    """Open one profile visibly for inspection, and close it when the operator does.
+
+    No run starts, nothing is filled and nothing is submitted. The window is bounded by
+    ``minutes`` so an abandoned terminal cannot leave a browser up forever.
+    """
+    from ..clock import SystemClock
+
+    clock = SystemClock()
+    driver = None
+    try:
+        driver = PlaywrightDriver.launch(profile_dir=profile, headless=False)
+        print(f"profile: {profile}")
+        print("this is inspection only; nothing is filled and nothing is submitted")
+        print("close the window (or wait for the timer) to finish")
+        deadline = clock.monotonic() + max(0.1, minutes) * 60.0
+        while clock.monotonic() < deadline and driver.alive():
+            clock.sleep(0.5)
+        return EXIT_OK
+    except BrowserError as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_REFUSED
+    finally:
+        if driver is not None:
+            driver.close()
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "steps":
@@ -598,6 +721,8 @@ def main(argv: list[str] | None = None) -> int:
         return _fields(args)
     if args.command == "record":
         return _record(args)
+    if args.command == "profiles":
+        return _profiles(args)
     return _drive(args)
 
 

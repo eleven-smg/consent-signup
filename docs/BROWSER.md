@@ -56,6 +56,7 @@ Everything except `drive` is offline. `drive` opens one headed window:
 | `fields FILE [--locale L] [--require a,b] [--json]` | resolve the fields on a page description without reading their labels | `0` resolved, `3` `E-SELECTOR-MOVED` |
 | `drive [--fill ADDRESS] [--submit] [--screenshot FILE] [--egress-config FILE] [--captcha-settings FILE]` | open one headed window and run the email step up to submit; `auto` proves its key and pinned extension before launch | `0` ready, `3` handed over or refused |
 | `record [--url URL] [--minutes N] [--poll S] [--settle N] [--out DIR] [--json]` | keep one headed window open and save the structural facts of every page you reach; never a value, never page text | `0`, `2` for a bad budget |
+| `profiles [list\|reserve\|reset\|open] [ACCOUNT] [--root DIR] [--proxy LABEL] [--all] [--state FILE] [--json]` | one isolated browser profile per account: list, create, delete, or open one visibly for inspection | `0`, `2` for a missing account id, `3` on a registry refusal |
 
 ## Driving the entry page
 
@@ -407,11 +408,45 @@ On 2026-12-07 this replaced guessing for the entry page: the flow now lands on
 (autocomplete `username webauthn`), and the password field exists in the DOM but is hidden until the
 address is submitted. That is why the email step is the only one driven.
 
+## One profile per account, never the operator's browser
+
+A signed-in Chrome profile is built for a few people sharing a laptop, not for a queue of accounts.
+`consent-browser profiles` keeps the isolation in a Playwright persistent context instead: one
+directory per account, registered with the proxy label it was created under.
+
+```console
+$ consent-browser profiles reserve alice --proxy proxy-3
+reserved alice at C:\...\.runs\profiles\alice
+$ consent-browser profiles list
+1 profile(s) of 50  data\identities.state.json
+  alice                    proxy-3      C:\...\.runs\profiles\alice
+                           created 2026-12-07T09:00:00+00:00  last used 2026-12-07T09:00:00+00:00
+$ consent-browser profiles reset alice
+reset alice
+```
+
+- `reserve` is idempotent: the same account gets the same directory after a restart, which is what
+  keeps it signed in. Creating a second directory for one account is not offered.
+- A profile is refused with `E-PROFILE-DIR` when it sits inside, or would contain, the operator's
+  real Chrome, Edge, Chromium, Brave or Firefox data. A reset can therefore never delete real
+  browsing data, and the tool never closes a browser it did not start.
+- A profile created under one proxy label cannot be reused under another (`E-PROFILE-ROUTE`),
+  because the route is bound when the context is created.
+- `--max-profiles` (default 50) refuses the next one with `E-PROFILE-LIMIT` rather than filling the
+  disk silently.
+- `reset` removes the directory first and the registry entry second, so a failed removal leaves the
+  registry honest and the next reset retries; `--all` resets every account.
+- `profiles open alice` launches that one context visibly for inspection — no run starts, nothing is
+  filled and nothing is submitted, and the window closes itself after `--minutes` (default 30) if
+  it is left alone.
+- The registry holds an account id, a path, a proxy label and two timestamps. No password, no
+  address, no cookie. See [PRIVACY.md](PRIVACY.md).
+
 ## Tests
 
 ```console
-$ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py tests/test_captcha.py tests/test_captcha_solver.py tests/test_record.py -q
-204 passed, 1 skipped
+$ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py tests/test_captcha.py tests/test_captcha_solver.py tests/test_record.py tests/test_identities.py -q
+232 passed, 2 skipped
 ```
 
 The suite covers every state and the ordering that makes a challenge win over a logged-in URL,

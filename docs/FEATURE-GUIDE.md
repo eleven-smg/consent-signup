@@ -763,6 +763,16 @@ a live drive needs every selector for its step (the email step has both)
   2026-12-07 the live flow landed on `https://x.com/i/jf/onboarding/web` with one visible field,
   `input[name="username_or_email"]`, and a password input that stays hidden until the address is
   submitted.
+- `consent-browser profiles` keeps one isolated browser profile per account (#34): `reserve` creates
+  `.runs/profiles/<account_id>` and registers it in `data/identities.state.json` with the proxy
+  label, `list` shows it, `reset`/`--all` deletes the directories and the entries, and `open`
+  launches one context visibly for inspection without starting a run. The isolation is a Playwright
+  persistent context, not a Chrome profile: separate directories mean separate cookies, localStorage,
+  cache and service workers, and there is no picker and no shared lock. A profile is refused with
+  `E-PROFILE-DIR` if it sits inside — or would contain — the operator's real Chrome, Edge, Chromium,
+  Brave or Firefox data, so nothing under those directories is ever written or deleted. Reusing a
+  profile under a different proxy label is refused with `E-PROFILE-ROUTE`, and `--max-profiles`
+  (default 50) refuses the next one with `E-PROFILE-LIMIT` instead of filling the disk.
 
 ```console
 $ consent-browser drive --fill preview@example.invalid --screenshot entry.png
@@ -888,11 +898,11 @@ becomes part of an image.
 
 ## Repository plumbing
 
-- **Tests:** 949 collected, 944 pass, 5 skips (three POSIX permission-bit checks on Windows, one
-  link check this Windows account does not permit, and one live browser test gated by
-  `CONSENT_LIVE_URL` plus `CONSENT_LIVE_ACK`). No other test touches a live page, a real mailbox or a
-  network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 54 source modules.
+- **Tests:** 978 collected, 972 pass, 6 skips (three POSIX permission-bit checks on Windows, one
+  link check this Windows account does not permit, one live browser test gated by
+  `CONSENT_LIVE_URL` plus `CONSENT_LIVE_ACK`, and one live two-context cookie test). No other test
+  touches a live page, a real mailbox or a network service.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 55 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -900,7 +910,7 @@ becomes part of an image.
 
 ```console
 $ pytest -q
-944 passed, 5 skipped
+972 passed, 6 skipped
 
 $ ruff check .
 All checks passed!

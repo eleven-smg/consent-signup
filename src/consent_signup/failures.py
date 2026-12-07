@@ -235,6 +235,56 @@ FAILURES: tuple[Failure, ...] = (
         log="the step, the code, the control text and the last observed state; never page text",
     ),
     Failure(
+        code="E-PROFILE-LIMIT",
+        meaning="the profile registry already holds the maximum number of profiles",
+        message="The profile limit has been reached.",
+        state=RunState.PAUSED,
+        retry="after a profile is reset",
+        recovery="Reset a profile you no longer need, or raise max_profiles deliberately.",
+        log="the account count, the limit and the code",
+    ),
+    Failure(
+        code="E-PROFILE-DIR",
+        meaning="a profile directory overlaps the operator's own browser data",
+        message="That profile directory is not safe to use.",
+        state=RunState.FAILED,
+        retry="never automatically",
+        recovery="Choose a profile directory outside Chrome, Edge and Firefox, then start again.",
+        log="the code and the resolved profile path; never a cookie, a URL or page text",
+    ),
+    Failure(
+        code="E-PROFILE-UNKNOWN",
+        meaning="no profile is registered for that account",
+        message="There is no browser profile for that account yet.",
+        state=RunState.FAILED,
+        retry="never automatically",
+        recovery="Create the account's profile first, or pick an account id that exists.",
+        log="the account id and the code",
+    ),
+    Failure(
+        code="E-PROFILE-STATE",
+        meaning="the identity registry file is unreadable or from another version",
+        message="The profile registry is not in a shape this version understands.",
+        state=RunState.FAILED,
+        retry="never automatically",
+        recovery=(
+            "Restore the registry from a backup, or delete it and let the profiles be re-created."
+        ),
+        log="the registry path, the offending field and the code; never a profile path",
+    ),
+    Failure(
+        code="E-PROFILE-ROUTE",
+        meaning="a profile was created with one proxy label and is being reused with another",
+        message="That profile belongs to a different network route.",
+        state=RunState.FAILED,
+        retry="never automatically",
+        recovery=(
+            "Reuse the proxy the profile was created with, or reset the profile and create it "
+            "again under the new one."
+        ),
+        log="the account id, both proxy labels and the code; never a profile path",
+    ),
+    Failure(
         code="E-ONBOARD-UNKNOWN",
         meaning="the onboarding page asked something the tool does not know",
         message="The page is asking something this tool does not recognise.",
