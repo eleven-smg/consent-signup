@@ -1,0 +1,12 @@
+.git
+.gitignore
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.runs
+.venv
+data
+dist
+build
+*.egg-info
+node_modules

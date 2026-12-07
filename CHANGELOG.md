@@ -17,6 +17,13 @@ versions follow [SemVer](https://semver.org/).
   all against a fake page reader. The live pass on 2026-12-07 showed the flow now lands on
   `https://x.com/i/jf/onboarding/web` with one visible field, `input[name="username_or_email"]`,
   and a password input that stays hidden until the address is submitted.
+- **A pinned dev container, tested in CI (#22).** `.devcontainer/` builds on `python:3.12-slim`
+  pinned by digest, installs the package with the dev and browser extras, and bakes Playwright's
+  Chromium and its system libraries into the image instead of downloading them per rebuild. A
+  `devcontainer` CI job builds the image and runs `pytest -q` and `--dry-run` inside it, so the
+  documented Codespaces/Docker path is verified on every pull request. `README.md` has a "Try it
+  without installing anything" section and `docs/TESTING.md` records that CI and the container share
+  a base image.
 - **The CAPTCHA switch, budgets and pinning (#33, offline half).** `consent_signup.captcha_policy`
   persists `off` / `manual` / `auto` (default `manual`) plus `max_solves` and
   `max_consecutive_failures` in `data/captcha-settings.json`, atomically and with no key inside;

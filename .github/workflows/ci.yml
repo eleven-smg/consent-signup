@@ -59,6 +59,20 @@ jobs:
       - name: dry run smoke test
         run: python -m consent_signup --dry-run
 
+  devcontainer:
+    name: devcontainer (built and tested)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The one job that proves the documented contributor environment works (#22): build the
+      # devcontainer image and run the suite inside it, with no host step in between.
+      - name: build the dev container image
+        run: docker build -f .devcontainer/Dockerfile -t consent-signup:dev .
+      - name: test suite inside the container
+        run: docker run --rm consent-signup:dev pytest -q --maxfail=1
+      - name: dry run inside the container
+        run: docker run --rm consent-signup:dev python -m consent_signup --dry-run
+
   audit:
     name: dependency audit
     runs-on: ubuntu-latest
