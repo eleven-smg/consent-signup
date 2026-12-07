@@ -10,6 +10,9 @@ So this module:
 * creates ``.runs/<run_id>/profile`` fresh, and refuses to reuse a directory that already holds a
   profile, because "reuse" is how one account's cookies end up in the next account's session;
 * records the process it launched, and stops exactly that one, by object, never by name;
+* contains that process so it cannot outlive this one: a Windows job object that kills its members
+  when the last handle closes, and on Linux a parent-death signal. Kill this process with Task
+  Manager and the browser it started still goes with it;
 * tears down on normal exit, on exception and on Ctrl-C through a single code path (the context
   manager), so there is no second teardown to forget;
 * removes the profile on reset and checks that it is gone, instead of assuming ``rmtree`` worked;
@@ -23,10 +26,12 @@ cookie outside the profile - that belongs to the driver (#6, #14).
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
-from collections.abc import Sequence
+import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -71,8 +76,145 @@ class Process(Protocol):
 
 
 def spawn(command: Sequence[str]) -> Process:
-    """Start one process. The caller owns it; this module never finds a process by name."""
-    return subprocess.Popen(list(command))  # noqa: S603 - the command is the caller's, not input
+    """Start one process, contained so it cannot outlive this one.
+
+    The caller owns it; this module never finds a process by name. Containment is the second half of
+    "only stop what you started": if this process is killed in Task Manager or by ``kill -9``, the
+    browser it launched must not keep running with a live signed-in profile.
+    """
+    argv = list(command)
+    if os.name == "nt":
+        process = subprocess.Popen(argv)  # noqa: S603 - the command is the caller's, not input
+        # The handle is never closed on purpose: Windows closes it when this process ends, and the
+        # job then kills its members. See _kill_on_close_job.
+        _JOBS.append(_kill_on_close_job(process.pid))
+        return process
+    arm = _arm_parent_death()
+    return subprocess.Popen(  # noqa: S603 - the command is the caller's, not input
+        argv,
+        start_new_session=True,
+        preexec_fn=arm,
+    )
+
+
+#: Windows job handles, kept alive for as long as this process lives. Closing one would kill its
+#: members early, which is not what ``stop()`` means; the interpreter's exit closes them.
+_JOBS: list[object] = []
+
+#: ``JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`` and ``JobObjectExtendedLimitInformation``.
+_KILL_ON_CLOSE = 0x2000
+_EXTENDED_LIMIT_INFORMATION = 9
+
+
+def _kill_on_close_job(pid: int) -> object | None:
+    """Put ``pid`` in a Windows job that kills its members when the last handle closes.
+
+    A browser started by a process that is then killed is otherwise an orphan: still signed in,
+    still holding the profile, and no longer under the operator's control. A job object is the OS
+    feature for exactly this, and it also covers every child the browser spawns. Returns ``None``
+    when the job cannot be created, which is a real limitation rather than a silent success.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    class _IoCounters(ctypes.Structure):
+        _fields_ = [
+            ("ReadOperationCount", ctypes.c_ulonglong),
+            ("WriteOperationCount", ctypes.c_ulonglong),
+            ("OtherOperationCount", ctypes.c_ulonglong),
+            ("ReadTransferCount", ctypes.c_ulonglong),
+            ("WriteTransferCount", ctypes.c_ulonglong),
+            ("OtherTransferCount", ctypes.c_ulonglong),
+        ]
+
+    class _BasicLimits(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class _ExtendedLimits(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", _BasicLimits),
+            ("IoInfo", _IoCounters),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    # Only reached when os.name == "nt"; the ignore is for the POSIX type checkers, not the runtime.
+    # Only reached when os.name == "nt". ``getattr`` keeps POSIX type checkers honest: WinDLL simply
+    # does not exist in their ctypes stubs.
+    loader = getattr(ctypes, "WinDLL", None)
+    if loader is None:  # pragma: no cover - a POSIX caller cannot reach this through spawn
+        return None
+    kernel32 = loader("kernel32", use_last_error=True)
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.SetInformationJobObject.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+    ]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    job = kernel32.CreateJobObjectW(None, None)
+    if not job:
+        return None
+    limits = _ExtendedLimits()
+    limits.BasicLimitInformation.LimitFlags = _KILL_ON_CLOSE
+    if not kernel32.SetInformationJobObject(
+        job, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits)
+    ):
+        kernel32.CloseHandle(job)
+        return None
+    # PROCESS_SET_QUOTA | PROCESS_TERMINATE is exactly what AssignProcessToJobObject asks for.
+    target = kernel32.OpenProcess(0x0100 | 0x0001, False, pid)
+    if not target:
+        kernel32.CloseHandle(job)
+        return None
+    assigned = kernel32.AssignProcessToJobObject(job, target)
+    kernel32.CloseHandle(target)
+    if not assigned:
+        kernel32.CloseHandle(job)
+        return None
+    handle: object = job
+    return handle
+
+
+def _arm_parent_death() -> Callable[[], None] | None:
+    """A ``preexec_fn`` that makes the child die when this process does, where the kernel offers it.
+
+    Linux has ``prctl(PR_SET_PDEATHSIG)``; macOS and the BSDs do not, so there the child is only in
+    its own session and a hard kill of the parent can leave it running. That gap is documented
+    rather than papered over.
+    """
+    if not sys.platform.startswith("linux"):
+        return None
+    import ctypes
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    prctl = libc.prctl
+    prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong]
+    prctl.restype = ctypes.c_int
+
+    def arm() -> None:
+        # PR_SET_PDEATHSIG = 1, SIGKILL = 9. Runs in the child, before exec.
+        prctl(1, 9, 0, 0, 0)
+
+    return arm
 
 
 class Session:

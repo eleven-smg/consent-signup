@@ -689,7 +689,7 @@ A wait that cannot fail is a hang with extra steps. If you cannot name the condi
 ## Acceptance criteria
 
 - [x] Two sequential runs cannot see each other's cookies (test)
-- [ ] Killing the run leaves no orphan browser process (test, Windows and POSIX)
+- [x] Killing the run leaves no orphan browser process (test, Windows and Linux; macOS gap documented)
 - [x] No `taskkill`, `pkill` or `killall` anywhere in the tree
 - [x] Profile directory is removed on reset and its absence is asserted
 - [x] `PRIVACY.md` describes exactly what a profile directory contains
@@ -697,6 +697,33 @@ A wait that cannot fail is a hang with extra steps. If you cannot name the condi
 ## Hints
 
 "Only stop what you started" is the rule that the audited repo broke. Write it in the module docstring so the next contributor reads it before the code.
+
+## Containment landed (2026-12-07)
+
+`session.spawn` now contains the child so it cannot outlive this process:
+
+- **Windows**: a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. The handle is deliberately
+  never closed; Windows closes it when the tool ends, including a hard kill, and the job kills every
+  process the browser spawned.
+- **Linux**: `PR_SET_PDEATHSIG` before `exec`, so the kernel kills the child when its parent dies.
+- **macOS**: no parent-death primitive exists, so a hard kill can leave the window running; that gap
+  is stated in `SAFETY.md`, not hidden.
+
+## Evidence
+
+- `tests/test_session.py` has 30 passed, 1 skipped (POSIX permission bits). Two new tests use real
+  processes:
+  - `stop` ends the recorded child.
+  - A helper launches a child through the same `spawn`, is killed outright, and the child must
+    disappear within 20 seconds.
+- The negative control was run by hand: a plain `Popen` under the same kill leaves the grandchild
+  **alive**, proving the test measures containment and not luck.
+- Full suite: 1021 passed, 6 skipped. `ruff`, `ruff format --check`, `mypy --strict` clean on 57
+  modules.
+- Docs: `docs/SESSION.md`, `docs/FEATURE-GUIDE.md`, `docs/SAFETY.md`, `CHANGELOG.md`, tour section
+  27 counts.
+
+Issue closes: every acceptance row is now ticked.
 
 ## #17 — Email adapter interface and IMAP adapter
 

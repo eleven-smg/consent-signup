@@ -7,6 +7,16 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Contained browser processes (#16, final row).** A browser no longer outlives the run that started
+  it. On Windows `session.spawn` puts the child in a job object with
+  `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and never closes the handle, so Windows closes it when the tool
+  ends — including a hard kill from Task Manager — and the job kills every process the browser
+  spawned. On Linux the child gets `PR_SET_PDEATHSIG` before `exec`, so the kernel kills it when its
+  parent dies. Two tests prove it with real processes: a helper launches a child through the same
+  `spawn`, the helper is killed outright, and the child must disappear; a plain `Popen` in the same
+  scenario survives, which is what makes the test meaningful. macOS has no parent-death primitive and
+  is documented as a gap rather than papered over.
+
 - **Unattended headed mode (#43, the half that needs no display).** `consent_signup.unattended`
   holds the refusal and the pause matrix. `--headless` is accepted by the CLI only so it can be
   refused: `drive --headless` and `record --headless` exit `2` with `E-HEADLESS`, and

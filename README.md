@@ -167,7 +167,7 @@ transitions: idle -> running
   that names every reason an unattended run must stop instead of guessing
   ([docs/SAFETY.md](docs/SAFETY.md#why-there-is-no-headless-mode)).
 
-1024 tests collected (1018 passed, 6 live-gated skips), no network or browser in the default suite: `pytest -q`.
+1027 tests collected (1021 passed, 6 live-gated skips), no network or browser in the default suite: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in
