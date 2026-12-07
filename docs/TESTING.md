@@ -68,8 +68,17 @@ exist:
 | --- | --- | --- |
 | `lint` (3.10, 3.11, 3.12) | `ruff check`, `ruff format --check`, `mypy` strict on `src` | Style and types are cheap to fix now and expensive to fix later |
 | `test` (3.10, 3.11, 3.12) | `pytest -q --maxfail=1`, then `python -m consent_signup --dry-run` | A test that passes only on one version is not a test; the dry run proves the CLI still starts |
+| `devcontainer` | builds `.devcontainer/Dockerfile` and runs `pytest -q` plus the dry run **inside** the image | The documented contributor environment is a claim until CI proves it works with no host step |
 | `audit` | `pip-audit -r requirements.audit.txt --strict` over the resolved set | A known vulnerability in a dependency is a real defect, not a warning |
 | `secrets` | `gitleaks` over the full history (`fetch-depth: 0`) | One committed credential cannot be un-committed |
+
+### The container is the same base image as CI
+
+`test` runs on a stock GitHub runner; `devcontainer` runs on the image a contributor gets. Both use
+the same base (`python:3.12-slim`, pinned by digest), the same extras and the same `pytest` line, so a
+green `test` and a green `devcontainer` mean the difference between the two environments has been
+measured rather than assumed. The image bakes Chromium in, so the browser layer's dependency is
+present without a first-run download; the browser tests themselves stay offline.
 
 Every third-party action is pinned to a commit SHA with the tag in a comment, so a moved tag cannot
 change what runs. `.github/dependabot.yml` opens one grouped pull request a week for Python and one

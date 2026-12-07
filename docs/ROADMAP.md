@@ -69,7 +69,7 @@ Goal: the project is safe to accept pull requests into.
 - [x] Locale-independent UI handling — #9
 - [x] Redacted JSONL export — #20
 - [x] Troubleshooting matrix — #21
-- [ ] Dev container — #22
+- [ ] Dev container - #22
 - [x] Optional TOTP enrolment, skippable — #41
 - [ ] Unattended headed mode with a live view — #43
 - [ ] Parallel workers, off by default, bounded by proxies and RAM — #44

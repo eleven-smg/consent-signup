@@ -48,6 +48,22 @@ Optional extras: `.[secrets]` for the OS keyring, `.[profiles]` for avatar check
 the browser layer. If a step fails, read [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) before
 changing anything; each row names the check and the output it should produce.
 
+### Try it without installing anything
+
+The repository ships a dev container, so the suite runs on a machine with nothing but Docker or a
+browser:
+
+- **GitHub Codespaces.** Open the repository, click **Code**, then **Codespaces**, then **Create
+  codespace on main**. The image builds once, installs the package with the dev and browser extras,
+  and drops you in a terminal where `pytest -q` and `python -m consent_signup --dry-run` both work.
+- **Local Docker.** From the repository root: `docker build -f .devcontainer/Dockerfile -t
+  consent-signup:dev .` then `docker run --rm consent-signup:dev`. The default command is `pytest -q`.
+- **VS Code.** Install the Dev Containers extension, then **Reopen in Container**.
+
+The base image is pinned by digest in `.devcontainer/Dockerfile`, and a CI job builds the same image
+and runs the suite inside it, so the container path is verified on every pull request rather than
+described. Playwright's Chromium is baked into the image, not downloaded on first use.
+
 ## What works today
 
 ```console

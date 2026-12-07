@@ -15,6 +15,19 @@ $ python -m pip install -e ".[dev]"
 
 Expected: pip finishes with `Successfully installed consent-signup-0.1.0`.
 
+No Python on the machine? Use the container instead; it has the package, the dev tools and
+Chromium already installed:
+
+```console
+$ docker build -f .devcontainer/Dockerfile -t consent-signup:dev .
+$ docker run --rm consent-signup:dev
+```
+
+Expected: the image builds, then the suite runs inside it and ends `944 passed, 5 skipped`. In
+GitHub Codespaces, **Code -> Codespaces -> Create codespace on main** does the same build for you,
+and every later step in this tour works in its terminal. The image is pinned by digest and a CI job
+builds and tests it on every pull request.
+
 Check it:
 
 ```console
