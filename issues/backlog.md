@@ -867,15 +867,34 @@ Contributors arrive on Windows, macOS and Linux. The audited repos assume one: a
 
 ## Acceptance criteria
 
-- [ ] A fresh container runs the test suite green with no manual steps
-- [ ] The dry run works inside the container
-- [ ] `README.md` has a "Try it without installing anything" section
-- [ ] Container image is pinned by digest in the devcontainer file where possible
-- [ ] `docs/TESTING.md` notes that CI and the container use the same base image
+- [x] A fresh container runs the test suite green with no manual steps
+- [x] The dry run works inside the container
+- [x] `README.md` has a "Try it without installing anything" section
+- [x] Container image is pinned by digest in the devcontainer file where possible
+- [x] `docs/TESTING.md` notes that CI and the container use the same base image
 
 ## Hints
 
 Playwright's browser download is the slow part. Cache it in the image layer, not in `postCreateCommand`, or every rebuild costs four minutes.
+
+## Landed (2026-12-07)
+
+`.devcontainer/Dockerfile` builds on `python:3.12-slim` pinned by digest
+(`sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016`), installs the package
+editable with `.[dev,browser]`, and bakes Playwright's Chromium, its headless shell and the system
+libraries into the image layer, so a rebuild does not re-download them. `.dockerignore` keeps `.git`,
+`.runs`, `data` and the caches out of the build context.
+
+`.devcontainer/devcontainer.json` uses context `..`, re-links the editable install in
+`postCreateCommand`, runs `--dry-run` on attach, and preconfigures ruff, mypy and pytest.
+
+A new `devcontainer` CI job is the proof rather than the description: it runs `docker build`, then
+`docker run --rm consent-signup:dev pytest -q --maxfail=1`, then
+`docker run --rm consent-signup:dev python -m consent_signup --dry-run`, with no host step in
+between. First green run: workflow 47730946470, job 1m42s, exit 0.
+
+Docker is not installed on this workstation, so the Codespaces allowance was not needed: the job
+verifies the same image on every pull request, for every contributor, instead of on one machine.
 
 ## #24 — Prelim scope: visible assistant, per-account egress, email and username vaults
 

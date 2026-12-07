@@ -23,10 +23,10 @@ $ docker build -f .devcontainer/Dockerfile -t consent-signup:dev .
 $ docker run --rm consent-signup:dev
 ```
 
-Expected: the image builds, then the suite runs inside it and ends `944 passed, 5 skipped`. In
-GitHub Codespaces, **Code -> Codespaces -> Create codespace on main** does the same build for you,
-and every later step in this tour works in its terminal. The image is pinned by digest and a CI job
-builds and tests it on every pull request.
+Expected: the image builds, then the suite runs inside it and ends with a green `pytest` summary and
+no failures. In GitHub Codespaces, **Code -> Codespaces -> Create codespace on main** does the same
+build for you, and every later step in this tour works in its terminal. The image is pinned by
+digest and a CI job builds and tests it on every pull request.
 
 Check it:
 
