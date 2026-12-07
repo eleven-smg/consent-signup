@@ -22,6 +22,7 @@ ability to stop it.
 | **No phone-number providers.** A number the operator owns may be typed in; it may not be rented. | Rented numbers exist to defeat verification. |
 | **No credential exfiltration.** Logs, checkpoints, exports and error reports are redacted. | Committing a credential turns a bug into an incident. |
 | **No operating someone else's account.** | Consent is per person, not per account. |
+| **Nothing outlives the run.** The browser is started contained: on Windows in a job object that kills it when the tool's handle closes, and on Linux with a parent-death signal. Kill the tool and the window closes with it. macOS has no parent-death primitive, so a hard kill there can leave the window running; that gap is stated rather than hidden. | An orphan browser is still signed in, still holding the profile, and no longer watched. |
 | **Research is read-only.** `xray` records public facts from one account per operator action: profile text, post text, public counts and media shape. It never downloads or republishes media, never posts, follows, likes or messages, and never runs on its own. | Analysing a public account is not the same as copying it or engaging with it. |
 
 ## Why there is no headless mode

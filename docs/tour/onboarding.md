@@ -815,7 +815,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `1018 passed, 6 skipped` (1024 collected). The skips are live/platform-gated tests that do not run in the default suite.
+Expected: `1021 passed, 6 skipped` (1027 collected). The skips are live/platform-gated tests that do not run in the default suite.
 
 ```console
 $ ruff check .
@@ -865,7 +865,8 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
   distinct,
 - a warm-up session plan whose targets cannot leave the operator's sources, with caps,
   approval, a health gate and restart-safe progress,
-- a run profile that starts empty and is removed on exit, with no system-wide kill anywhere,
+- a run profile that starts empty and is removed on exit, with no system-wide kill anywhere, and a
+  browser process that dies with the tool even when the tool is killed,
 - a worker plan bounded by live proxies and measured RAM, with no fixed cap,
 - a terminal step map where take-over, handback, continue and skip move the run exactly once,
 - a consent gate where one confirmation covers one move, once, for two minutes,

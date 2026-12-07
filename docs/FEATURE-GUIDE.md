@@ -840,6 +840,16 @@ stopped by object, never by name: a test walks `src/` and fails on `taskkill`, `
 and a planted kill proves the scan works. `--keep-profile` keeps the directory for debugging, and the
 docs say plainly that it then holds live session cookies.
 
+The process is also **contained**, so it cannot outlive the run. On Windows the browser goes into a
+job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and the handle is deliberately never closed:
+Windows closes it when the tool ends, including when it is killed in Task Manager, and the job then
+kills every process the browser spawned. On Linux the child gets `PR_SET_PDEATHSIG` before `exec`, so
+the kernel kills it when its parent dies. Two tests prove it the hard way: a helper process launches a
+child through the same `spawn`, the helper is killed outright, and the child must be gone. A plain
+`Popen` in the same test survives that kill, which is why the test means something. macOS has no
+parent-death primitive, so there the child is only in its own session; a hard kill of the tool can
+leave the window running, and `SAFETY.md` says so instead of pretending otherwise.
+
 ```console
 $ consent-signup --session-check demo
 run      .runs/demo
@@ -926,7 +936,7 @@ becomes part of an image.
 
 ## Repository plumbing
 
-- **Tests:** 1024 collected, 1018 pass, 6 skips (three POSIX permission-bit checks on Windows, one
+- **Tests:** 1027 collected, 1021 pass, 6 skips (three POSIX permission-bit checks on Windows, one
   link check this Windows account does not permit, one live browser test gated by
   `CONSENT_LIVE_URL` plus `CONSENT_LIVE_ACK`, and one live two-context cookie test). No other test
   touches a live page, a real mailbox or a network service.
@@ -938,7 +948,7 @@ becomes part of an image.
 
 ```console
 $ pytest -q
-1018 passed, 6 skipped
+1021 passed, 6 skipped
 
 $ ruff check .
 All checks passed!

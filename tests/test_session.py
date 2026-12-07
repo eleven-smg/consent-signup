@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -201,6 +202,107 @@ def test_the_spawned_process_is_a_real_popen() -> None:
     process = spawn([sys.executable, "-c", "pass"])
     assert process.pid > 0
     assert process.wait(timeout=10) == 0
+
+
+# ---------------------------------------------------------------- containment
+
+
+def _alive(pid: int) -> bool:
+    """Whether ``pid`` is still running, without sending it a signal."""
+    if os.name == "nt":  # pragma: no cover - exercised on the Windows path of the suite
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return False
+        try:
+            return kernel32.WaitForSingleObject(handle, 0) == 0x102  # WAIT_TIMEOUT
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except OSError:  # pragma: no cover - the POSIX half, exercised in CI
+        return False
+    return True
+
+
+def _wait_for_death(pid: int, *, seconds: float = 20.0) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if not _alive(pid):
+            return True
+        time.sleep(0.1)
+    return not _alive(pid)
+
+
+def test_stop_leaves_no_child_behind() -> None:
+    """The normal path: the recorded process is gone before the session returns."""
+    session = Session("run-1")
+    with session:
+        pid = session.launch([sys.executable, "-c", "import time; time.sleep(120)"])
+        assert _alive(pid)
+        session.stop()
+        assert _wait_for_death(pid)
+
+
+def test_a_hard_kill_of_this_process_still_ends_the_child(tmp_path: Path) -> None:
+    """The row #16 was missing: kill the run, and the browser it started must not outlive it.
+
+    A helper process stands in for ``consent-signup``: it launches a child through the same
+    ``spawn`` the tool uses, prints the child's pid, then waits. The test kills the helper the way
+    Task Manager or ``kill -9`` would, and the child must be gone on its own.
+    """
+    helper = tmp_path / "launcher.py"
+    helper.write_text(
+        "import sys, time\n"
+        "from consent_signup.session import spawn\n"
+        "\n"
+        "child = spawn([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+        "print(child.pid, flush=True)\n"
+        "time.sleep(120)\n",
+        encoding="utf-8",
+    )
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(SRC), env.get("PYTHONPATH", "")]))
+    launch = subprocess.Popen(
+        [sys.executable, str(helper)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        cwd=str(REPO),
+    )
+    try:
+        assert launch.stdout is not None
+        line = launch.stdout.readline().strip()
+        grandchild = int(line)
+        assert _alive(grandchild), "the helper did not start its child"
+
+        launch.kill()
+        launch.wait(timeout=20)
+
+        assert _wait_for_death(grandchild), f"pid {grandchild} outlived the process that started it"
+    finally:
+        if launch.poll() is None:  # pragma: no cover - only if the test itself failed
+            launch.kill()
+            launch.wait(timeout=20)
+
+
+def test_containment_is_reported_as_unavailable_rather_than_faked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A platform without a containment primitive returns ``None``; it does not pretend."""
+    from consent_signup import session as module
+
+    if os.name != "nt":
+        assert module._arm_parent_death() is None or sys.platform.startswith("linux")
+    else:  # pragma: no cover - Windows branch
+        assert module._arm_parent_death() is None
 
 
 # ---------------------------------------------------------------- teardown

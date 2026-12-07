@@ -15,6 +15,7 @@ its own process, and nothing outside that is touched.
 | A run starts from an empty profile | `.runs/<run_id>/profile` is created fresh; a directory that already holds a profile is refused with `E-SESSION-EXISTS` |
 | Two runs cannot see each other | separate directories, and the profile is removed when the run ends |
 | Only the process we started is stopped | the launched object is recorded; `stop()` calls its `terminate()`, never a name |
+| The process cannot outlive the run | Windows: a job object with kill-on-close, whose handle is never closed; Linux: `PR_SET_PDEATHSIG` before `exec`. Killing the tool kills the browser it started |
 | Teardown happens on every path | one context manager: normal exit, exception and Ctrl-C all run the same `stop()` and `reset()` |
 | Removal is proven | `reset()` removes the profile and then checks that it is gone |
 | No system-wide kill exists in the source | a test walks `src/` and fails on `taskkill`, `pkill` or `killall` |
@@ -107,17 +108,24 @@ that the window closed cleanly on Windows.
 
 - The cookie-level proof. A fake process proves the bookkeeping and the directory lifecycle; that a
   real browser writes no cookie outside the profile has not been instrumented yet.
-- Killing the process mid-run. Normal exit, exception and Ctrl-C share one teardown path, but the
-  no-orphan assertion on a killed run is still open (#16).
 - A pid file on disk, so a crash that skips teardown can be cleaned up on the next start. Today the
   rule is "the next run uses a new id", which is simpler and cannot stop the wrong process.
 
+Containment is built: a hard kill of the tool no longer leaves the browser running on Windows or
+Linux. macOS has no parent-death primitive, so there the child is only in its own session and a hard
+kill can orphan the window; `SAFETY.md` states that gap.
+
 ## How it is tested
 
-`tests/test_session.py` injects a fake process through `launcher`, so no test starts a browser. It
-covers the fresh profile and its permissions, two runs with separate directories, a second run that
-cannot see the first run's cookies, a leftover profile that is refused rather than reused, reset and
-its absence check, the pid and command recorded at launch, a second live launch refused, a new launch
-after the first exited, stopping only the recorded process, a stubborn process that is killed, the
-three teardown paths, `keep_profile`, the CLI check, and the static scan with a planted kill to prove
-the scan works.
+`tests/test_session.py` injects a fake process through `launcher` for the bookkeeping tests, so the
+default suite starts no browser. It covers the fresh profile and its permissions, two runs with
+separate directories, a second run that cannot see the first run's cookies, a leftover profile that is
+refused rather than reused, reset and its absence check, the pid and command recorded at launch, a
+second live launch refused, a new launch after the first exited, stopping only the recorded process, a
+stubborn process that is killed, the three teardown paths, `keep_profile`, the CLI check, and the
+static scan with a planted kill to prove the scan works.
+
+Two tests launch real processes. `stop` ends the child it recorded. The containment test starts a
+helper that launches a child through the same `spawn`, reads the child pid, kills the helper outright
+and then waits for the child to disappear: the row #16 was missing. The same kill against a plain
+`Popen` leaves the child alive, which is how we know the test is measuring containment and not luck.

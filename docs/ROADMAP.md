@@ -43,8 +43,8 @@ typing and the operator making every decision.
 - [ ] Single tested source of truth for selectors — #14 (one 15-entry checklist landed, two
   live values; thirteen wait for a real signup)
 - [x] Bounded waits replace every sleep — #15
-- [x] Per-run session isolation — #16 (the directory rule, the driver wiring and the live
-  no-profile smoke landed; a killed run's no-orphan proof is still open)
+- [x] Per-run session isolation - #16 (the directory rule, the driver wiring, the live
+  no-profile smoke and the no-orphan containment proof all landed; macOS gap documented)
 - [x] Account record with a credential reference — #37
 - [x] Password generation and optional pool rotation — #38
 - [x] Profile fields from local sources — #39
