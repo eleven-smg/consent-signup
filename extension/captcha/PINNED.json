@@ -1,0 +1,10 @@
+{
+  "files": {
+    "README.md": "76812e7bd659919fe147eaae91415cd802d2c8d33286e1b13c40b792c904b718",
+    "content-script.js": "d7c84589018d3f4299378e3223d6b01745ae23c14f31ab8ca718a92f37e93792",
+    "manifest.json": "cbd8b9608a9a134b1b82743868429d310b86921417eec1569bfe01e9b28817c1",
+    "service-worker.js": "dec3680afc6228f942f723342dc3dc70b1186ff3bbdc56738fda120eaeaac483"
+  },
+  "schema": 1,
+  "version": "0.1.0"
+}

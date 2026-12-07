@@ -16,11 +16,22 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from .captcha_policy import CaptchaMode, SolveAttempt
+
 CHECKPOINT_SCHEMA = 1
 
 #: Keys a checkpoint is allowed to contain. Anything else is a version mismatch or a bug.
 CHECKPOINT_KEYS: frozenset[str] = frozenset(
-    {"schema", "run_id", "state", "step", "completed", "history"}
+    {
+        "schema",
+        "run_id",
+        "state",
+        "step",
+        "completed",
+        "history",
+        "captcha_mode",
+        "captcha_attempts",
+    }
 )
 
 
@@ -80,6 +91,18 @@ class Run:
     step: str | None = None
     completed: list[str] = field(default_factory=list)
     history: list[dict[str, str]] = field(default_factory=list)
+    #: The mode this run actually used, snapshotted at a step boundary (#33).
+    captcha_mode: str = CaptchaMode.MANUAL.value
+    #: Typed accounting records only; there is no token or key field to serialise.
+    captcha_attempts: list[SolveAttempt] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        try:
+            CaptchaMode(self.captcha_mode)
+        except ValueError as exc:
+            raise ValueError(f"unknown CAPTCHA mode: {self.captcha_mode!r}") from exc
+        if any(not isinstance(item, SolveAttempt) for item in self.captcha_attempts):
+            raise ValueError("captcha_attempts must contain SolveAttempt records")
 
     def can(self, new_state: RunState) -> bool:
         """Return whether ``new_state`` is reachable from the current state."""
@@ -166,6 +189,8 @@ class Run:
             "step": self.step,
             "completed": list(self.completed),
             "history": list(self.history),
+            "captcha_mode": self.captcha_mode,
+            "captcha_attempts": [item.to_dict() for item in self.captcha_attempts],
         }
 
     def save(self, path: str | Path) -> Path:
@@ -232,10 +257,25 @@ class Run:
         if step is not None and step not in STEPS:
             raise ValueError(f"unknown step in checkpoint: {step!r}")
 
+        raw_mode = data.get("captcha_mode", CaptchaMode.MANUAL.value)
+        try:
+            captcha_mode = CaptchaMode(raw_mode).value
+        except ValueError as exc:
+            raise ValueError(f"unknown CAPTCHA mode in checkpoint: {raw_mode!r}") from exc
+        raw_attempts = data.get("captcha_attempts", [])
+        if not isinstance(raw_attempts, list):
+            raise ValueError("captcha_attempts must be a list")
+        try:
+            captcha_attempts = [SolveAttempt.from_dict(item) for item in raw_attempts]
+        except ValueError as exc:
+            raise ValueError(f"invalid CAPTCHA attempt in checkpoint: {exc}") from exc
+
         return cls(
             run_id=str(data.get("run_id", "")),
             state=state,
             step=step,
             completed=[str(item) for item in completed],
             history=[dict(item) for item in data.get("history", [])],
+            captcha_mode=captcha_mode,
+            captcha_attempts=captcha_attempts,
         )

@@ -5,9 +5,10 @@ Thanks for looking. This project is designed so a first contribution can land in
 ## Ground rules
 
 1. **Consent and visibility are not negotiable.** No headless mode, no hidden CAPTCHA solving, no
-   bulk creation. CAPTCHA solving exists only as the `auto` mode from
+   bulk creation. The only permitted path to automatic CAPTCHA handling is the `auto` mode from
    [ADR-0005](docs/adr/0005-captcha-solving-extension.md): a saved setting that stays on until
-   switched off, budgeted, recorded, with the browser on screen. PRs that hide it are closed with a pointer to [docs/SAFETY.md](docs/SAFETY.md).
+   switched off, budgeted, recorded, with the browser on screen. Its provider client is not
+   implemented yet, so nothing in this build solves a challenge. PRs that hide it are closed with a pointer to [docs/SAFETY.md](docs/SAFETY.md).
 2. **No secrets in the tree.** Not in code, tests, fixtures, logs or example files. CI runs
    `gitleaks`; a hit fails the build.
 3. **Every behaviour change needs a test or a note** explaining why a test is not possible yet.

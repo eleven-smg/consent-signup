@@ -7,8 +7,9 @@ telemetry, no analytics and no account with this project.
 
 | Data | Location | Lifetime |
 | --- | --- | --- |
-| Run checkpoints (state, step, history) | `.runs/<run_id>/checkpoint.json` | until the operator deletes the run |
+| Run checkpoints (state, step, history, CAPTCHA mode and secret-free solve accounting) | `.runs/<run_id>/checkpoint.json` | until the operator deletes the run |
 | CAPTCHA pause (detection source, fixed reason, timeout flag; no page contents) | `<checkpoint>.captcha.json` | removed when the operator continues, or when the run is deleted |
+| CAPTCHA switch and budgets (`solve`, `max_solves`, `max_consecutive_failures`; no key) | `data/captcha-settings.json` | until the operator changes or deletes it |
 | Onboarding decisions and remembered prompt rules | `<checkpoint>.onboarding.json` | until the operator deletes the run |
 | Connection details for a mailbox (host, port, username) | local vault | until revoked |
 | Mailbox app password | OS keyring, key `consent-signup/mailbox` | until revoked |
@@ -46,7 +47,8 @@ missing, is in [THREAT-MODEL.md](THREAT-MODEL.md).
 - Cookies, `auth_token`, `ct0`, `kdt` or session storage **outside** `.runs/<run_id>/profile`,
   and any copy of a profile in a checkpoint, an event log, a diagnostics bundle, a CSV export or
   a commit.
-- CAPTCHA tokens or solver API keys.
+- CAPTCHA tokens or solver API keys. An attempt record contains public accounting facts and a
+  hash of public frame facts, never the provider response or the token.
 - Any copy of a message body beyond the extracted code.
 
 ## Redaction

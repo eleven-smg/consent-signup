@@ -73,6 +73,9 @@ history    4 transition(s)
 - A `<checkpoint>.captcha.json` sibling adds the paused challenge's source, fixed reason and
   timeout-confirmation flag. `<checkpoint>.onboarding.json` adds onboarding decisions. Invalid
   sidecars are refused rather than half-read.
+- A checkpoint with `captcha_mode` or solve attempts prints `solve mode` and a secret-free line per
+  attempt (provider, step, outcome, duration) plus the summed estimated cost. The JSON form adds a
+  `captcha_policy` object with the mode, attempts and cost.
 - `--strict` refuses a checkpoint containing a field this version does not know. Without it,
   extra fields are ignored so an older binary can still read a newer file.
 

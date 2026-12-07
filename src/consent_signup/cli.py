@@ -42,6 +42,7 @@ from .accounts import (
     masked_rows,
 )
 from .browser.captcha import CaptchaPause
+from .captcha_policy import attempts_cost
 from .clock import Clock, SystemClock
 from .concurrency import Concurrency, ConcurrencyError
 from .concurrency import plan as worker_plan_for
@@ -366,6 +367,12 @@ def report(
             }
         if captcha_pause is not None:
             payload["captcha"] = captcha_pause.to_dict()
+        if run.captcha_mode != "manual" or run.captcha_attempts:
+            payload["captcha_policy"] = {
+                "mode": run.captcha_mode,
+                "attempts": [item.to_dict() for item in run.captcha_attempts],
+                "estimated_cost_usd": format(attempts_cost(run.captcha_attempts), "f"),
+            }
         print(json.dumps(payload, sort_keys=True))
         return EXIT_OK
 
@@ -388,6 +395,22 @@ def report(
         print(f"captcha    paused  {captcha_pause.source.value}  {captcha_pause.reason}")
         if captcha_pause.confirmation_required:
             print("           timeout signal; confirm the visible page is clear by eye")
+    if safe["captcha_mode"] != "manual" or run.captcha_attempts:
+        print(f"solve mode {safe['captcha_mode']}")
+        if not run.captcha_attempts:
+            print("attempts   0  (no provider was called)")
+        else:
+            solved = sum(1 for item in run.captcha_attempts if item.outcome.value == "succeeded")
+            print(
+                f"attempts   {len(run.captcha_attempts)}  "
+                f"{solved} solved  "
+                f"estimated cost ${format(attempts_cost(run.captcha_attempts), 'f')}"
+            )
+            for item in run.captcha_attempts:
+                print(
+                    f"  #{item.attempt} {item.step:<8} {item.provider:<10} "
+                    f"{item.outcome.value:<9} {item.duration_ms} ms"
+                )
     return EXIT_OK
 
 

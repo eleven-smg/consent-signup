@@ -50,6 +50,8 @@ Everything except `drive` is offline. `drive` opens one headed window:
 | `steps [--json] [--require-ready]` | the step map, the selector checklist and how many are verified; `--require-ready` refuses while any is unverified | `0`, or `3` with `E-BROWSER-SELECTOR` |
 | `classify FILE` | name the state of one page signal (`-` reads stdin) | `0` known, `3` take-over or unknown |
 | `captcha FILE [--json]` | fail-safe challenge detection from frames, containers, page text and timeout | `0` clear, `3` challenge-present, `2` bad input |
+| `captcha-mode [--settings FILE] [--set off\|manual\|auto] [--check] [--json]` | show, save or check the persistent CAPTCHA switch; never starts a solver | `0`, or `3` when `--check` refuses |
+| `captcha-extension [PATH] [--json]` | verify every file in the pinned extension against `PINNED.json`; does not load it | `0` verified, `3` `E-CAPTCHA-PIN` |
 | `rehearse FILE [--json]` | walk a scripted page sequence, including a take-over | `0` complete, `3` stopped |
 | `fields FILE [--locale L] [--require a,b] [--json]` | resolve the fields on a page description without reading their labels | `0` resolved, `3` `E-SELECTOR-MOVED` |
 | `drive [--fill ADDRESS] [--submit] [--screenshot FILE] [--egress-config FILE]` | open one headed window and run the email step up to submit; `--submit` needs a consent action | `0` ready, `3` handed over |
@@ -307,21 +309,70 @@ The script format:
 `step` must be one of `email`, `captcha`, `signup`, `verify`, `profile`, `review`, and the order
 may only move forward. `url`, `title` and `text` are optional, but at least one is required.
 
+## CAPTCHA switch and pinning
+
+`consent-browser captcha-mode` reads and writes `data/captcha-settings.json`. It holds the saved
+switch and two finite budgets, never a key or a token:
+
+```console
+$ consent-browser captcha-mode
+captcha.solve  manual
+max_solves     3
+failures       2 consecutive
+settings       data\captcha-settings.json
+provider       not wired; no solving or token injection is available
+```
+
+`--set off|manual|auto` saves the new value (atomic replace, owner-readable) and exits `0`. The value
+survives restarts and runs until it is changed; `captcha-mode --check` proves the prerequisites for
+the saved mode without starting a solver. `auto` with no key at `consent-signup/captcha` exits `3`
+with `E-CAPTCHA-KEY` and does not reset the saved value. A headless start is refused with
+`E-CAPTCHA-HEADLESS`. `off` and `manual` never read the vault or the extension directory and open no
+socket.
+
+`consent-browser captcha-extension` verifies the packaged directory against `PINNED.json`:
+
+```console
+$ consent-browser captcha-extension
+pinned  0.1.0  4 files  extension\captcha
+verification only; the extension was not loaded and no browser was opened
+```
+
+A missing, extra, changed or linked file exits `3` with `E-CAPTCHA-PIN`. The manifest must be MV3,
+match the pinned version, declare a pinned service worker and request no permissions or host
+permissions.
+
+The shipped extension is **detection-only**. It reports visible frame and container semantics; it
+has no provider client, storage, token channel or network call. No solver provider is implemented
+yet, so `captcha-mode --set auto` makes a run ready to attempt solving but cannot yet solve. The
+rest of #33 is the provider interface and the extension-to-tool channel.
+
+`--report` shows the mode and the secret-free attempt records when they exist:
+
+```console
+$ consent-signup --report .runs/demo/checkpoint.json
+...
+solve mode auto
+attempts   1  1 solved  estimated cost $0.0025
+  #1 captcha  example   succeeded 800 ms
+```
+
 ## What it does not do
 
 - The offline commands never open a browser. Only `drive` does, and only the email step.
 - The other five steps have no verified selectors, so they are not driven. That is #14.
 - No landmark rule exists yet: it needs page geometry, which arrives with the later steps.
 - CAPTCHA detection has not been exercised on a real provider challenge yet; only the fixture and
-  semantic DOM-adapter paths are tested. Automatic solving is #33, not part of this command.
+  semantic DOM-adapter paths are tested. The switch, budgets, pinning and refusals are tested
+  offline; a live solver call and token injection remain in #33.
 - No credentials, codes or cookies are read or stored by the detector. The profile directory holds whatever the
   site writes there; it is under `.runs/`, which is never committed.
 
 ## Tests
 
 ```console
-$ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py tests/test_captcha.py -q
-142 passed
+$ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py tests/test_captcha.py tests/test_captcha_solver.py -q
+186 passed, 1 skipped
 ```
 
 The suite covers every state and the ordering that makes a challenge win over a logged-in URL,
@@ -333,3 +384,7 @@ same signup page, stable-over-text precedence, an untested locale, ambiguous pag
 guards and the `fields` CLI exit codes. `tests/test_captcha.py` proves signal order, hidden-element
 handling, timeout confirmation, the unknown-page fixture, restart-safe pause persistence, the
 continue control, report output and the absence of a provider or network path.
+`tests/test_captcha_solver.py` proves the persistent default and round trip, unknown-field refusal,
+the vault and headless refusals, the checksum and manifest pinning, the blocked-socket proof for
+`off`/`manual`, the boundary snapshot, every budget refusal, one redacted event per attempt, the
+checkpoint and report output, and both new CLI commands.

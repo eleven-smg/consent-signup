@@ -111,6 +111,39 @@ state and terminal control surface.
 `off` and `manual` use no key and make no solver network call. `auto` (#33) must use this detector,
 this blocked-step display and this pause record rather than introducing a second contract.
 
+## Implementation status (2026-12-07)
+
+The offline half of `auto` is in place, and it is deliberately not a solver yet.
+
+- **The switch is a file, not a prompt.** `consent_signup.captcha_policy.CaptchaSettings` reads and
+  writes `data/captcha-settings.json` (schema 1, owner-readable, atomic replace). It holds only
+  `solve` (`off` / `manual` / `auto`, default `manual`) and the two budgets. A key is never written
+  there: `auto` reads `consent-signup/captcha` from the OS keyring at the call boundary and keeps it
+  only long enough to prove it exists. An unknown field is rejected, so a hand-edited `token` field
+  cannot ride along.
+- **A mode change waits for a boundary.** `CaptchaRunPolicy.begin_step()` snapshots the saved setting
+  into the run, and the checkpoint now records `captcha_mode`. `update_settings()` queues a change;
+  the next step applies it. Starting or finishing inside a call while the switch changes is refused
+  with `E-CAPTCHA-BUSY`.
+- **All limits are checked before a provider could be reached.** `E-CAPTCHA-MODE` (off/manual or
+  wrong step), `E-CAPTCHA-HEADLESS`, `E-CAPTCHA-BUDGET`, `E-CAPTCHA-FAILED` (consecutive failures or
+  the same challenge twice) and `E-CAPTCHA-BUSY` all pause the run at `captcha` and record nothing
+  the operator did not see.
+- **The artifact is pinned.** `extension/captcha/` is MV3 with no permissions and no host
+  permissions; `PINNED.json` covers every file except itself. `consent-browser captcha-extension`
+  refuses a missing, extra, changed or linked file with `E-CAPTCHA-PIN`, and the manifest check
+  refuses permissions, a non-MV3 manifest or a version mismatch.
+- **Accounting is typed and secret-free.** `SolveAttempt` has no token or key attribute. One
+  `captcha.attempt` event (or none when no event log is supplied) records provider, attempt number,
+  duration, outcome and estimated cost in USD as a decimal string. `--report` prints the saved mode,
+  the attempts, how many succeeded and the summed cost.
+- **What is not wired, on purpose.** This chunk ships no `SolverProvider` implementation, no
+  provider endpoint, no key transport to the extension and no token injection. The MV3 files are
+  detection-only observers; they request no permission and make no network call. `off` and `manual`
+  therefore remain genuinely offline, and a blocked-socket test proves it. The provider interface,
+  the extension-to-tool channel and a live solver call remain the rest of #33; until those land, do
+  not describe this repository as able to solve a challenge.
+
 ## Consequences
 
 - The project can no longer claim "no bypass". It claims **no hidden bypass** — which is a weaker

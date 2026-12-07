@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "consent-signup CAPTCHA observer",
+  "version": "0.1.0",
+  "description": "Reports visible challenge semantics to the local tool. Detection only; no solver or token path.",
+  "permissions": [],
+  "host_permissions": [],
+  "background": {
+    "service_worker": "service-worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": [
+        "content-script.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

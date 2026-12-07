@@ -726,6 +726,17 @@ a live drive needs every selector for its step (the email step has both)
   checkpoint or rate limit exits `3` as `other_block`, not as a CAPTCHA; known clear pages exit
   `0`; bad input exits `2`. `--json` returns the decision. Detection has no key,
   provider client or network call, and nothing inside a challenge is clicked.
+- `consent-browser captcha-mode` shows the saved switch and budgets. `--set off|manual|auto` saves
+  the new mode (default `manual`, persisted in `data/captcha-settings.json`, atomic, no key inside);
+  it stays until changed. `--check` proves the saved mode's prerequisites without starting a solver:
+  `auto` without a key at `consent-signup/captcha` exits `3` with `E-CAPTCHA-KEY` and leaves the
+  saved mode alone, and a headless start is `E-CAPTCHA-HEADLESS`. `off` and `manual` read no key,
+  no extension and open no socket. `--json` returns the same facts, including `provider_wired:
+  false`.
+- `consent-browser captcha-extension` verifies every file in `extension/captcha/` against
+  `PINNED.json` and exits `3` with `E-CAPTCHA-PIN` for a missing, extra, changed or linked file.
+  It does not load the extension or open a browser. The manifest must be MV3, match the pinned
+  version, declare a pinned service worker and request no permissions or host permissions.
 - `consent-browser rehearse docs/tour/page-script.json` walks the six steps, pauses at a
   challenge, resumes when the next observation shows it cleared, and refuses a second challenge
   at the same step instead of retrying through it.
@@ -760,7 +771,15 @@ matches raise `E-SELECTOR-MOVED` instead of picking one. Playwright is imported 
 
 **CAPTCHA live-verification limit:** fixture tests prove the detector and the semantic DOM adapter,
 but no real provider challenge has been available during an authorised run. That live check is
-still needed; automatic solving is separately tracked in #33.
+still needed; the provider interface and token channel are separately tracked in #33.
+
+**CAPTCHA solving status (#33):** the saved switch, budgets, pinning and every refusal are offline
+and tested. The packaged MV3 artifact is a **detection-only observer** with no permissions, provider
+client, storage or network call. No `SolverProvider` is implemented and no token is injected, so a
+run switched to `auto` is correctly refused at the provider boundary rather than pretending to
+solve. `--report` prints the mode and any secret-free attempt records (provider, attempt, duration,
+outcome and estimated cost), and an attempt object with a token field is rejected by the checkpoint
+reader.
 
 - The selector checklist is 15 entries: 2 recorded from X's live entry page on 2026-12-06
   (`email_input`, `email_continue`), 13 still unverified. A selector cannot claim verification
@@ -839,9 +858,11 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 846 collected, 842 pass, 4 platform or gate skips (two POSIX permission-bit checks on Windows,
-  and one browser-only placeholder). No test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 49 source modules.
+- **Tests:** 930 collected, 925 pass, 5 skips (three POSIX permission-bit checks on Windows, one
+  link check this Windows account does not permit, and one live browser test gated by
+  `CONSENT_LIVE_URL` plus `CONSENT_LIVE_ACK`). No other test touches a live page, a real mailbox or a
+  network service.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 53 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -849,7 +870,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-881 passed, 4 skipped
+925 passed, 5 skipped
 
 $ ruff check .
 All checks passed!
@@ -865,9 +886,9 @@ so.
 | --- | --- |
 | The five later browser steps and the step-map window (the email step, take-over and the terminal map work) | #6, #14 |
 | Live egress check on a real run (the three modes, refusals and fixity work) | #25 with #6 |
-| Real provider-challenge detection check and the solving extension (the shared fail-safe detector, pause reason and terminal control work) | #33; live verification follows #5 |
+| Real provider-challenge detection check, a solver provider and token injection (the fail-safe detector, saved switch, budgets, pinning, refusals and terminal control work) | #33; live verification follows #5 |
 | One browser profile per account | #34 |
-| Onboarding step | #40 |
+| Onboarding decline clicks on a real page (the seven decisions, rules, skip and report work offline) | #40 with #6, #14 |
 | Unattended mode | #43 |
 | Per-worker runs, `Stop all`, serialised CAPTCHA (the plan and both bounds work) | #44 with #6, #14 |
 | Live visibility probe and `--health` (the checks, confirmation, score and cache work) | #47 |
