@@ -695,7 +695,44 @@ submitted. No selector was invented to get there.
 
 ---
 
-## 23. Read a visibility check
+## 23. Keep one browser profile per account
+
+A signed-in Chrome profile is built for a few people sharing a laptop, not for a queue of accounts.
+The tool keeps one isolated Playwright context per account instead, and a small registry that names
+the directories.
+
+```console
+$ consent-browser profiles reserve demo-account --proxy proxy-3
+$ consent-browser profiles list
+```
+
+Expected: `reserved demo-account at ...` and then a table with `1 profile(s) of 50`, the account, the
+proxy label and the two timestamps. No browser window opens.
+
+Now make the reset explicit:
+
+```console
+$ consent-browser profiles reset demo-account
+```
+
+Expected: `reset demo-account`. `profiles list` then prints `no profiles yet; the first account
+creates one`. The directory under `.runs/profiles/` is gone, not just forgotten.
+
+Two refusals worth seeing, as tests rather than as a path that depends on this machine:
+
+```console
+$ pytest tests/test_identities.py -q
+```
+
+Expected: `28 passed, 1 skipped` — 25 accounts each get their own directory, a marker written in one
+profile is absent from the next, a profile inside your own Chrome data is refused with
+`E-PROFILE-DIR`, a profile reused under another proxy is refused with `E-PROFILE-ROUTE`, and the cap
+refuses the next one with `E-PROFILE-LIMIT`. The skip is the live two-context cookie test, which needs
+a browser and both live variables.
+
+---
+
+## 24. Read a visibility check
 
 The check is a library today; the driver supplies the observations. Run its tests to see
 the rules in action:
@@ -711,7 +748,7 @@ cache.
 
 ---
 
-## 24. Resolve a warm-up target inside the fence
+## 25. Resolve a warm-up target inside the fence
 
 The session plan is a library today, so its rules are visible in the tests:
 
@@ -727,13 +764,13 @@ never replays an action.
 
 ---
 
-## 25. Run the suite
+## 26. Run the suite
 
 ```console
 $ pytest -q
 ```
 
-Expected: `944 passed, 5 skipped` (949 collected). The skips are live/platform-gated tests that do not run in the default suite.
+Expected: `972 passed, 6 skipped` (978 collected). The skips are live/platform-gated tests that do not run in the default suite.
 
 ```console
 $ ruff check .
@@ -746,10 +783,10 @@ files`. The file count depends on what is in your checkout, so only the three ve
 
 ---
 
-## 26. Clean up
+## 27. Clean up
 
 ```console
-$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); Path('demo-captcha.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
+$ python -c "from pathlib import Path; Path('data/emails.state.json').unlink(missing_ok=True); Path('data/passwords.state.json').unlink(missing_ok=True); Path('data/usernames.state.json').unlink(missing_ok=True); Path('data/egress.state.json').unlink(missing_ok=True); Path('data/identities.state.json').unlink(missing_ok=True); Path('plan.json').unlink(missing_ok=True); Path('brief.md').unlink(missing_ok=True); Path('.runs/stepmap.json').unlink(missing_ok=True); Path('demo-captcha.json').unlink(missing_ok=True); import shutil; shutil.rmtree('.runs/demo', ignore_errors=True); shutil.rmtree('data/research', ignore_errors=True); shutil.rmtree('data/warmup', ignore_errors=True)"
 ```
 
 The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/usernames.txt`, `data/proxies.txt` and
@@ -774,6 +811,7 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a page state named from what the page says, and a take-over that pauses instead of retrying,
 - fields found by attribute in two locales, with an unknown page stopping instead of guessing,
 - a recorder that saves what a page offers without ever saving a value or a query string,
+- one isolated browser profile per account, with a registry that refuses your own browser data,
 - a visibility check that reports signals, confirms before publishing and keeps `unknown`
   distinct,
 - a warm-up session plan whose targets cannot leave the operator's sources, with caps,

@@ -51,12 +51,39 @@ Each worker, once the driver exists, gets its own profile (#34), its own pinned 
 checkpoint and its own log. No shared browser context, no shared cookie jar, and no system-wide
 process kill: `stop()` acts on the process object that was launched.
 
+## Why browser contexts, not Chrome profiles (#34)
+
+A signed-in Chrome profile is built for a handful of people sharing a laptop. It is a single
+directory with its own lock, its own singleton and its own "who is using Chrome" state, and it does
+not scale to a queue of accounts: the picker becomes a list you cannot read, two runs collide on the
+same lock, and the shortcut everybody reaches for is a system-wide browser kill that closes the
+operator's own windows.
+
+So the unit is a Playwright **persistent context**, not a Chrome profile. One call,
+`launch_persistent_context(user_data_dir=...)`, gives that context its own cookies, localStorage,
+cache and service workers; disposing the context and its directory ends the identity. There is no
+picker, no shared lock with the operator's browser, and nothing to close by name.
+
+- The directory is per account: `.runs/profiles/<account_id>`, registered in
+  `data/identities.state.json` with the proxy label it was created under.
+- The proxy is set on the context at creation, so two contexts in one run cannot leak into each
+  other's route; reusing a profile under a different proxy label is refused (`E-PROFILE-ROUTE`).
+- A restart reuses the same directory, because that is what keeps an account signed in; `reset`
+  removes the directory and the entry, and checks that the directory is gone.
+- A profile is refused (`E-PROFILE-DIR`) if it sits inside — or would contain — the operator's own
+  Chrome, Edge, Chromium, Brave or Firefox data, so a reset can never delete real browsing data.
+- A hard cap (`max_profiles`, default 50) refuses the next profile (`E-PROFILE-LIMIT`) instead of
+  filling the disk silently.
+
+The cost is memory: a context is heavier than a tab. That is accepted, capped at one account at a
+time per worker, and measured before a run rather than assumed. See [BROWSER.md](BROWSER.md).
+
 ## Where data lives
 
 | Data | Location |
 | --- | --- |
 | Run checkpoint and redacted events | `.runs/<run_id>/` |
-| Browser profile (cookies, cache, history) | `.runs/<run_id>/profile`, removed on exit |
+| Browser profile (cookies, cache, history) | `.runs/<run_id>/profile`, or `.runs/profiles/<account_id>`, removed on reset |
 | Email and username queues, account record, egress plan | `data/` |
 | Passwords, TOTP secrets, mailbox and CAPTCHA secrets | OS keyring only |
 

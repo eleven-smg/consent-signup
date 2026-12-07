@@ -332,6 +332,17 @@ class PlaywrightDriver:
     def open(self, url: str) -> None:
         self.page.goto(url, wait_until="domcontentloaded", timeout=DEFAULT_TIMEOUT_MS)
 
+    def alive(self) -> bool:
+        """True while the window still has a page.
+
+        The operator closing the window is the normal way a debug open ends, so this returns
+        ``False`` rather than raising when the context is already gone.
+        """
+        try:
+            return bool(self._context.pages)
+        except Exception:  # noqa: BLE001 - a closed context is simply not alive
+            return False
+
     def signal(self) -> PageSignal:
         text = self.page.evaluate("() => (document.body ? document.body.innerText : '')")
         return PageSignal(url=self.page.url, title=self.page.title(), text=str(text)[:4000])

@@ -34,7 +34,7 @@ typing and the operator making every decision.
 - [x] Per-account egress: proxy or VPN, with a health check — #25
 - [x] Proxy allocation across the queue - #32
 - [ ] CAPTCHA solving extension, saved toggle until switched off — #33
-- [ ] One browser identity per account — #34
+- [x] One browser identity per account — #34
 - [x] Email vault: pre-provisioned addresses consumed in order — #26
 - [x] Gmail alias-aware OTP reader on one inbox — #27
 - [ ] Plus-alias / dot-streak generation wired into a run — #28 (generator and vault hand-off landed)

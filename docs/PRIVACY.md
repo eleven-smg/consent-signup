@@ -19,7 +19,8 @@ telemetry, no analytics and no account with this project.
 | Email queue and its history | `data/emails.txt`, `data/emails.state.json` | until the operator deletes them |
 | Password pool and its assignment history | `data/passwords.txt`, `data/passwords.state.json` | until the operator deletes them |
 | Redacted JSONL event log | `.runs/<run_id>/events.jsonl` | until the operator deletes the run |
-| Browser profile: cookies, cache, history, local storage | `.runs/<run_id>/profile` | deleted on reset and on exit, unless `--keep-profile` |
+| Browser profile: cookies, cache, history, local storage | `.runs/<run_id>/profile`, or `.runs/profiles/<account_id>` | deleted on reset and on exit, unless kept |
+| Profile registry: account id, profile directory, proxy label, created/used stamps | `data/identities.state.json` | until the operator deletes it |
 
 Nothing is written outside the working directory except the keyring entry. A run directory is
 created with the owner's permissions and contains no HTML dumps and no screenshots.
@@ -29,10 +30,19 @@ the classified page state and a structural fingerprint. It never reads an input'
 stores page text and cuts the query string off the URL, so a capture cannot carry a typed address,
 a code or a flow token.
 
-The profile is the one place a cookie lives, and it is per run: `.runs/<run_id>/profile` is
-created empty, used by that run only, and removed on reset and on exit. The removal is checked,
-not assumed. `--keep-profile` keeps it for debugging, and then deleting it is the operator's job;
-a kept profile holds live session cookies for every account that run touched.
+The profile is the one place a cookie lives. There is one profile per run and, for the account
+registry, one per account: `.runs/profiles/<account_id>`. Each is created empty, used by that one
+account only, and removed on reset and on exit. The removal is checked, not assumed. `--keep-profile`
+keeps a run profile for debugging, and then deleting it is the operator's job; a kept profile holds
+live session cookies for every account that run touched.
+
+A profile directory is disposable by design. It holds cookies, localStorage, cache, service workers
+and whatever files the site writes there — nothing the tool itself needs to keep, because a loss is
+recovered by signing in again. The registry that names those directories holds only the account id,
+the path, the proxy label and two timestamps: no password, no address, no cookie. Deleting a profile
+with `consent-browser profiles reset <account_id>` removes the directory and its registry entry, or
+`--all` removes every one. The tool never reads, writes or deletes anything under your own Chrome,
+Edge or Firefox data directory, and it never closes a browser it did not start.
 
 `data/accounts.jsonl` is personal data: it names accounts and the addresses they used. It is
 append-only, owner-only, and never contains a password or a TOTP secret — only a keyring reference

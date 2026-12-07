@@ -1514,14 +1514,14 @@ run, disposed of afterwards.
 
 ## Acceptance criteria
 
-- [ ] 25 sequential accounts each get a distinct profile directory (test)
+- [x] 25 sequential accounts each get a distinct profile directory (test)
 - [ ] Cookies set in account A are invisible to account B (test)
-- [ ] No path under the real Chrome/Edge user-data directory is written (test asserts on the resolved paths)
-- [ ] No `taskkill`/`pkill`/`killall` anywhere in the tree (grep test)
-- [ ] `max_profiles` refuses cleanly with a clear code
-- [ ] Reset removes the profile directories and the registry entries (test)
-- [ ] `docs/PRIVACY.md` lists what a profile directory contains and that it is disposable
-- [ ] `docs/ARCHITECTURE.md` (or `SPEC.md`) explains why contexts, not Chrome profiles
+- [x] No path under the real Chrome/Edge user-data directory is written (test asserts on the resolved paths)
+- [x] No `taskkill`/`pkill`/`killall` anywhere in the tree (grep test)
+- [x] `max_profiles` refuses cleanly with a clear code
+- [x] Reset removes the profile directories and the registry entries (test)
+- [x] `docs/PRIVACY.md` lists what a profile directory contains and that it is disposable
+- [x] `docs/ARCHITECTURE.md` (or `SPEC.md`) explains why contexts, not Chrome profiles
 
 ## Hints
 
@@ -1530,6 +1530,56 @@ the price of isolation; cap concurrency at one account at a time (SAFETY) and it
 
 `launch_persistent_context` writes a `SingletonLock` on some platforms. Removing a profile while a
 context still holds it will fail on Windows — close first, then delete.
+
+## Landed (2026-12-07)
+
+`consent_signup.identities` owns the bookkeeping: a registry at `data/identities.state.json`
+(account id -> profile directory, proxy label, created_at, last_used) and one directory per account
+under `.runs/profiles/<account_id>`. The isolation is a Playwright persistent context, not a Chrome
+profile, so there is no picker, no shared singleton lock and nothing to close by name.
+
+`consent-browser profiles` is the control surface:
+
+```console
+$ consent-browser profiles reserve alice --proxy proxy-3
+$ consent-browser profiles list
+$ consent-browser profiles reset alice
+$ consent-browser profiles open alice      # visible inspection, no run starts
+```
+
+Refusals, each with its own code:
+
+- `E-PROFILE-DIR` - the profile sits inside, or would contain, the real Chrome / Edge / Chromium /
+  Brave / Firefox data, in either direction, so a reset can never delete real browsing data;
+- `E-PROFILE-ROUTE` - a profile created under one proxy label is reused under another, because the
+  route is bound when the context is created;
+- `E-PROFILE-LIMIT` - `max_profiles` (default 50) is reached, so the 51st is refused rather than
+  filling the disk;
+- `E-PROFILE-UNKNOWN` - no profile is registered for that account;
+- `E-PROFILE-STATE` - the registry is not JSON, has another schema, or carries an unknown field.
+
+Reset removes the directory first and the registry entry second, so a failed removal leaves the
+registry honest and the next reset retries.
+
+## Evidence
+
+- 28 tests in `tests/test_identities.py`. 25 sequential accounts each receive a distinct directory; a
+  `Cookies` file written into one profile is absent from the next; reset removes the directory and
+  the entry; the cap refuses the next account and creates nothing; both directions of the browser-data
+  check are refused. The kill-by-name grep test in `tests/test_session.py` still scans every source
+  file, and the new module passes it.
+- `python -m pytest` 972 passed, 6 skipped; `ruff check`, `ruff format --check` and `mypy --strict`
+  clean on 55 modules.
+- Docs: `docs/PRIVACY.md` (what a profile holds and that it is disposable), `docs/ARCHITECTURE.md`
+  ("Why browser contexts, not Chrome profiles"), `docs/BROWSER.md`, the feature guide and the tour.
+
+## Still open
+
+- The real cookie proof (`tests/test_identities.py::test_two_persistent_contexts_do_not_share_cookies`)
+  is written but marked `live`, so it needs a browser plus `CONSENT_LIVE_URL` and
+  `CONSENT_LIVE_ACK=i-am-watching`. It is a skip in CI. The directory-level proof runs today.
+- The run layer does not call `reserve` yet; wiring one context per worker belongs with the parallel
+  worker switch (#44).
 
 ## #37 — Account record: one durable row per account, with credentials referenced not embedded
 
