@@ -1414,6 +1414,10 @@ Every refusal pauses at `captcha`; a mode change waits for the next boundary.
 missing, extra, changed or linked file, a non-MV3 manifest, a version mismatch or any permission
 with `E-CAPTCHA-PIN`. `off` and `manual` read no key, no extension and open no socket (blocked-socket
 test).
+`consent-browser drive` reads the saved switch before opening a window: `manual` and `off` read no
+key and no extension, while `auto` proves the vault key and the pinned directory first. A missing
+key exits `3` with `E-CAPTCHA-KEY` before a browser, profile or run directory exists, and a
+`--submit` run records the mode it started under (2 tests).
 
 The checkpoint records `captcha_mode` and typed `SolveAttempt` records: provider, step, challenge
 reference (SHA-256 of public frame facts), attempt number, duration, outcome and estimated cost.
@@ -1424,7 +1428,6 @@ Honest remaining work, which keeps this issue open:
 
 - no `SolverProvider` implementation (`create_task`, `poll`, `balance`) and no provider endpoint;
 - the extension does not request or inject a token and has no channel to the tool;
-- `drive` does not yet load the saved settings or call `require_auto_ready` before launch;
 - no live provider challenge or live solve has been verified.
 
 Detection-only observation is not a solver. Do not describe this build as able to solve a CAPTCHA

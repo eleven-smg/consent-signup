@@ -22,6 +22,11 @@ versions follow [SemVer](https://semver.org/).
   no key, the extension or a socket. No provider client or token channel is implemented yet; a
   run switched to `auto` can prove it is allowed to start but cannot solve, and the docs say so.
   45 new tests.
+- **`drive` obeys the saved CAPTCHA switch (#33).** `consent-browser drive` loads
+  `--captcha-settings` before opening a window. `manual` and `off` read no key and no extension;
+  `auto` proves the vault key and the pinned directory first, so a missing key exits `3` with
+  `E-CAPTCHA-KEY` with no browser, profile or run directory created. A `--submit` run records the
+  mode it started under. 2 new tests.
 - **Fail-safe CAPTCHA detection and a restart-safe blocked-step control (#5).**
   `consent_signup.browser.captcha` checks visible challenge frames, visible containers and page
   indicators before treating a bounded timeout as a possible challenge. An unrecognised page is

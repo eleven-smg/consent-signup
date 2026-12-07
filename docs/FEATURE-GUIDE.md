@@ -743,6 +743,8 @@ a live drive needs every selector for its step (the email step has both)
 - `consent-browser fields page.json --require email,password` resolves the fields on a page
   description without reading their labels, and stops with `E-SELECTOR-MOVED` when it cannot.
 - `consent-browser drive --fill ADDRESS` opens one headed Chrome window and runs the email step.
+  It reads the saved CAPTCHA switch first: `manual`/`off` need no key or extension, and `auto`
+  refuses with `E-CAPTCHA-KEY` or `E-CAPTCHA-PIN` before a window, profile or run directory exists.
   It exits `0` only when the field was filled and Continue reached `enabled`; a challenge, an
   unknown page or a control that never enables exits `3` with the operator told to review the page.
   A field wait that expires is a possible challenge requiring visual confirmation, not a clear
@@ -774,12 +776,13 @@ but no real provider challenge has been available during an authorised run. That
 still needed; the provider interface and token channel are separately tracked in #33.
 
 **CAPTCHA solving status (#33):** the saved switch, budgets, pinning and every refusal are offline
-and tested. The packaged MV3 artifact is a **detection-only observer** with no permissions, provider
-client, storage or network call. No `SolverProvider` is implemented and no token is injected, so a
-run switched to `auto` is correctly refused at the provider boundary rather than pretending to
-solve. `--report` prints the mode and any secret-free attempt records (provider, attempt, duration,
-outcome and estimated cost), and an attempt object with a token field is rejected by the checkpoint
-reader.
+and tested. `consent-browser drive` reads the saved switch before opening a window and refuses
+`auto` without a key or a pinned extension; `manual` and `off` read neither. The packaged MV3
+artifact is a **detection-only observer** with no permissions, provider client, storage or network
+call. No `SolverProvider` is implemented and no token is injected, so a run switched to `auto` is
+correctly refused at the provider boundary rather than pretending to solve. `--report` prints the
+mode and any secret-free attempt records (provider, attempt, duration, outcome and estimated cost),
+and an attempt object with a token field is rejected by the checkpoint reader.
 
 - The selector checklist is 15 entries: 2 recorded from X's live entry page on 2026-12-06
   (`email_input`, `email_continue`), 13 still unverified. A selector cannot claim verification
@@ -858,7 +861,7 @@ fake form. See `docs/VAULTS.md`.
 
 ## Repository plumbing
 
-- **Tests:** 930 collected, 925 pass, 5 skips (three POSIX permission-bit checks on Windows, one
+- **Tests:** 932 collected, 927 pass, 5 skips (three POSIX permission-bit checks on Windows, one
   link check this Windows account does not permit, and one live browser test gated by
   `CONSENT_LIVE_URL` plus `CONSENT_LIVE_ACK`). No other test touches a live page, a real mailbox or a
   network service.
@@ -870,7 +873,7 @@ fake form. See `docs/VAULTS.md`.
 
 ```console
 $ pytest -q
-925 passed, 5 skipped
+927 passed, 5 skipped
 
 $ ruff check .
 All checks passed!
