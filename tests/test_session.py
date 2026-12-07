@@ -224,6 +224,18 @@ def _alive(pid: int) -> bool:
             return kernel32.WaitForSingleObject(handle, 0) == 0x102  # WAIT_TIMEOUT
         finally:
             kernel32.CloseHandle(handle)
+    # A killed child can stay behind as a zombie until something reaps it (a container's PID 1
+    # often does not). A zombie is dead, not an orphan browser still running.
+    stat = Path(f"/proc/{pid}/stat")
+    try:
+        content = stat.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        content = ""
+    if content:
+        # The state letter follows the closing paren, because the command name may hold spaces.
+        state = content.rsplit(")", 1)[-1].strip()[:1]
+        if state in {"Z", "X", "x"}:
+            return False
     try:
         os.kill(pid, 0)
     except OSError:  # pragma: no cover - the POSIX half, exercised in CI

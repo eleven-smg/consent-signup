@@ -150,7 +150,13 @@ def _kill_on_close_job(pid: int) -> object | None:
             ("PeakJobMemoryUsed", ctypes.c_size_t),
         ]
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    # Only reached when os.name == "nt"; the ignore is for the POSIX type checkers, not the runtime.
+    # Only reached when os.name == "nt". ``getattr`` keeps POSIX type checkers honest: WinDLL simply
+    # does not exist in their ctypes stubs.
+    loader = getattr(ctypes, "WinDLL", None)
+    if loader is None:  # pragma: no cover - a POSIX caller cannot reach this through spawn
+        return None
+    kernel32 = loader("kernel32", use_last_error=True)
     kernel32.CreateJobObjectW.restype = wintypes.HANDLE
     kernel32.CreateJobObjectW.argtypes = [wintypes.LPVOID, wintypes.LPCWSTR]
     kernel32.OpenProcess.restype = wintypes.HANDLE
