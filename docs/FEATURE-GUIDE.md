@@ -856,8 +856,18 @@ nothing was started
 `E-CONCURRENCY-PROXIES` carries both counts; `E-CONCURRENCY-MEMORY` carries the estimate,
 the free memory, the reserve and the largest count that fits. `--allow-memory-risk`
 removes the reserve only after the word `risk` is typed, and still refuses above the
-memory that is free. See `docs/CONCURRENCY.md`. The per-worker run, shared-vault safety,
-`Stop all` and serialised CAPTCHA wait on the driver (#6, #14).
+memory that is free. See `docs/CONCURRENCY.md`.
+
+`consent_signup.workers.Pool` is the half that runs the decision: one `Slot` per worker (its own
+profile through the identity registry, its own checkpoint, its own proxy label), at most
+`plan.workers` jobs at a time, and a summary grouped by worker. `stop_all()` stops intake and lets a
+running step finish, so its checkpoint stays loadable; one worker failing leaves the others running;
+`with pool.solve():` is a global CAPTCHA gate (`peak` is 1 by construction); and
+`pool.reserve_address(vault)` / `pool.next_username(vault)` hold one pool-wide lock, so two workers
+never take the same address or name. `E-WORKER-FAILED` names a worker that raised without a code of
+its own, and `E-WORKER-EXHAUSTED` names a vault that ran dry. What is still missing is the worker
+that drives the browser through the six steps (#6, #14); the pool and its guarantees are built and
+tested.
 
 ## A registered address costs one address, not one run
 
@@ -898,11 +908,11 @@ becomes part of an image.
 
 ## Repository plumbing
 
-- **Tests:** 978 collected, 972 pass, 6 skips (three POSIX permission-bit checks on Windows, one
+- **Tests:** 996 collected, 990 pass, 6 skips (three POSIX permission-bit checks on Windows, one
   link check this Windows account does not permit, one live browser test gated by
   `CONSENT_LIVE_URL` plus `CONSENT_LIVE_ACK`, and one live two-context cookie test). No other test
   touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 55 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 56 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -910,7 +920,7 @@ becomes part of an image.
 
 ```console
 $ pytest -q
-972 passed, 6 skipped
+990 passed, 6 skipped
 
 $ ruff check .
 All checks passed!

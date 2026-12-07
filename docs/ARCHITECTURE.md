@@ -51,6 +51,11 @@ Each worker, once the driver exists, gets its own profile (#34), its own pinned 
 checkpoint and its own log. No shared browser context, no shared cookie jar, and no system-wide
 process kill: `stop()` acts on the process object that was launched.
 
+`consent_signup.workers` is that sentence as code: one `Slot` per worker (profile, checkpoint, proxy),
+a pool that runs at most `plan.workers` jobs, `stop_all()` that stops intake and lets the running step
+finish, one failure that does not stop the others, one global CAPTCHA gate and one in-process lock in
+front of vault reservations. See [CONCURRENCY.md](CONCURRENCY.md).
+
 ## Why browser contexts, not Chrome profiles (#34)
 
 A signed-in Chrome profile is built for a handful of people sharing a laptop. It is a single

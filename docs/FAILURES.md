@@ -33,6 +33,8 @@ A message never contains an address, a code, a password or a token.
 | `E-PROFILE-UNKNOWN` | no profile is registered for that account | There is no browser profile for that account yet. | `failed` | never automatically | Create the account's profile first, or pick an account id that exists. |
 | `E-PROFILE-STATE` | the identity registry file is unreadable or from another version | The profile registry is not in a shape this version understands. | `failed` | never automatically | Restore the registry from a backup, or delete it and let the profiles be re-created. |
 | `E-PROFILE-ROUTE` | a profile was created with one proxy label and is being reused with another | That profile belongs to a different network route. | `failed` | never automatically | Reuse the proxy the profile was created with, or reset the profile and create it again under the new one. |
+| `E-WORKER-FAILED` | one worker raised an error that carried no code of its own | One worker stopped with an error. | `failed` | in the next run, from its checkpoint | Read that worker's log and checkpoint; the other workers kept going and are not rolled back. |
+| `E-WORKER-EXHAUSTED` | no address or username was left for a worker to take | A worker had nothing to assign. | `paused` | after the vault is refilled | Add addresses or usernames to the vault, then resume that worker from its checkpoint. |
 | `E-ONBOARD-UNKNOWN` | the onboarding page asked something the tool does not know | The page is asking something this tool does not recognise. | `paused` | after the operator decides | Look at the window, then record what to do with `remember`. |
 | `E-MAILBOX-AUTH` | the mailbox rejected the sign-in | The mailbox refused the sign-in. | `paused` | after the operator fixes the mailbox | Use an app password for the mailbox, then resume. |
 | `E-MAILBOX-DOWN` | the mailbox could not be reached | The mailbox could not be reached. | `paused` | after the network or the host is fixed | Check the network and the mailbox host, then resume. |
@@ -79,6 +81,8 @@ A message never contains an address, a code, a password or a token.
 | `E-PROFILE-UNKNOWN` | the account id and the code |
 | `E-PROFILE-STATE` | the registry path, the offending field and the code; never a profile path |
 | `E-PROFILE-ROUTE` | the account id, both proxy labels and the code; never a profile path |
+| `E-WORKER-FAILED` | the worker label, the exception type and its message; never a value typed into the page |
+| `E-WORKER-EXHAUSTED` | the worker label, which vault ran out and the code |
 | `E-ONBOARD-UNKNOWN` | the platform, the locale and a short prompt label; never a typed value |
 | `E-MAILBOX-AUTH` | the step, the code and the mailbox host; never the address or the password |
 | `E-MAILBOX-DOWN` | the step, the code and the mailbox host; never the address or the password |
