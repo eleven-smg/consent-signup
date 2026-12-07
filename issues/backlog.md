@@ -2053,10 +2053,10 @@ machine, and both are measured rather than guessed.
 - [x] A memory estimate below the requirement refuses and names the largest safe count (test)
 - [x] `--allow-memory-risk` requires confirmation and still refuses above available RAM (test)
 - [ ] Two workers with two proxies create two accounts concurrently (test with a fake browser)
-- [ ] Two workers never reserve the same address or username (test with a shared vault)
-- [ ] Stop all leaves every checkpoint resumable (test)
-- [ ] Only one solver call is in flight at a time (test)
-- [ ] Memory and profile caps (#34) apply per worker, not per run
+- [x] Two workers never reserve the same address or username (test with a shared vault)
+- [x] Stop all leaves every checkpoint resumable (test)
+- [x] Only one solver call is in flight at a time (test)
+- [x] Memory and profile caps (#34) apply per worker, not per run
 - [x] `docs/SAFETY.md` and `docs/ARCHITECTURE.md` say the bound is egress and RAM, not a fixed
       number
 
@@ -2068,6 +2068,55 @@ shows its arithmetic instead of enforcing an arbitrary four.
 Parallelism still multiplies a bug: a mistake in a sequential run costs one account, and the same
 mistake across ten costs ten. The switch stays off by default for that reason, not because the
 number is small.
+
+## Run-layer half landed (2026-12-07)
+
+`consent_signup.workers` is the pool that executes a `WorkerPlan`. It is deliberately small, because
+parallelism multiplies a bug.
+
+```python
+from consent_signup.concurrency import Concurrency, plan
+from consent_signup.workers import Pool, render_reports
+
+chosen = plan(Concurrency(enabled=True, workers=3), proxies=3, available_mb=32768)
+pool = Pool(chosen, root=Path(".runs/pool"), proxies=("proxy-1", "proxy-2", "proxy-3"))
+print(render_reports(pool.run(run_one_account)))
+```
+
+- **Slots.** One `Slot` per worker: its own profile (reserved through `IdentityRegistry`, so the
+  `max_profiles` cap applies per worker), its own checkpoint path and its own proxy label.
+- **Switch honoured.** Concurrency off is one job on the calling thread: no extra thread, no extra
+  context, nothing to stop.
+- **`stop_all()`.** Sets an event. Queued jobs are reported `skipped`; a job already running finishes
+  the step it is on, which is exactly what leaves its checkpoint loadable. Nothing is killed by name.
+- **One failure, one report.** A worker that raises carries its own code (or `E-WORKER-FAILED`) and
+  does not stop the others.
+- **One solve at a time.** `with pool.solve():` wraps a global lock; `pool.gate.peak` is 1.
+- **One reservation at a time.** `pool.reserve_address(vault)` and `pool.next_username(vault)` hold a
+  pool-wide lock across each read-check-write, because the vault's own lock refuses rather than waits
+  (right for a UI, wrong for a busy pool). Two workers in one run cannot take the same entry; another
+  process still gets the honest `VaultBusy`.
+- **Codes.** `E-WORKER-FAILED` and `E-WORKER-EXHAUSTED`, both in `docs/FAILURES.md`.
+
+## Evidence
+
+- 18 tests in `tests/test_workers.py`: switch off on the calling thread, ten distinct slots, one
+  failure among three, a stop before the run skipping every worker, a running job allowed to finish,
+  every checkpoint loadable after a stop, two workers never taking the same address or username, an
+  exhausted vault naming its code, the gate's peak of 1 across four workers and two raw threads, the
+  profile cap per worker, and the summary renderer.
+- Full suite: 990 passed, 6 skipped. `ruff`, `ruff format --check` and `mypy --strict` clean on 56
+  modules.
+- Docs: `docs/CONCURRENCY.md` (the pool and what is not built), `docs/ARCHITECTURE.md`,
+  `docs/FEATURE-GUIDE.md`, tour section 20 and `CHANGELOG.md`.
+
+## Still open
+
+- **Two workers with two proxies creating two accounts at once** against a fake browser. The pool runs
+  two jobs concurrently on two slots with two proxy labels, but the job that drives the six steps does
+  not exist yet; that is #6/#14. The row stays unticked rather than being ticked by a stand-in.
+- The step map grouped per worker, each with its own take-over, which belongs with the visible window
+  in #6.
 
 ## #45 — Failure diagnostics: screenshot, DOM snapshot and a redacted log bundle
 

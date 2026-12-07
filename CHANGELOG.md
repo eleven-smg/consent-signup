@@ -7,6 +7,17 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **The bounded worker pool (#44, run-layer half).** `consent_signup.workers` turns a `WorkerPlan`
+  into workers: one `Slot` per worker with its own profile (through the identity registry), its own
+  checkpoint and its own proxy label, at most `plan.workers` jobs at a time, and a summary grouped by
+  worker. `stop_all()` stops intake and lets a running step finish, so its checkpoint stays loadable;
+  one worker failing does not stop the others; `with pool.solve():` is a global CAPTCHA gate whose
+  peak is 1 by construction; and `reserve_address`/`next_username` hold one pool-wide lock, because
+  the vault's own lock refuses rather than waits. Two new codes: `E-WORKER-FAILED` and
+  `E-WORKER-EXHAUSTED`. 18 new tests, all offline: concurrency off runs on the calling thread, ten
+  slots are distinct, a stop skips queued jobs and does not interrupt a running one, two workers
+  never take the same address or name, and only one solve is ever in flight.
+
 - **One isolated browser profile per account (#34).** `consent_signup.identities` keeps a registry
   at `data/identities.state.json` mapping an account id to `.runs/profiles/<account_id>`, the proxy
   label it was created under and two timestamps — no password, no address, no cookie. The isolation

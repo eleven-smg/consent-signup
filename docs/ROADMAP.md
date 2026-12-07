@@ -72,7 +72,7 @@ Goal: the project is safe to accept pull requests into.
 - [x] Dev container — #22
 - [x] Optional TOTP enrolment, skippable — #41
 - [ ] Unattended headed mode with a live view — #43
-- [ ] Parallel workers, off by default, bounded by proxies and RAM — #44
+- [ ] Parallel workers, off by default, bounded by proxies and RAM — #44 (the switch, the bounds, the pool, per-worker profiles, `Stop all` and one solver at a time landed; the worker that drives the browser waits on #6/#14)
 - [x] Failure diagnostics bundle — #45
 - [x] Telegram or Discord notifications — #46
 - [x] Account visibility check: search, suggestion, ghost and deboosting — #47

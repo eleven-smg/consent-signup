@@ -159,8 +159,12 @@ transitions: idle -> running
 - `consent_signup.concurrency` — parallel workers off by default, bounded by live proxies and
   by measured free memory instead of a fixed cap, with the arithmetic printed before
   anything starts ([docs/CONCURRENCY.md](docs/CONCURRENCY.md)).
+- `consent_signup.workers` — the pool that runs that decision: one slot per worker with its own
+  profile, checkpoint and proxy label, `stop_all()` that stops intake and lets the running step
+  finish, one failing worker that leaves the others alone, one global CAPTCHA gate and one lock in
+  front of vault reservations ([docs/CONCURRENCY.md](docs/CONCURRENCY.md)).
 
-885 tests collected (881 passed, 4 live-gated skips), no network or browser in the default suite: `pytest -q`.
+996 tests collected (990 passed, 6 live-gated skips), no network or browser in the default suite: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

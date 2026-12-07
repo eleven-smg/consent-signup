@@ -631,6 +631,19 @@ workers than proxies and the refusal names both numbers; ask for a count that wo
 names the largest count that fits. `--allow-memory-risk` drops the reserve only after the word
 `risk` is typed, and still refuses above free RAM.
 
+The arithmetic is the first half. The pool that runs that decision is the second, and its guarantees
+are tests rather than claims:
+
+```console
+$ pytest tests/test_workers.py -q
+```
+
+Expected: `18 passed`. One job runs on the calling thread when the switch is off; ten workers get ten
+distinct profiles, checkpoints and proxies; one worker failing leaves the other two ok; `stop_all()`
+skips what has not started and lets a running step finish, so every checkpoint still loads; two
+workers never take the same address or username from a shared vault; and the CAPTCHA gate's peak is
+`1` across four workers.
+
 ---
 
 ## 21. Resolve a field without reading its label
@@ -770,7 +783,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `972 passed, 6 skipped` (978 collected). The skips are live/platform-gated tests that do not run in the default suite.
+Expected: `990 passed, 6 skipped` (996 collected). The skips are live/platform-gated tests that do not run in the default suite.
 
 ```console
 $ ruff check .
@@ -808,6 +821,8 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - a redacted run export that re-scans itself,
 - a warm-up budget that cannot exceed its ceilings,
 - a warm-up runner core that resumes without repeating a slot and refuses to overspend,
+- a worker pool that honours the switch, the proxy and memory bounds, per-worker profiles,
+  `Stop all` and one CAPTCHA solve at a time,
 - a page state named from what the page says, and a take-over that pauses instead of retrying,
 - fields found by attribute in two locales, with an unknown page stopping instead of guessing,
 - a recorder that saves what a page offers without ever saving a value or a query string,

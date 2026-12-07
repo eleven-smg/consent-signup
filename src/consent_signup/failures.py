@@ -285,6 +285,33 @@ FAILURES: tuple[Failure, ...] = (
         log="the account id, both proxy labels and the code; never a profile path",
     ),
     Failure(
+        code="E-WORKER-FAILED",
+        meaning="one worker raised an error that carried no code of its own",
+        message="One worker stopped with an error.",
+        state=RunState.FAILED,
+        retry="in the next run, from its checkpoint",
+        recovery=(
+            "Read that worker's log and checkpoint; the other workers kept going and are not "
+            "rolled "
+            "back."
+        ),
+        log=(
+            "the worker label, the exception type and its message; never a value typed into the "
+            "page"
+        ),
+    ),
+    Failure(
+        code="E-WORKER-EXHAUSTED",
+        meaning="no address or username was left for a worker to take",
+        message="A worker had nothing to assign.",
+        state=RunState.PAUSED,
+        retry="after the vault is refilled",
+        recovery=(
+            "Add addresses or usernames to the vault, then resume that worker from its checkpoint."
+        ),
+        log="the worker label, which vault ran out and the code",
+    ),
+    Failure(
         code="E-ONBOARD-UNKNOWN",
         meaning="the onboarding page asked something the tool does not know",
         message="The page is asking something this tool does not recognise.",
