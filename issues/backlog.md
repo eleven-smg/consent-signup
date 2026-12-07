@@ -536,15 +536,41 @@ Policies change. Date every quote, and note the review cadence — quarterly is 
 
 ## Acceptance criteria
 
-- [ ] Steps can be exercised end to end against `FakePage` with no browser installed
-- [ ] A bounded-wait test asserts the timeout without sleeping
-- [ ] `pytest -m live` is the only way to reach a real page
-- [ ] Every fixture is smaller than 200 KB and contains no personal data
-- [ ] A fixture-review note in `tests/fixtures/README.md` explains how to sanitise one
+- [x] Steps can be exercised end to end against `FakePage` with no browser installed
+- [x] A bounded-wait test asserts the timeout without sleeping
+- [x] `pytest -m live` is the only way to reach a real page
+- [x] Every fixture is smaller than 200 KB and contains no personal data
+- [x] A fixture-review note in `tests/fixtures/README.md` explains how to sanitise one
 
 ## Hints
 
 Trim with the browser devtools "copy outerHTML" on the container element, then delete attributes that identify a session. Check with `grep -i token tests/fixtures` before committing.
+
+## All five acceptance rows met (2026-12-07)
+
+| Row | Where it is proven |
+| --- | --- |
+| Steps end to end against `FakePage`, no browser | `tests/test_fixtures.py::test_the_email_step_runs_end_to_end_with_no_browser` and the submit/consent variant |
+| A bounded wait without sleeping | `tests/test_driver.py::test_the_timeout_is_asserted_without_sleeping`: the 15 s wait is answered at once by the fake and the test fails if the call really took 5 s |
+| `pytest -m live` is the only way to a real page | `addopts = -m "not live"` deselects the live tests; `tests/test_live_gate.py` collects the suite in a subprocess and asserts 2 deselected by default, exactly those 2 with `-m live`, and no offline test swept in |
+| Fixtures under 200 KB, no personal data | `tests/test_fixtures.py::test_every_fixture_is_small_and_carries_no_session_data` |
+| A sanitising recipe | `tests/fixtures/README.md`, now also naming `-m live` |
+
+The two live tests (`test_the_live_page_is_reachable_only_behind_the_gate`,
+`test_two_persistent_contexts_do_not_share_cookies`) still need `CONSENT_LIVE_URL` and
+`CONSENT_LIVE_ACK=i-am-watching`; selecting them is not enough to run one.
+
+Suite line is now `1025 passed, 4 skipped, 2 deselected` (1031 tests in the tree). `ruff`,
+`ruff format --check` and `mypy --strict` are clean on 57 modules.
+
+## Still open
+
+Task item 1 asks for **one real, hand-trimmed page per step**. Only the entry page has been captured
+(`signup-x-entry.json`, attributes only); the CAPTCHA fixtures are hand-written detector inputs, not
+claims about live provider markup. The other steps need the operator-authorized live signup, so this
+issue stays open for that and is tracked with #14. The acceptance criteria above are met; the
+fixture *inventory* is not complete, and `tests/fixtures/README.md` says so in its "Still missing"
+section.
 
 ## #13 — CI pipeline: lint, types, tests, secret scan, dependency audit
 

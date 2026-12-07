@@ -815,7 +815,20 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `1021 passed, 6 skipped` (1027 collected). The skips are live/platform-gated tests that do not run in the default suite.
+Expected: `1025 passed, 4 skipped, 2 deselected` (1029 collected; the 2 live tests are
+deselected on purpose). The four skips are platform-gated (POSIX permission bits and a link check
+this Windows account cannot do). The two live tests are not collected at all by a plain `pytest`.
+
+To see that gate working, rather than trusting it:
+
+```console
+$ pytest --collect-only
+$ pytest --collect-only -m live
+```
+
+Expected: `2 deselected` in the first, and exactly the two live tests in the second. Selecting them
+is still not enough to run one: `CONSENT_LIVE_URL` and `CONSENT_LIVE_ACK=i-am-watching` are both
+required, because a browser should never open by accident.
 
 ```console
 $ ruff check .

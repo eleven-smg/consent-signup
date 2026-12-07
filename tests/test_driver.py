@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -171,6 +172,23 @@ def test_a_missing_field_fails_safe_as_a_timeout_challenge() -> None:
     assert result.control == ControlState.ABSENT.value
     assert "confirm by eye" in result.reason
     assert driver.filled == []
+
+
+def test_the_timeout_is_asserted_without_sleeping() -> None:
+    """#12: a bounded-wait test must not actually wait, or the suite would be minutes long.
+
+    The driver asks for the default 15-second wait; the fake answers at once, so the timeout
+    decision is exercised in milliseconds.
+    """
+    driver = FakeDriver(before=entry(), field=False)
+    started = time.monotonic()
+
+    result = run_email_step(driver, address="person@example.test", timeout_ms=15_000)
+
+    elapsed = time.monotonic() - started
+    assert result.page == "challenge"
+    assert driver.waited, "the bounded wait was never asked for"
+    assert elapsed < 5, f"the timeout test really waited {elapsed:.1f}s"
 
 
 def test_a_disabled_control_is_a_waiting_result() -> None:

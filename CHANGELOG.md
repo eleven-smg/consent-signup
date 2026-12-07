@@ -7,6 +7,15 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **The live-test gate is now a real gate (#12).** `addopts` carries `-m "not live"`, so a plain
+  `pytest` no longer collects a test that can open a browser: the two live tests are **deselected**,
+  not merely skipped. `pytest -m live` is the only way to select them, and both `CONSENT_LIVE_URL`
+  and `CONSENT_LIVE_ACK=i-am-watching` are still required. `tests/test_live_gate.py` proves it by
+  collecting the suite in a subprocess (2 deselected by default, exactly those 2 with `-m live`, no
+  offline test swept in). Also added `test_the_timeout_is_asserted_without_sleeping`: the driver is
+  asked for its 15-second bounded wait, the fake answers at once, and the test fails if the call
+  really took five seconds.
+
 - **Contained browser processes (#16, final row).** A browser no longer outlives the run that started
   it. On Windows `session.spawn` puts the child in a job object with
   `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and never closes the handle, so Windows closes it when the tool

@@ -936,10 +936,12 @@ becomes part of an image.
 
 ## Repository plumbing
 
-- **Tests:** 1027 collected, 1021 pass, 6 skips (three POSIX permission-bit checks on Windows, one
-  link check this Windows account does not permit, one live browser test gated by
-  `CONSENT_LIVE_URL` plus `CONSENT_LIVE_ACK`, and one live two-context cookie test). No other test
-  touches a live page, a real mailbox or a network service.
+- **Tests:** 1031 collected, 1025 pass, 4 skips, 2 live tests **deselected**. The skips are three
+  POSIX permission-bit checks on Windows and one link check this Windows account does not permit.
+  The two live tests (a real page, and two contexts not sharing cookies) are deselected by
+  `addopts = -m "not live"` and run only under `pytest -m live` with `CONSENT_LIVE_URL` plus
+  `CONSENT_LIVE_ACK=i-am-watching`; `tests/test_live_gate.py` proves the selection in a subprocess.
+  No other test touches a live page, a real mailbox or a network service.
 - **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 57 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
@@ -948,7 +950,7 @@ becomes part of an image.
 
 ```console
 $ pytest -q
-1021 passed, 6 skipped
+1025 passed, 4 skipped, 2 deselected
 
 $ ruff check .
 All checks passed!
@@ -965,10 +967,9 @@ so.
 | The five later browser steps and the step-map window (the email step, take-over and the terminal map work) | #6, #14 |
 | Live egress check on a real run (the three modes, refusals and fixity work) | #25 with #6 |
 | Real provider-challenge detection check, a solver provider and token injection (the fail-safe detector, saved switch, budgets, pinning, refusals and terminal control work) | #33; live verification follows #5 |
-| One browser profile per account | #34 |
 | Onboarding decline clicks on a real page (the seven decisions, rules, skip and report work offline) | #40 with #6, #14 |
 | Unattended mode: live view, Restore window and `--unattended` (the headless refusal and the pause matrix work) | #43 with #6 |
-| Per-worker runs, `Stop all`, serialised CAPTCHA (the plan and both bounds work) | #44 with #6, #14 |
+| The worker that drives the browser through the six steps (the plan, both bounds, the pool, per-worker profiles, `Stop all`, shared-vault safety and one solve at a time all work) | #44 with #6, #14 |
 | Live visibility probe and `--health` (the checks, confirmation, score and cache work) | #47 |
 | `--no-warmup`, `--warmup` and the live follow/like clicks (the session plan, fence, caps, approval, progress and `--off`/`--show-config`/`--dry-run` CLI work) | #48 with #6 |
 | Live `xray sample HANDLE` (fixture import works) | #6, #14 |

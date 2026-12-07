@@ -42,9 +42,16 @@ the fixture policy below.
   step runs end to end against them with no browser installed.
 - `FakeClock` lives in `consent_signup.clock`, not in `tests/`: one clock, used by the code and
   by the tests, so a bounded wait is proven against the clock the code actually reads.
-- `pytest -m live` is excluded by default. It needs **two** variables:
+- `pytest -m live` is excluded by default, and now **deselected** rather than skipped:
+  `addopts` carries `-m "not live"`, so a plain `pytest` does not even collect a test that can open
+  a browser. `pytest -m live` is the only way to select one, and it still needs **two** variables:
   `CONSENT_LIVE_URL` and `CONSENT_LIVE_ACK=i-am-watching`. The second one is typed by a human,
-  so a stray export cannot start a browser in CI.
+  so a stray export cannot start a browser in CI. `tests/test_live_gate.py` proves both halves by
+  collecting the suite in a subprocess: 2 deselected by default, exactly those 2 selected with
+  `-m live`, and no offline test swept in.
+- A bounded wait is asserted without sleeping: `test_the_timeout_is_asserted_without_sleeping`
+  asks the driver for the default 15-second wait, the fake answers at once, and the test fails if
+  the call really took five seconds.
 - `tests/fixtures/README.md` is the trimming recipe: copy one container's outerHTML, strip
   scripts, values, session attributes and comments, keep the attributes a selector needs, and
   check the size and the forbidden words before committing. A fixture must be under 200 KB;
