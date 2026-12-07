@@ -109,23 +109,59 @@ paused at signup; saved .runs/stepmap.json
 Reopening with the same path resumes at that step. A finished run reloads as `done` and prints
 `finished`. Closing the terminal never kills a run silently.
 
+## The same map in a window
+
+```console
+$ consent-signup --map-window
+```
+
+A small Tk window shows the same six rows from `STEPS`, the buttons the selected row offers, and a
+transcript of what happened. It is a shell over `stepview.StepView`, which is a shell over `StepMap`:
+no rule is implemented twice.
+
+- **Only the selected row is actionable.** A click cannot act on a row you were not looking at. The
+  selection follows the run, so after `continue` the next row's buttons are the ones on screen.
+- **Buttons match the state.** An active row offers **Take over** and **Skip**; after a take-over it
+  offers **Hand back** and **Continue** (not `skip`, which the map would refuse); a paused row offers
+  **Resume**; a CAPTCHA pause offers **I've solved it — continue**; a pending row offers **Go to
+  step**. Global buttons are **Start**, **Save checkpoint** and **Close and pause**.
+- **Keyboard alone is enough.** Arrows, Tab and Shift-Tab move the selection, Home and End jump,
+  Enter presses the row's first button, `t`/`h`/`c`/`s` are the terminal words, Escape closes.
+- **Closing pauses and saves**, through the same `finish()` the terminal's `quit` calls. It never
+  kills a run silently.
+- **No display, no problem.** Asking for a window where Tk or a display is missing exits `3` with
+  `E-UI-NO-TOOLKIT` and points at `--map`. Tkinter is imported only inside `open_window`, which a
+  test proves by importing the module in a subprocess and checking `tkinter` is absent.
+
+A real transcript of the window being driven (open, Start, Take over, Enter to hand back, close) is
+in [tour/window-transcript.txt](tour/window-transcript.txt).
+
 ## What it does not do
 
 - No browser, no page, no selector. It moves the run state machine only.
 - No credentials, codes or cookies. The checkpoint holds the run id, state, step, completed list
   and history.
 - No automatic retry through a take-over or a stuck row.
-- The visible window, per-row buttons and keyboard-only focus are the remaining half of #6.
+- No screen recording. The window keeps a transcript; capturing video is not built.
+- The window is not yet wired to the live browser driver, so it drives the run state, not a page.
 
 ## Tests
 
 ```console
 $ pytest tests/test_stepmap.py -q
 19 passed
+$ pytest tests/test_stepview.py tests/test_stepwindow.py -q
+39 passed
 ```
 
 The suite covers rows from `STEPS`, start, a full walk, take-over/handback, `continue` at a middle
 and the last step, skip, enter and its guards, stuck, save/reload with derived skips, EOF and `quit`
 pausing, a finished run reloading as done, unknown commands, and the console transcript.
+`tests/test_stepview.py` covers the window's decisions without a display: which buttons a row offers
+in each state, that only the selected row is actionable, that the selection follows the run, keyboard
+navigation, and close pausing exactly once. `tests/test_stepwindow.py` builds the **real Tk widgets**
+(withdrawn, so nothing flashes on screen) and clicks them: all six steps drawn, a take-over click, the
+buttons following the run, keyboard events, the transcript, and the close handler saving a `paused`
+checkpoint before the widgets are destroyed. Those tests skip where there is no Tk or no display.
 `tests/test_captcha.py` adds the CAPTCHA pause, the reason surviving restart, the hard-stop sidecar
 case, the `solved` transition, the `resume` refusal and `--report` output.

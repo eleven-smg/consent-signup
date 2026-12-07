@@ -7,6 +7,18 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **The step map in a real window (#6).** `consent-signup --map-window` opens a Tk window with the
+  same six rows from `STEPS`, per-row buttons and a transcript. Two thin shells keep the rules in one
+  place: `stepwindow` draws, `stepview` decides, `StepMap` rules. Only the selected row is actionable
+  and the selection follows the run, so `continue` brings the next row's buttons on screen. Buttons
+  match the state (active: Take over/Skip; taken over: Hand back/Continue; paused: Resume; CAPTCHA:
+  I've solved it — continue; pending: Go to step). Keyboard alone works: arrows, Tab, Shift-Tab,
+  Home/End, Enter, `t`/`h`/`c`/`s`, Escape. Closing pauses and saves through the same `finish()` as
+  `quit`. No Tk or no display exits `3` with `E-UI-NO-TOOLKIT` and points at `--map`; tkinter is
+  imported only inside `open_window`. 39 tests, including real Tk widgets built withdrawn and clicked.
+  A driven transcript is in `docs/tour/window-transcript.txt`. Screen recording and wiring the window
+  to the live driver are not built.
+
 - **The live-test gate is now a real gate (#12).** `addopts` carries `-m "not live"`, so a plain
   `pytest` no longer collects a test that can open a browser: the two live tests are **deselected**,
   not merely skipped. `pytest -m live` is the only way to select them, and both `CONSENT_LIVE_URL`

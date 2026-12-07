@@ -1,0 +1,49 @@
+== on open ==
+run f8dc69dc7ac246e7b717ce0c2dabff38  state idle
+> email      pending  [Go to step]
+  captcha    pending
+  signup     pending
+  verify     pending
+  profile    pending
+  review     pending
+
+== after Start ==
+run f8dc69dc7ac246e7b717ce0c2dabff38  state running
+> email      active   [Take over]  [Skip]
+  captcha    pending
+  signup     pending
+  verify     pending
+  profile    pending
+  review     pending
+
+started at email
+
+== after clicking Take over ==
+run f8dc69dc7ac246e7b717ce0c2dabff38  state takeover
+> email      waiting  [Hand back]  [Continue]
+  captcha    pending
+  signup     pending
+  verify     pending
+  profile    pending
+  review     pending
+
+started at email
+take over email; the run will not move until you continue
+
+== after pressing Enter (Hand back) ==
+run f8dc69dc7ac246e7b717ce0c2dabff38  state running
+> email      active   [Take over]  [Skip]
+  captcha    pending
+  signup     pending
+  verify     pending
+  profile    pending
+  review     pending
+
+started at email
+take over email; the run will not move until you continue
+running again at email, same step
+
+== after closing the window ==
+paused at email; saved C:\Users\Devine\AppData\Local\Temp\tmpb0m49086\run.json and C:\Users\Devine\AppData\Local\Temp\tmpb0m49086\run.onboarding.json
+checkpoint exists: True
+checkpoint state: paused

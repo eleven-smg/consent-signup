@@ -312,6 +312,18 @@ FAILURES: tuple[Failure, ...] = (
         log="the worker label, which vault ran out and the code",
     ),
     Failure(
+        code="E-UI-NO-TOOLKIT",
+        meaning="a step-map window was asked for on a machine with no tkinter or no display",
+        message="This machine cannot open a window.",
+        state=RunState.FAILED,
+        retry="on a machine with a display",
+        recovery=(
+            "Use the terminal map instead: consent-signup --map. It offers the same take-over, "
+            "handback, continue, skip and pause-on-close."
+        ),
+        log="the code and the toolkit error; never a typed value",
+    ),
+    Failure(
         code="E-HEADLESS",
         meaning="a headless browser was requested",
         message="This tool never runs headless.",

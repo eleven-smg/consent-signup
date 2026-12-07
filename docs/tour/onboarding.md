@@ -483,6 +483,30 @@ paused at signup; saved .runs/stepmap.json
 checkpoint. `stuck E-CHALLENGE-PRESENT` takes its sentence from the failure taxonomy; `consent-signup --failures`
 prints the whole table.
 
+Prefer clicking to typing? The same map opens in a window:
+
+```console
+$ consent-signup --map-window .runs/stepmap.json
+```
+
+Expected: a small window with the six rows, **Take over** on the active row, **Start**, **Save
+checkpoint** and **Close and pause** at the bottom, and a transcript. Click **Take over** and the row
+offers **Hand back** and **Continue** instead; press Escape and the run is `paused` in the same
+checkpoint file the terminal uses. Arrow keys and Tab move between rows, Enter presses the row's
+first button. If this machine has no display, you get `E-UI-NO-TOOLKIT` and a pointer back to
+`--map` instead of a traceback.
+
+To see what that looks like without opening anything, read the recorded transcript at
+`docs/tour/window-transcript.txt`, or run the widget tests:
+
+```console
+$ pytest tests/test_stepview.py tests/test_stepwindow.py -q
+```
+
+Expected: `39 passed` on a machine with Tk and a display; the window tests skip where there is
+neither. They build the real widgets withdrawn, click **Take over**, check the buttons follow the
+run, and close the window to prove the checkpoint says `paused`.
+
 For a detected challenge, type `captcha timeout` at the CAPTCHA row. Expected: the run is `paused`,
 the row shows the reason, and the map displays `solved = I've solved it — continue` plus a warning
 to confirm the page by eye. The reason is in `.runs/stepmap.captcha.json`. Close and reopen the map:
@@ -815,7 +839,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `1025 passed, 4 skipped, 2 deselected` (1029 collected; the 2 live tests are
+Expected: `1064 passed, 4 skipped, 2 deselected` (1068 collected; the 2 live tests are
 deselected on purpose). The four skips are platform-gated (POSIX permission bits and a link check
 this Windows account cannot do). The two live tests are not collected at all by a plain `pytest`.
 
@@ -836,7 +860,7 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 57 source
+Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 59 source
 files`. The file count depends on what is in your checkout, so only the three verdicts matter.
 
 ---

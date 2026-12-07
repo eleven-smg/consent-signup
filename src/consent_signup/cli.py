@@ -58,7 +58,13 @@ from .profiles import ProfileBuilder, ProfileError, age_on
 from .redact import mask_address, redact_mapping
 from .session import DEFAULT_ROOT, Session, SessionError, spawn
 from .state import STEPS, Run, RunState, TransitionError
-from .stepmap import DEFAULT_MAP_PATH, captcha_path_for, console, onboarding_path_for
+from .stepmap import (
+    DEFAULT_MAP_PATH,
+    StepMap,
+    captcha_path_for,
+    console,
+    onboarding_path_for,
+)
 from .usernames import AVAILABLE, UsernameError, UsernameVault
 from .vault import EmailVault
 
@@ -97,6 +103,14 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="CHECKPOINT",
         help="open the terminal step map, resuming CHECKPOINT if it exists "
         f"(default: {DEFAULT_MAP_PATH})",
+    )
+    parser.add_argument(
+        "--map-window",
+        nargs="?",
+        const=str(DEFAULT_MAP_PATH),
+        metavar="CHECKPOINT",
+        help="open the same step map in a visible window with take-over buttons and a transcript; "
+        "closing it pauses the run and saves CHECKPOINT",
     )
     parser.add_argument(
         "--failures",
@@ -883,6 +897,23 @@ def main(argv: list[str] | None = None) -> int:
             since=args.since,
             step=args.step,
         )
+
+    if args.map_window:
+        from .stepview import StepView
+        from .stepwindow import WindowError, open_window
+
+        try:
+            map_state = StepMap.load_or_new(args.map_window)
+        except (ValueError, OSError) as exc:
+            print(f"cannot open the step map: {exc}", file=sys.stderr)
+            return EXIT_USAGE
+        try:
+            window = open_window(StepView(map_state))
+        except WindowError as exc:
+            print(str(exc), file=sys.stderr)
+            return EXIT_REFUSED
+        print(window.run())
+        return EXIT_OK
 
     if args.map:
         return console(args.map)
