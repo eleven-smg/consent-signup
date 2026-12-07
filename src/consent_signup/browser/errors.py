@@ -8,6 +8,9 @@ E_BROWSER_UNKNOWN = "E-BROWSER-UNKNOWN"
 E_BROWSER_NO_DRIVER = "E-BROWSER-NO-DRIVER"
 E_SELECTOR_MOVED = "E-SELECTOR-MOVED"
 
+#: Re-exported so the browser package and the unattended rules cannot disagree about the code.
+E_HEADLESS = "E-HEADLESS"
+
 
 class BrowserError(RuntimeError):
     """A refusal with a stable code, so the CLI and the docs cannot drift."""

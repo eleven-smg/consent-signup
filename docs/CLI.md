@@ -266,6 +266,21 @@ Prints the newest archive for the run under `--runs-dir` (default `.runs`). It d
 anything; the bundle is written when a step fails. A missing bundle is exit code `2` with
 `E-DIAGNOSTICS-NOT-FOUND`. See `docs/TROUBLESHOOTING.md`.
 
+## `--headless` - accepted, then refused
+
+```console
+$ consent-browser drive --headless
+E-HEADLESS: this tool never runs headless - the window must stay visible so you can see and stop
+what is happening. Start it headed and minimise the window instead.
+$ echo $LASTEXITCODE
+2
+```
+
+The flag exists so the refusal is an answer rather than an argparse typo. `record` refuses it the
+same way, and `PlaywrightDriver.launch(headless=True)` refuses it below the CLI. No environment
+variable turns it on. `--unattended` and its live view are not built yet; see
+[SAFETY.md](SAFETY.md#why-there-is-no-headless-mode) for the pause matrix that will govern them.
+
 ## Exit codes
 
 | Code | Name | When |

@@ -1981,12 +1981,12 @@ view in the tool and a hard pause whenever a human is needed.
 
 ## Acceptance criteria
 
-- [ ] The browser is created headed; `--headless` is refused (test)
+- [x] The browser is created headed; `--headless` is refused (test)
 - [ ] Minimise is allowed and does not stop the run (manual check, documented)
 - [ ] The live view updates and blanks input values (test on a fixture page)
-- [ ] Every hard-pause condition above pauses, not proceeds (tests)
-- [ ] No virtual-display or off-screen flag exists in the tree (grep test)
-- [ ] `docs/SAFETY.md` explains why this is not headless
+- [x] Every hard-pause condition above pauses, not proceeds (tests)
+- [x] No virtual-display or off-screen flag exists in the tree (grep test)
+- [x] `docs/SAFETY.md` explains why this is not headless
 - [ ] `docs/CLI.md` documents `--unattended` and its pauses
 
 ## Hints
@@ -1995,6 +1995,55 @@ Minimised is not hidden: the window exists, the taskbar entry exists, and one cl
 That is the whole difference, and it is enough.
 
 A screenshot feed is also the debugging tool from #45; share the capture code.
+
+## Display-free half landed (2026-12-07)
+
+`consent_signup.unattended` holds the two rules that need no window.
+
+**The refusal.** `consent-browser drive --headless` and `consent-browser record --headless` exit `2`
+with `E-HEADLESS`; `PlaywrightDriver.launch(headless=True)` raises the same code before Playwright is
+imported, so a caller cannot go around the CLI. The flag is accepted by the parser on purpose: the
+operator gets the reason and a way forward, not `unrecognized arguments`. No environment variable is
+read at all, which is the only version of "cannot be turned on" that is true.
+
+**The pause matrix.** `pause_decision` returns every reason a run must stop, not a boolean:
+
+| Condition | Reason |
+| --- | --- |
+| A challenge is present and the saved CAPTCHA mode is not `auto` | `captcha` |
+| A checkpoint or rate-limit page | `checkpoint`, `rate-limited` |
+| A page no rule can name | `unknown-page` |
+| A pending consent action | `consent` |
+| A failure that needs a choice | `decision` |
+
+An ordinary step (`logged-out`, `login-form`, `signup-form`, `verify-code`) continues. A raw
+observation is detected first, so "I did not look" can never be reported as "no challenge", and a
+challenge is never listed twice when the page state already says so.
+
+## Evidence
+
+- `pytest tests/test_unattended.py` -> 28 passed. Includes the CLI refusal for `drive` and `record`,
+  the driver refusal before Playwright is imported, every hard-pause state, every ordinary step, both
+  CAPTCHA modes, a raw frame and container observation, the consent and decision reasons, the
+  multi-reason ordering, and the renderer.
+- A grep test over `src/` refuses `Xvfb`, `xvfb-run`, `--window-position` and
+  `window-position=-10000`.
+- `E-HEADLESS` is in `docs/FAILURES.md`; `docs/SAFETY.md` has a "Why there is no headless mode"
+  section; `docs/CLI.md` documents the flag and the exit code.
+- Full suite: 1018 passed, 6 skipped. `ruff`, `ruff format --check`, `mypy --strict` clean on 57
+  modules.
+
+## Still open, on purpose
+
+- **The live view.** One downscaled screenshot per second with input values blanked needs the visible
+  map window, which is #6. No screenshot feed is claimed here.
+- **The Restore window button.** Same place: the window object lives in #6.
+- **`--unattended` and its documented pauses.** The rule exists; the flag that applies it to a live
+  run does not. Left unticked rather than documented as if it worked.
+- **Minimise does not stop the run.** That is a property of the window and needs the same live check;
+  the docs explain it but no automated test can prove a taskbar entry.
+
+Issue stays open for those four.
 
 ## #44 — Bounded parallel workers: on/off switch and an operator-set worker count
 

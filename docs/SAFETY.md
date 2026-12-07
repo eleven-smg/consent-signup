@@ -24,6 +24,44 @@ ability to stop it.
 | **No operating someone else's account.** | Consent is per person, not per account. |
 | **Research is read-only.** `xray` records public facts from one account per operator action: profile text, post text, public counts and media shape. It never downloads or republishes media, never posts, follows, likes or messages, and never runs on its own. | Analysing a public account is not the same as copying it or engaging with it. |
 
+## Why there is no headless mode
+
+Headless is the one thing this project will not do, and it is a refusal in code rather than a
+promise in a document.
+
+- `consent-browser drive --headless` and `consent-browser record --headless` exit `2` with
+  `E-HEADLESS`. The flag is accepted by the argument parser for one reason: so the operator gets
+  the reason and a way forward, not `unrecognized arguments` and a hunt for a typo.
+- `PlaywrightDriver.launch(..., headless=True)` raises the same code before Playwright is imported,
+  so a caller cannot reach an invisible window by going around the CLI.
+- No environment variable is read at all, which is the only version of "cannot be turned on" that is
+  true.
+- A test greps `src/` for `Xvfb`, `xvfb-run`, `--window-position` and `window-position=-10000` and
+  fails if any of them appears. A hidden window smuggled in as a helper is still a hidden window.
+
+The alternative is a real, visible window that the operator is allowed to **minimise** after
+consenting. Minimised is not hidden: the window exists, the taskbar entry exists, and one click
+brings it back. That is the entire difference, and it is enough.
+
+What an unattended run will never do is guess at a point that needs a human. `unattended.pause_decision`
+returns every reason a run must stop, not a boolean:
+
+| Condition | Reason reported |
+| --- | --- |
+| A challenge is present and the saved CAPTCHA mode is not `auto` | `captcha` |
+| An identity, checkpoint or rate-limit page | `checkpoint`, `rate-limited` |
+| A page no rule can name | `unknown-page` |
+| A consent action is pending | `consent` |
+| A failure that needs a choice | `decision` |
+
+An ordinary step (`logged-out`, `login-form`, `signup-form`, `verify-code`) continues. A raw
+observation passed in is detected first, so "I did not look" can never be reported as "no challenge".
+`E-HEADLESS` is in [FAILURES.md](FAILURES.md).
+
+**Not built yet:** the live view (one downscaled screenshot per second with input values blanked),
+the **Restore window** button, and the `--unattended` flag itself. Those belong to the visible map
+in #6, and this guide does not document them as if they exist.
+
 ## CAPTCHA detection and forbidden behaviour
 
 Detection fails safe: a visible challenge frame, then a visible challenge container, then a

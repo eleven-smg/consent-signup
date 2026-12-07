@@ -27,7 +27,7 @@ from ..consent import Action, ActionKind, ConsentGate
 from ..state import Run
 from ..wait import WaitTimeout, wait_until
 from .captcha import CaptchaObservation, detect_captcha
-from .errors import E_BROWSER_NO_DRIVER, E_BROWSER_SELECTOR, BrowserError
+from .errors import E_BROWSER_NO_DRIVER, E_BROWSER_SELECTOR, E_HEADLESS, BrowserError
 from .fields import FieldMoved
 from .pages import PageSignal, classify
 from .selectors import SELECTORS, require_ready
@@ -279,7 +279,16 @@ class PlaywrightDriver:
         ``proxy`` is the context-level shape from
         :meth:`consent_signup.egress_health.EgressChoice.playwright_proxy`; it is ``None`` for a
         direct route, and system proxy settings are never touched.
+
+        A headless request is refused before Playwright is imported, so there is no path to an
+        invisible browser even if a caller passes ``headless=True`` by mistake.
         """
+        if headless:
+            raise BrowserError(
+                "this tool never runs headless: the window must stay visible so you can see and "
+                "stop what is happening (see #43)",
+                code=E_HEADLESS,
+            )
         try:
             from playwright.sync_api import sync_playwright
         except ImportError as exc:  # pragma: no cover - the extra is optional

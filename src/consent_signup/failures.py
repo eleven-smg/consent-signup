@@ -312,6 +312,18 @@ FAILURES: tuple[Failure, ...] = (
         log="the worker label, which vault ran out and the code",
     ),
     Failure(
+        code="E-HEADLESS",
+        meaning="a headless browser was requested",
+        message="This tool never runs headless.",
+        state=RunState.FAILED,
+        retry="never automatically",
+        recovery=(
+            "Start the run headed and minimise the window once you have consented; the window must "
+            "stay visible so you can see and stop what is happening."
+        ),
+        log="the code and the flag or command that asked for it; never page text",
+    ),
+    Failure(
         code="E-ONBOARD-UNKNOWN",
         meaning="the onboarding page asked something the tool does not know",
         message="The page is asking something this tool does not recognise.",
