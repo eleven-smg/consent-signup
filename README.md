@@ -120,8 +120,9 @@ transitions: idle -> running
   checksum-pinned detection-only extension, and secret-free solve accounting in `--report`
   (`captcha-mode`, `captcha-extension`), a locale-independent field resolver (stable attributes
   first, `en`/`fr` labels second, `E-SELECTOR-MOVED` instead of a guess), one selector checklist
-  (2 of 15 verified on a live page) and a scripted step-map rehearsal with take-over and resume
-  ([docs/BROWSER.md](docs/BROWSER.md)).
+  (2 of 15 verified on a live page), a structural recorder (`consent-browser record`) that saves
+  what a page offers without ever saving a value, and a scripted step-map rehearsal with take-over
+  and resume ([docs/BROWSER.md](docs/BROWSER.md)).
 - `consent_signup.warmup.session` — one warm-up plan for the whole session, with
   `range`/`choices`/`fixed` counts, three pick modes, follow targets that can only come
   from an enabled operator source, like eligibility, hard daily caps, seeded targets and

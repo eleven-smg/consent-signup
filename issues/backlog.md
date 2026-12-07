@@ -615,6 +615,29 @@ Still open here: recording the values on a live page, the ordered fallback strat
 that reports which strategy matched, the strict mode, and the grep test that keeps selector strings
 out of every other module.
 
+## Live evidence for the entry step (2026-12-07)
+
+A recorder now exists so a live pass produces facts instead of guesses: `consent-browser record`
+opens one headed window, types and clicks nothing, and writes one JSON file per settled page with
+every input and control plus the CSS candidates in the resolver's order (`data-testid`, `name`,
+`autocomplete`, then a visible label). It never reads an input's `value`, never stores page text
+and cuts the query string off the URL, so a capture is safe to commit. A page must agree with
+itself for two reads before it is saved, so a half-drawn form is never recorded, and a generated
+`id` is recorded but never proposed.
+
+What the live run showed:
+
+- the flow now lands on `https://x.com/i/jf/onboarding/web`, not `/i/flow/signup`;
+- the only visible field is `input[name="username_or_email"]` (autocomplete `username webauthn`,
+  label `Email or username`) - the value the registry already carries, now confirmed twice;
+- `input[name="password"]` exists in the DOM but is hidden until the address is submitted, so a
+  driver that waits for it on the first screen would hang;
+- the social buttons render in the operator's locale (for example `Weiter mit Google`) while the
+  field label stays English, which is why a label is never the first strategy.
+
+Still open here: the remaining 13 selectors, the ordered fallback strategies, the resolver's
+`strict` mode and the grep test that keeps selector strings out of every other module.
+
 ## #15 — Replace every unbounded wait with a bounded one
 
 **Milestone:** M2 — MVP  

@@ -40,6 +40,7 @@ from .driver import (
 from .errors import E_BROWSER_SCRIPT, BrowserError
 from .fields import Field, FieldMoved, render_matches, require, resolve
 from .pages import PageSignal, classify, render_verdict
+from .record import render_record, run_recorder
 from .rehearse import STEP_ACTIONS, RehearsalScript, render_report, run_rehearsal
 from .selectors import SELECTORS, ready_count, require_ready, selectors_for
 from .solver import (
@@ -155,7 +156,24 @@ def _parser() -> argparse.ArgumentParser:
     drive.add_argument(
         "--timeout", type=float, default=DEFAULT_TIMEOUT_MS / 1000, help="seconds per wait"
     )
-    drive.add_argument("--json", action="store_true")
+    record = sub.add_parser(
+        "record",
+        help="keep one window open and save the structure of each page you reach",
+    )
+    record.add_argument("--url", default=SIGNUP_URL, help="the page to open")
+    record.add_argument(
+        "--out", default="", help="capture directory (default <root>/record-<date>-<time>)"
+    )
+    record.add_argument(
+        "--run-id", default="", help="run directory name (default record-<date>-<time>)"
+    )
+    record.add_argument("--root", default=str(DEFAULT_ROOT), help="where run directories live")
+    record.add_argument("--minutes", type=float, default=10.0, help="how long the window stays up")
+    record.add_argument("--poll", type=float, default=1.5, help="seconds between page reads")
+    record.add_argument(
+        "--settle", type=int, default=2, help="reads that must agree before a page is saved"
+    )
+    record.add_argument("--json", action="store_true")
     return parser
 
 
@@ -404,6 +422,58 @@ def _fields(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _record(args: argparse.Namespace) -> int:
+    """Open one window and save the structure of every settled page the operator reaches."""
+    if args.minutes <= 0 or args.poll <= 0 or args.settle < 1:
+        print("--minutes, --poll and --settle must be positive", file=sys.stderr)
+        return EXIT_USAGE
+
+    run_id = args.run_id or time.strftime("record-%Y%m%d-%H%M%S")
+    target = Path(args.out) if args.out else Path(args.root) / run_id / "captures"
+    try:
+        with Session(run_id, root=Path(args.root), keep_profile=False) as session:
+            driver = PlaywrightDriver.launch(profile_dir=session.profile, headless=False)
+            try:
+                driver.open(args.url)
+                result = run_recorder(
+                    driver,
+                    target,
+                    minutes=args.minutes,
+                    poll=args.poll,
+                    settle=args.settle,
+                )
+            finally:
+                # Close before the session removes the profile: Windows keeps Crashpad files open
+                # until the browser is gone, and a failed cleanup would mask the real error.
+                driver.close()
+    except SessionError as exc:
+        print(f"{exc.code}: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except BrowserError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except ValueError as exc:
+        print(f"{exc}", file=sys.stderr)
+        return EXIT_USAGE
+
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "directory": str(target),
+                    "count": result.count,
+                    "polls": result.polls,
+                    "captures": [item.to_dict() for item in result.captures],
+                },
+                indent=2,
+                sort_keys=True,
+            )
+        )
+    else:
+        print(render_record(result, target))
+    return EXIT_OK
+
+
 def _default_run_id() -> str:
     """A fresh directory name, so a new run never reuses another run's cookies."""
     return time.strftime("drive-%Y%m%d-%H%M%S")
@@ -526,6 +596,8 @@ def main(argv: list[str] | None = None) -> int:
         return _rehearse(args)
     if args.command == "fields":
         return _fields(args)
+    if args.command == "record":
+        return _record(args)
     return _drive(args)
 
 

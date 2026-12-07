@@ -379,6 +379,85 @@ class PlaywrightDriver:
             }
         )
 
+    def snapshot(self) -> dict[str, Any]:
+        """Read the structure of the page: fields, controls and a signal. Never a value.
+
+        ``value`` is deliberately absent from the returned object. The recorder is the only
+        caller, and it must not be able to persist what the operator typed.
+        """
+        try:
+            raw = self.page.evaluate(
+                """() => {
+                const visible = (el) => {
+                    const style = getComputedStyle(el);
+                    const box = el.getBoundingClientRect();
+                    return !!(
+                        (el.offsetWidth || el.offsetHeight || el.getClientRects().length) &&
+                        style.visibility !== 'hidden' && style.display !== 'none' &&
+                        style.opacity !== '0' && box.width > 0 && box.height > 0
+                    );
+                };
+                const labelOf = (el) => {
+                    const labels = el.labels ? [...el.labels] : [];
+                    if (labels.length) {
+                        return labels.map((item) => (item.innerText || '').trim()).join(' ');
+                    }
+                    if (el.id) {
+                        const byFor = document.querySelector('label[for="' + el.id + '"]');
+                        if (byFor) return (byFor.innerText || '').trim();
+                    }
+                    const ids = (el.getAttribute('aria-labelledby') || '').split(/\\s+/);
+                    return ids
+                        .map((id) => {
+                            const node = id ? document.getElementById(id) : null;
+                            return node ? (node.innerText || '').trim() : '';
+                        })
+                        .join(' ')
+                        .trim();
+                };
+                const fields = [...document.querySelectorAll('input, textarea, select')].map(
+                    (el) => ({
+                        tag: el.tagName,
+                        type: el.getAttribute('type') || '',
+                        name: el.getAttribute('name') || '',
+                        element_id: el.id || '',
+                        autocomplete: el.getAttribute('autocomplete') || '',
+                        data_testid: el.getAttribute('data-testid') || '',
+                        aria_label: el.getAttribute('aria-label') || '',
+                        placeholder: el.getAttribute('placeholder') || '',
+                        label: labelOf(el),
+                        visible: visible(el),
+                    })
+                );
+                const buttons = [
+                    ...document.querySelectorAll('button, [role="button"], [role="link"]')
+                ].map((el) => ({
+                    tag: el.tagName,
+                    text: (el.innerText || el.textContent || '').trim().slice(0, 80),
+                    role: el.getAttribute('role') || '',
+                    aria_label: el.getAttribute('aria-label') || '',
+                    data_testid: el.getAttribute('data-testid') || '',
+                    visible: visible(el),
+                    disabled: !!el.disabled || el.getAttribute('aria-disabled') === 'true',
+                }));
+                return {
+                    url: location.href,
+                    title: document.title,
+                    text: document.body ? document.body.innerText : '',
+                    fields,
+                    buttons,
+                };
+            }"""
+            )
+        except Exception as exc:  # noqa: BLE001 - the window may have been closed
+            raise BrowserError(
+                "the window was closed or the page was lost while reading it",
+                code=E_BROWSER_NO_DRIVER,
+            ) from exc
+        if not isinstance(raw, dict):  # pragma: no cover - protects the browser boundary
+            raise ValueError("the browser returned an invalid page snapshot")
+        return cast(dict[str, Any], raw)
+
     def wait_for(self, selector: str, *, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> bool:
         from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
@@ -466,8 +545,11 @@ class PlaywrightDriver:
         self.page.screenshot(path=str(path))
 
     def close(self) -> None:
+        """Close the window, tolerating a browser the operator already closed."""
         try:
             self._context.close()
+        except Exception:  # noqa: BLE001, S110 - a closed window is not a failure to report
+            pass
         finally:
             self._playwright.stop()
 

@@ -55,6 +55,7 @@ Everything except `drive` is offline. `drive` opens one headed window:
 | `rehearse FILE [--json]` | walk a scripted page sequence, including a take-over | `0` complete, `3` stopped |
 | `fields FILE [--locale L] [--require a,b] [--json]` | resolve the fields on a page description without reading their labels | `0` resolved, `3` `E-SELECTOR-MOVED` |
 | `drive [--fill ADDRESS] [--submit] [--screenshot FILE] [--egress-config FILE] [--captcha-settings FILE]` | open one headed window and run the email step up to submit; `auto` proves its key and pinned extension before launch | `0` ready, `3` handed over or refused |
+| `record [--url URL] [--minutes N] [--poll S] [--settle N] [--out DIR] [--json]` | keep one headed window open and save the structural facts of every page you reach; never a value, never page text | `0`, `2` for a bad budget |
 
 ## Driving the entry page
 
@@ -374,11 +375,43 @@ attempts   1  1 solved  estimated cost $0.0025
 - No credentials, codes or cookies are read or stored by the detector. The profile directory holds whatever the
   site writes there; it is under `.runs/`, which is never committed.
 
+## Recording a live pass
+
+`record` is the tool that turns a live walk into evidence. It opens one headed window, keeps it up
+for a bounded number of minutes, and writes a small JSON file for every page you reach:
+
+```console
+$ consent-browser record --minutes 10 --out .runs/record-1/captures
+captured 2 page(s) in .runs/record-1/captures after 11 poll(s)
+1. unknown  https://x.com/i/flow/signup
+   0 field(s), 0 control(s)
+2. signup-form  https://x.com/i/jf/onboarding/web
+   2 field(s), 5 control(s)
+   field  text       input[name="username_or_email"]
+   field  password   input[name="password"]
+   button Continue with phone      enabled  text=Continue with phone
+```
+
+- It types nothing and clicks nothing. You drive the window by hand; it only reads.
+- A page is saved once it has been stable for `--settle` reads, so a half-drawn form never becomes
+  a selector.
+- It never reads an input's `value`, never stores page text, and cuts the query string off the URL.
+  A capture is safe to commit; a typed address never reaches disk.
+- Each file proposes CSS candidates in the resolver's order: `data-testid`, then `name`, then
+  `autocomplete`, then a visible label. An `id` is recorded but never proposed, because X generates
+  them per render.
+- `--json` prints the same report as one object.
+
+On 2026-12-07 this replaced guessing for the entry page: the flow now lands on
+`https://x.com/i/jf/onboarding/web`, the only visible field is `input[name="username_or_email"]`
+(autocomplete `username webauthn`), and the password field exists in the DOM but is hidden until the
+address is submitted. That is why the email step is the only one driven.
+
 ## Tests
 
 ```console
-$ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py tests/test_captcha.py tests/test_captcha_solver.py -q
-188 passed, 1 skipped
+$ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py tests/test_captcha.py tests/test_captcha_solver.py tests/test_record.py -q
+204 passed, 1 skipped
 ```
 
 The suite covers every state and the ordering that makes a challenge win over a logged-in URL,
@@ -393,4 +426,7 @@ continue control, report output and the absence of a provider or network path.
 `tests/test_captcha_solver.py` proves the persistent default and round trip, unknown-field refusal,
 the vault and headless refusals, the checksum and manifest pinning, the blocked-socket proof for
 `off`/`manual`, the boundary snapshot, every budget refusal, one redacted event per attempt, the
-checkpoint and report output, and both new CLI commands.
+checkpoint and report output, and both new CLI commands. `tests/test_record.py` proves a capture
+never stores a value or a query string, that a stable attribute beats a label, that a generated id
+is recorded but never proposed, that a blank page is `unknown` rather than an error, that a page is
+saved once only, that a page which never settles is not saved, and that a bad budget is refused.
