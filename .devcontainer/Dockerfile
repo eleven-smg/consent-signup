@@ -29,8 +29,7 @@ RUN python -m pip install --upgrade pip \
 
 # Chromium plus the system libraries it needs, in the image, not in postCreateCommand: a rebuild
 # that re-downloaded 150 MB every time would be the slowest part of the container.
-RUN python -m playwright install --with-deps chromium \
-    && python -m pip cache purge
+RUN python -m playwright install --with-deps chromium
 
 # The same base image runs the suite here and in CI, so "works in the container" is a claim with
 # evidence behind it rather than a hope.
