@@ -278,6 +278,11 @@ the other. `--map` is a terminal control surface (`takeover`, `handback`, `conti
 `enter`, `save`, `quit`). `--map-window` opens a Tk window with the same rows as buttons, a
 transcript, keyboard navigation, and a close button that pauses the run and saves.
 
+The window also has **Minimise** and **Restore**: minimising only iconifies it and the run keeps
+going. `StepWindow.attach_live_view(provider)` adds a once-a-second thumbnail with input values
+painted out before downscaling; there is no CLI flag for it yet because the browser feed is not
+wired. `--unattended` does not exist yet and is deliberately not documented as a working flag.
+
 `--map-window` exits `3` with `E-UI-NO-TOOLKIT` where there is no Tk or no display, and the message
 points at `--map`. Both exit `2` for a checkpoint that cannot be read. See
 [STEPMAP.md](STEPMAP.md#the-same-map-in-a-window).

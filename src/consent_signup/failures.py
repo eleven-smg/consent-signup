@@ -312,6 +312,30 @@ FAILURES: tuple[Failure, ...] = (
         log="the worker label, which vault ran out and the code",
     ),
     Failure(
+        code="E-LIVEVIEW-NO-IMAGING",
+        meaning="the live view was asked for without Pillow installed",
+        message="The live view needs the imaging library.",
+        state=RunState.FAILED,
+        retry="after installing the extra",
+        recovery=(
+            'Install it with pip install -e ".[profiles]". The map and the browser work without '
+            "it; only the picture is unavailable."
+        ),
+        log="the code; never the frame or anything in it",
+    ),
+    Failure(
+        code="E-LIVEVIEW-FRAME",
+        meaning="a screenshot could not be decoded as an image",
+        message="The live view could not read that frame.",
+        state=RunState.RUNNING,
+        retry="on the next frame",
+        recovery=(
+            "Nothing is shown for that frame and the run is unaffected. If it keeps happening, "
+            "look at the window directly instead of the thumbnail."
+        ),
+        log="the code and the decoder error; never the frame bytes",
+    ),
+    Failure(
         code="E-UI-NO-TOOLKIT",
         meaning="a step-map window was asked for on a machine with no tkinter or no display",
         message="This machine cannot open a window.",

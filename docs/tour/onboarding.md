@@ -503,7 +503,7 @@ To see what that looks like without opening anything, read the recorded transcri
 $ pytest tests/test_stepview.py tests/test_stepwindow.py -q
 ```
 
-Expected: `39 passed` on a machine with Tk and a display; the window tests skip where there is
+Expected: `42 passed` on a machine with Tk and a display; the window tests skip where there is
 neither. They build the real widgets withdrawn, click **Take over**, check the buttons follow the
 run, and close the window to prove the checkpoint says `paused`.
 
@@ -796,8 +796,28 @@ and an unknown page always pause; an ordinary step continues; a raw observation 
 "I did not look" is never reported as "no challenge". One test greps `src/` for `Xvfb`, `xvfb-run`,
 `--window-position` and `window-position=-10000` and fails if any helper smuggles in a hidden window.
 
-The live view, the **Restore window** button and `--unattended` itself are not built yet; they belong
-to the visible map in #6.
+Walking away is allowed as long as the window is only minimised, and the map can show you what the
+browser is doing without showing your secrets:
+
+```console
+$ pytest tests/test_liveview.py -q
+```
+
+Expected: `14 passed`. The input rectangles are painted solid **before** the picture is downscaled,
+one frame is fetched per second on the shared clock, a broken provider says "live view unavailable"
+instead of stopping the run, and a missing Pillow is `E-LIVEVIEW-NO-IMAGING` rather than an
+unredacted fallback.
+
+```console
+$ pytest tests/test_stepwindow.py -q
+```
+
+Expected: `16 passed` where Tk and a display exist. Three of those cover this section: minimise and
+restore leave the run `running`, the thumbnail the window is holding really has the input rectangle
+painted out (the test reads its pixels), and closing the window stops the feed.
+
+The `--unattended` flag and the browser feed that will supply real frames are still not built, so
+nothing here claims a live page was shown.
 
 ---
 
@@ -839,7 +859,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `1064 passed, 4 skipped, 2 deselected` (1068 collected; the 2 live tests are
+Expected: `1081 passed, 4 skipped, 2 deselected` (1085 collected; the 2 live tests are
 deselected on purpose). The four skips are platform-gated (POSIX permission bits and a link check
 this Windows account cannot do). The two live tests are not collected at all by a plain `pytest`.
 
@@ -860,7 +880,7 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 59 source
+Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 60 source
 files`. The file count depends on what is in your checkout, so only the three verdicts matter.
 
 ---
@@ -898,6 +918,8 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
 - one isolated browser profile per account, with a registry that refuses your own browser data,
 - a headless request refused at both the CLI and the driver, with a pause matrix that names
   every reason a run must stop,
+- a live view that blanks input values before it downscales, and minimise/restore that leaves the
+  run alone,
 - a visibility check that reports signals, confirms before publishing and keeps `unknown`
   distinct,
 - a warm-up session plan whose targets cannot leave the operator's sources, with caps,
@@ -906,6 +928,8 @@ The demo state is disposable. `data/emails.txt`, `data/passwords.txt`, `data/use
   browser process that dies with the tool even when the tool is killed,
 - a worker plan bounded by live proxies and measured RAM, with no fixed cap,
 - a terminal step map where take-over, handback, continue and skip move the run exactly once,
+- the same map in a real Tk window, with per-row buttons, keyboard-only control and a close that
+  pauses into a checkpoint,
 - a consent gate where one confirmation covers one move, once, for two minutes,
 - a saved CAPTCHA switch whose `auto` prerequisites refuse without a key, and a pinned
   detection-only extension that refuses a changed file,

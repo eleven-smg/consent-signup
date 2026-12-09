@@ -11,9 +11,12 @@ pauses the run and saves the checkpoint. There is no second copy of the take-ove
 
 from __future__ import annotations
 
+import base64
 from typing import Any
 
+from .clock import Clock
 from .failures import lookup
+from .liveview import LiveView, Provider
 from .stepview import StepView
 
 E_UI_NO_TOOLKIT = "E-UI-NO-TOOLKIT"
@@ -109,6 +112,9 @@ class StepWindow:
             self.root.bind(f"<{key}>", self._on_key)
         self._buttons: dict[str, Any] = {}
         self._destroyed = False
+        self.live: LiveView | None = None
+        self.live_label: Any | None = None
+        self.live_image: Any | None = None
         self.refresh()
         if withdraw:
             self.root.withdraw()
@@ -143,6 +149,9 @@ class StepWindow:
             )
             widget.pack(side="left", padx=4, pady=8)
             self._buttons[button.id] = widget
+        for label, action in (("Minimise", self.minimise), ("Restore", self.restore)):
+            widget = tk.Button(self.body, text=label, command=action)
+            widget.pack(side="left", padx=4, pady=8)
         self.status.config(text=f"state {self.view.map.run.state.value}")
         self._write_log()
 
@@ -182,10 +191,61 @@ class StepWindow:
     def close(self) -> str:
         """The window manager's close: pause and save first, then destroy the widgets."""
         message = self.view.close()
+        if self.live is not None:
+            self.live.stop()
         if not self._destroyed:
             self._destroyed = True
             self.root.destroy()
         return message
+
+    # ------------------------------------------------------------------ minimise and live view
+
+    def minimise(self) -> None:
+        """Minimise, never hide. The taskbar entry stays and the run keeps going.
+
+        This is the whole point of unattended mode: the window is out of the way, not gone, and
+        nothing is paused because the operator looked away.
+        """
+        self.root.iconify()
+
+    def restore(self) -> None:
+        """Bring the same window back. No new browser, no new run."""
+        self.root.deiconify()
+        self.root.lift()
+
+    def attach_live_view(
+        self,
+        provider: Provider,
+        *,
+        clock: Clock | None = None,
+        interval: float = 1.0,
+    ) -> LiveView:
+        """Show one redacted thumbnail a second from ``provider``.
+
+        The frame is redacted by :mod:`liveview` before it gets here, so the window never holds an
+        unredacted picture of a password or a code.
+        """
+        self.live = LiveView(provider, clock=clock, interval=interval)
+        if self.live_label is None:
+            self.live_label = self.tk.Label(self.root, anchor="w", padx=12)
+            self.live_label.pack(fill="x")
+        self.poll_live()
+        return self.live
+
+    def poll_live(self) -> None:
+        """One poll, then reschedule. Also called directly by tests, with a fake clock."""
+        if self._destroyed or self.live is None:
+            return
+        if self.live.tick():
+            self.show_frame()
+        self.root.after(int(self.live.interval * 1000), self.poll_live)
+
+    def show_frame(self) -> None:
+        """Put the latest redacted frame on screen, keeping a reference so Tk does not drop it."""
+        if self.live is None or not self.live.png or self.live_label is None:
+            return
+        self.live_image = self.tk.PhotoImage(data=base64.b64encode(self.live.png))
+        self.live_label.config(image=self.live_image, text=self.live.note)
 
     def run(self) -> str:
         """Block until the operator closes the window, then return the closing message."""

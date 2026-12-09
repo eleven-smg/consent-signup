@@ -2077,7 +2077,7 @@ view in the tool and a hard pause whenever a human is needed.
 
 - [x] The browser is created headed; `--headless` is refused (test)
 - [ ] Minimise is allowed and does not stop the run (manual check, documented)
-- [ ] The live view updates and blanks input values (test on a fixture page)
+- [x] The live view updates and blanks input values (test on a fixture page)
 - [x] Every hard-pause condition above pauses, not proceeds (tests)
 - [x] No virtual-display or off-screen flag exists in the tree (grep test)
 - [x] `docs/SAFETY.md` explains why this is not headless
@@ -2138,6 +2138,45 @@ challenge is never listed twice when the page state already says so.
   the docs explain it but no automated test can prove a taskbar entry.
 
 Issue stays open for those four.
+
+## Live view and minimise/restore landed (2026-12-09)
+
+`liveview` owns the picture; `stepwindow` shows it.
+
+- **Redaction before resizing.** `redact_frame` paints the input rectangles solid **before**
+  downscaling. A blurred secret is still readable, and resampling first would smear one into the
+  pixels around it. Only then does the window receive an image, so it never holds an unredacted
+  picture of a password or a code.
+- **One frame a second on the shared clock.** `LiveView.tick()` fetches at most once per interval,
+  keeps the previous picture when the provider returns `None`, and reports "live view unavailable"
+  when the provider raises. The cadence is proven with `FakeClock`, not with sleeps.
+- **Minimise is not hidden.** `StepWindow.minimise()` iconifies, `restore()` deiconifies and lifts
+  the same window. No new browser, no new run, no pause. Closing the window stops the feed.
+- **Typed refusals.** `E-LIVEVIEW-NO-IMAGING` when Pillow is missing, `E-LIVEVIEW-FRAME` when a
+  screenshot cannot be decoded. Neither falls back to an unredacted picture.
+
+## Evidence
+
+- `tests/test_liveview.py`: 14 tests - a rectangle painted out, redaction before downscaling, no
+  upscaling, a broken frame, a missing imaging library, the one-second cadence on a fake clock, an
+  empty frame, a broken provider, stop, and the stored picture already being redacted.
+- `tests/test_stepwindow.py`: 3 more - minimise and restore leave the run `running`, the thumbnail
+  the window holds really has the input rectangle painted out (**the test reads the image's
+  pixels**), and closing stops the feed.
+- Full suite: 1081 passed, 4 skipped, 2 deselected. `ruff`, `ruff format --check`, `mypy --strict`
+  clean on 60 modules.
+- Docs: `docs/SAFETY.md`, `docs/STEPMAP.md`, `docs/FEATURE-GUIDE.md`, tour section 24.
+
+## Still open
+
+- **The `--unattended` flag and its `docs/CLI.md` entry.** The pause matrix, the live view and
+  minimise/restore are ready for it, but the flag does not exist, so the last acceptance row stays
+  unticked rather than documented as if it worked.
+- **The browser frame feed.** `attach_live_view` takes a provider; nothing supplies real frames yet.
+  That belongs with the driver in #6/#14.
+- **The manual minimise check.** The automated test proves the run state is untouched by
+  `iconify()`/`deiconify()`. A human glance at the taskbar entry is still worth doing, which is why
+  that row is left as a manual check.
 
 ## #44 — Bounded parallel workers: on/off switch and an operator-set worker count
 

@@ -7,6 +7,17 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Live view and minimise/restore (#43).** `liveview.redact_frame` paints the input rectangles
+  solid **before** downscaling, so the window never holds an unredacted picture of a password or a
+  code (resampling first would smear one into neighbouring pixels). `LiveView` polls a provider on
+  the shared `Clock` once a second, keeps the previous picture when there is no new frame, and shows
+  "live view unavailable" instead of stopping the run when the provider raises. `StepWindow` gains
+  **Minimise** (iconify; the run keeps going), **Restore** (the same window back, no new browser),
+  and `attach_live_view(provider)` for the thumbnail; closing the window stops the feed. Missing
+  Pillow is `E-LIVEVIEW-NO-IMAGING`, an undecodable frame is `E-LIVEVIEW-FRAME`, and neither falls
+  back to an unredacted picture. 17 new tests, including one that reads the pixels of the image the
+  window is actually holding. The `--unattended` flag and the browser frame feed are still not built.
+
 - **The step map in a real window (#6).** `consent-signup --map-window` opens a Tk window with the
   same six rows from `STEPS`, per-row buttons and a transcript. Two thin shells keep the rules in one
   place: `stepwindow` draws, `stepview` decides, `StepMap` rules. Only the selected row is actionable

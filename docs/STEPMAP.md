@@ -136,6 +136,21 @@ no rule is implemented twice.
 A real transcript of the window being driven (open, Start, Take over, Enter to hand back, close) is
 in [tour/window-transcript.txt](tour/window-transcript.txt).
 
+### Minimise, restore and the live view
+
+**Minimise** iconifies the window and the run keeps going; **Restore** brings the same window back.
+Neither creates a browser or a run, and neither pauses anything: minimised is not hidden.
+
+`attach_live_view(provider)` adds a thumbnail that updates once a second. The provider returns a
+`Frame` (PNG bytes and the input rectangles); `liveview.redact_frame` paints those rectangles solid
+**before** downscaling, so the window never holds an unredacted picture of a password or a code. The
+poll runs on the shared clock, a broken provider shows "live view unavailable" instead of stopping
+the run, and closing the window stops the feed. Missing Pillow is `E-LIVEVIEW-NO-IMAGING`.
+
+The browser feed that will supply real frames is not wired yet, so nothing is claimed about a live
+page. The component is tested against fixture images, including a pixel read of the image the window
+is actually holding.
+
 ## What it does not do
 
 - No browser, no page, no selector. It moves the run state machine only.
@@ -151,7 +166,9 @@ in [tour/window-transcript.txt](tour/window-transcript.txt).
 $ pytest tests/test_stepmap.py -q
 19 passed
 $ pytest tests/test_stepview.py tests/test_stepwindow.py -q
-39 passed
+42 passed
+$ pytest tests/test_liveview.py -q
+14 passed
 ```
 
 The suite covers rows from `STEPS`, start, a full walk, take-over/handback, `continue` at a middle
