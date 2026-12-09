@@ -35,6 +35,8 @@ A message never contains an address, a code, a password or a token.
 | `E-PROFILE-ROUTE` | a profile was created with one proxy label and is being reused with another | That profile belongs to a different network route. | `failed` | never automatically | Reuse the proxy the profile was created with, or reset the profile and create it again under the new one. |
 | `E-WORKER-FAILED` | one worker raised an error that carried no code of its own | One worker stopped with an error. | `failed` | in the next run, from its checkpoint | Read that worker's log and checkpoint; the other workers kept going and are not rolled back. |
 | `E-WORKER-EXHAUSTED` | no address or username was left for a worker to take | A worker had nothing to assign. | `paused` | after the vault is refilled | Add addresses or usernames to the vault, then resume that worker from its checkpoint. |
+| `E-LIVEVIEW-NO-IMAGING` | the live view was asked for without Pillow installed | The live view needs the imaging library. | `failed` | after installing the extra | Install it with pip install -e ".[profiles]". The map and the browser work without it; only the picture is unavailable. |
+| `E-LIVEVIEW-FRAME` | a screenshot could not be decoded as an image | The live view could not read that frame. | `running` | on the next frame | Nothing is shown for that frame and the run is unaffected. If it keeps happening, look at the window directly instead of the thumbnail. |
 | `E-UI-NO-TOOLKIT` | a step-map window was asked for on a machine with no tkinter or no display | This machine cannot open a window. | `failed` | on a machine with a display | Use the terminal map instead: consent-signup --map. It offers the same take-over, handback, continue, skip and pause-on-close. |
 | `E-HEADLESS` | a headless browser was requested | This tool never runs headless. | `failed` | never automatically | Start the run headed and minimise the window once you have consented; the window must stay visible so you can see and stop what is happening. |
 | `E-ONBOARD-UNKNOWN` | the onboarding page asked something the tool does not know | The page is asking something this tool does not recognise. | `paused` | after the operator decides | Look at the window, then record what to do with `remember`. |
@@ -85,6 +87,8 @@ A message never contains an address, a code, a password or a token.
 | `E-PROFILE-ROUTE` | the account id, both proxy labels and the code; never a profile path |
 | `E-WORKER-FAILED` | the worker label, the exception type and its message; never a value typed into the page |
 | `E-WORKER-EXHAUSTED` | the worker label, which vault ran out and the code |
+| `E-LIVEVIEW-NO-IMAGING` | the code; never the frame or anything in it |
+| `E-LIVEVIEW-FRAME` | the code and the decoder error; never the frame bytes |
 | `E-UI-NO-TOOLKIT` | the code and the toolkit error; never a typed value |
 | `E-HEADLESS` | the code and the flag or command that asked for it; never page text |
 | `E-ONBOARD-UNKNOWN` | the platform, the locale and a short prompt label; never a typed value |

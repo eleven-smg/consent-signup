@@ -32,6 +32,8 @@ consent gate (a human action per step)
 | Parallel worker pool | `workers` | working without a browser (#44) |
 | Unattended rules | `unattended` | refusal and pause matrix working; live view is #6 (#43) |
 | Step map | `stepmap` | terminal control surface working |
+| Step-map window | `stepview`, `stepwindow` | real Tk window working; not yet wired to the driver (#6) |
+| Live view | `liveview` | redaction and cadence working; browser feed pending (#43) |
 | Browser driver | `browser` | email step in a headed window (#6, #14) |
 | Warm-up budget and runner core | `warmup` | working without a browser (#65) |
 | Read-only account research | `lab` | fixture import works; live sample waits on #6, #14 |

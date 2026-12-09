@@ -166,8 +166,14 @@ transitions: idle -> running
 - `consent_signup.unattended` — `--headless` refused at the CLI and below it, and the pause matrix
   that names every reason an unattended run must stop instead of guessing
   ([docs/SAFETY.md](docs/SAFETY.md#why-there-is-no-headless-mode)).
+- `consent_signup.stepview` + `consent_signup.stepwindow` — the step map in a real Tk window:
+  per-row buttons, keyboard-only control, a close that pauses into a checkpoint, and a refusal with
+  `E-UI-NO-TOOLKIT` where there is no display ([docs/STEPMAP.md](docs/STEPMAP.md)).
+- `consent_signup.liveview` — one thumbnail a second with input values painted out **before**
+  downscaling, on the shared clock, so a password never reaches the screen
+  ([docs/SAFETY.md](docs/SAFETY.md#why-there-is-no-headless-mode)).
 
-1070 tests collected (1064 passed, 4 skips, 2 live tests deselected), no network or browser in the default suite: `pytest -q`.
+1087 tests collected (1081 passed, 4 skips, 2 live tests deselected), no network or browser in the default suite: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in

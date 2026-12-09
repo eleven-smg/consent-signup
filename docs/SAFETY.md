@@ -59,9 +59,19 @@ An ordinary step (`logged-out`, `login-form`, `signup-form`, `verify-code`) cont
 observation passed in is detected first, so "I did not look" can never be reported as "no challenge".
 `E-HEADLESS` is in [FAILURES.md](FAILURES.md).
 
-**Not built yet:** the live view (one downscaled screenshot per second with input values blanked),
-the **Restore window** button, and the `--unattended` flag itself. Those belong to the visible map
-in #6, and this guide does not document them as if they exist.
+**The live view and minimise/restore are built** (`liveview`, `stepwindow`). One redacted thumbnail
+a second: the driver reports the input rectangles, `redact_frame` paints them solid **before**
+downscaling (a blurred secret is still readable, and resampling first would smear one into the
+pixels around it), and only then does the window receive the picture. `LiveView` polls on the shared
+clock, so a test can prove the one-second cadence without sleeping; a provider that raises shows
+"live view unavailable" and never stops the run. **Minimise** iconifies the window and the run keeps
+going; **Restore** brings the same window back, with no new browser and no new run. Closing the
+window stops the feed. A missing Pillow is `E-LIVEVIEW-NO-IMAGING`, and an undecodable frame is
+`E-LIVEVIEW-FRAME`; neither ever falls back to an unredacted picture.
+
+**Still not built:** the `--unattended` flag itself, and the browser feed that supplies the frames.
+The pause matrix, the live view and minimise/restore are ready for it; the flag is not documented as
+if it worked.
 
 ## CAPTCHA detection and forbidden behaviour
 

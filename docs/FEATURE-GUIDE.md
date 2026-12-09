@@ -226,12 +226,32 @@ $ consent-signup --map-window
   Tkinter is imported only inside `open_window`, so the package still imports in the dev container.
 
 The window is two thin shells: `stepwindow` draws, `stepview` decides, `StepMap` rules. Nothing about
-take-over or resume is implemented twice. 39 tests cover it, including real Tk widgets built
+take-over or resume is implemented twice. 42 tests cover it, including real Tk widgets built
 withdrawn (so nothing flashes on screen) that are clicked and closed. A transcript of a real driven
 window is in `docs/tour/window-transcript.txt`.
 
 **Not built:** screen recording, and wiring the window to the live browser driver — today it moves
 the run state, not a page.
+
+### Live view and minimise/restore (#43)
+
+- **Minimise** iconifies the window and the run keeps going; **Restore** brings the same window
+  back, with no new browser and no new run. Minimised is not hidden: the taskbar entry stays.
+- **The live view** shows one redacted thumbnail a second. `attach_live_view(provider)` takes a
+  callable from the browser layer returning a `Frame` (PNG bytes plus the input rectangles). The
+  rectangles are painted solid **before** downscaling, because a blurred secret is still readable
+  and resampling first would smear one into neighbouring pixels. Only then does the window hold an
+  image, so it never holds an unredacted picture of a password or a code.
+- `LiveView` polls on the shared `Clock`, so the one-second cadence is proven with a fake clock and
+  no sleeping. A provider that raises shows "live view unavailable" and does not stop the run; a
+  provider returning `None` simply keeps the previous picture. Closing the window stops the feed.
+- Missing Pillow is `E-LIVEVIEW-NO-IMAGING`; an undecodable frame is `E-LIVEVIEW-FRAME`. Neither
+  falls back to an unredacted picture.
+- 14 component tests plus 3 window tests, including one that reads the pixels of the image the
+  window is holding and asserts the input rectangle is painted out.
+
+**Still not built:** the `--unattended` flag and the browser feed that supplies frames. The pause
+matrix, the live view and minimise/restore are ready for it.
 
 ## Credential store
 
@@ -964,13 +984,13 @@ becomes part of an image.
 
 ## Repository plumbing
 
-- **Tests:** 1070 collected, 1064 pass, 4 skips, 2 live tests **deselected**. The skips are three
+- **Tests:** 1087 collected, 1081 pass, 4 skips, 2 live tests **deselected**. The skips are three
   POSIX permission-bit checks on Windows and one link check this Windows account does not permit.
   The two live tests (a real page, and two contexts not sharing cookies) are deselected by
   `addopts = -m "not live"` and run only under `pytest -m live` with `CONSENT_LIVE_URL` plus
   `CONSENT_LIVE_ACK=i-am-watching`; `tests/test_live_gate.py` proves the selection in a subprocess.
   No other test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 59 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 60 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -978,7 +998,7 @@ becomes part of an image.
 
 ```console
 $ pytest -q
-1064 passed, 4 skipped, 2 deselected
+1081 passed, 4 skipped, 2 deselected
 
 $ ruff check .
 All checks passed!
@@ -996,7 +1016,7 @@ so.
 | Live egress check on a real run (the three modes, refusals and fixity work) | #25 with #6 |
 | Real provider-challenge detection check, a solver provider and token injection (the fail-safe detector, saved switch, budgets, pinning, refusals and terminal control work) | #33; live verification follows #5 |
 | Onboarding decline clicks on a real page (the seven decisions, rules, skip and report work offline) | #40 with #6, #14 |
-| Unattended mode: live view, Restore window and `--unattended` (the headless refusal and the pause matrix work) | #43 with #6 |
+| Unattended mode: the `--unattended` flag and the browser frame feed (the headless refusal, pause matrix, live view with blanked inputs, and minimise/restore all work) | #43 with #6 |
 | The worker that drives the browser through the six steps (the plan, both bounds, the pool, per-worker profiles, `Stop all`, shared-vault safety and one solve at a time all work) | #44 with #6, #14 |
 | Live visibility probe and `--health` (the checks, confirmation, score and cache work) | #47 |
 | `--no-warmup`, `--warmup` and the live follow/like clicks (the session plan, fence, caps, approval, progress and `--off`/`--show-config`/`--dry-run` CLI work) | #48 with #6 |

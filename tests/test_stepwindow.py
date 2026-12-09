@@ -149,6 +149,65 @@ def test_a_machine_without_tk_gets_a_refusal_not_a_traceback(
     assert "--map" in str(caught.value)
 
 
+def test_minimise_and_restore_do_not_stop_the_run(tmp_path: Path) -> None:
+    window = make_window(tmp_path / "run.json")
+    try:
+        window.minimise()
+        assert not window.view.closed
+        assert window.view.map.run.state is RunState.RUNNING
+
+        window.restore()
+        assert not window.view.closed
+        assert window.view.map.run.state is RunState.RUNNING
+    finally:
+        window.close()
+
+
+def test_the_live_view_shows_a_redacted_thumbnail(tmp_path: Path) -> None:
+    import io
+
+    from PIL import Image
+
+    from consent_signup.clock import FakeClock
+    from consent_signup.liveview import Frame, Rect
+
+    image = Image.new("RGB", (200, 100), (240, 240, 240))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    secret = Rect(x=10, y=10, width=60, height=20)
+
+    window = make_window(tmp_path / "run.json")
+    try:
+        live = window.attach_live_view(
+            lambda: Frame(png=out.getvalue(), regions=(secret,)), clock=FakeClock()
+        )
+
+        assert live.frames == 1
+        assert window.live_image is not None
+        # The input rectangle is painted out in the picture the window is actually holding.
+        assert tuple(window.live_image.get(20, 20)) == (17, 17, 17)
+        assert tuple(window.live_image.get(150, 50)) == (240, 240, 240)
+    finally:
+        window.close()
+
+
+def test_closing_the_window_stops_the_live_view(tmp_path: Path) -> None:
+    import io
+
+    from PIL import Image
+
+    from consent_signup.liveview import Frame
+
+    out = io.BytesIO()
+    Image.new("RGB", (40, 40), (240, 240, 240)).save(out, format="PNG")
+
+    window = make_window(tmp_path / "run.json")
+    live = window.attach_live_view(lambda: Frame(png=out.getvalue()))
+    window.close()
+
+    assert not live.running
+
+
 def test_the_cli_refuses_cleanly_without_a_display(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
