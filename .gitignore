@@ -34,6 +34,8 @@ data/usernames.txt
 data/usernames.state.json
 data/proxies.txt
 data/egress.state.json
+data/mailboxes.txt
+data/mailplan.json
 
 # Operator profile sources (docs/PROFILES.md)
 data/names.txt

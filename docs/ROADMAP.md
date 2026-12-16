@@ -39,6 +39,7 @@ typing and the operator making every decision.
 - [x] Email vault: pre-provisioned addresses consumed in order — #26
 - [x] Gmail alias-aware OTP reader on one inbox — #27
 - [ ] Plus-alias / dot-streak generation wired into a run — #28 (generator and vault hand-off landed)
+- [x] Multi-inbox session picker: choose inboxes and alias trick per session — #66 (file list, session pick, trick choice, round-robin, per-inbox keyring ref, CLI `--mail-pick`/`--mail-plan`, 22 tests)
 - [x] Username vault with taken-name skipping — #29
 - [x] Username generation from a base name — #30
 - [ ] Single tested source of truth for selectors — #14 (one 15-entry checklist landed, two
