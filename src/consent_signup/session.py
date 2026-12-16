@@ -33,9 +33,12 @@ import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
 from .failures import lookup
+
+# Forward reference: Process is defined below
+Launcher = Callable[[Sequence[str]], "Process"]
 
 #: Where run directories live unless the caller says otherwise.
 DEFAULT_ROOT = Path(".runs")
@@ -226,7 +229,7 @@ class Session:
         *,
         root: Path = DEFAULT_ROOT,
         keep_profile: bool = False,
-        launcher: Any = spawn,
+        launcher: Launcher = spawn,
     ) -> None:
         if not RUN_ID.match(run_id) or ".." in run_id:
             raise ValueError(f"run id {run_id!r} is not a directory name")
@@ -235,7 +238,7 @@ class Session:
         self.run_dir = self.root / run_id
         self.profile = self.run_dir / PROFILE_NAME
         self.keep_profile = keep_profile
-        self._launcher = launcher
+        self._launcher: Launcher = launcher
         self._process: Process | None = None
 
     # ---------------------------------------------------------------- lifecycle

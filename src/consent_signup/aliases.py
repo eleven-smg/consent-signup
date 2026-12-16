@@ -24,8 +24,29 @@ import random
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from enum import Enum
 
 GMAIL_DOMAINS = frozenset({"gmail.com", "googlemail.com"})
+
+
+class AliasTrick(str, Enum):
+    """Which Gmail spelling trick the session uses, chosen by the operator up front.
+
+    ``DOT`` is the default: it needs no tag to remember, and a dot-streak address looks like an
+    ordinary address rather than a tagged one. ``PLUS`` is the fallback when the dot variants of a
+    short local part run out. ``BOTH`` is the historical behaviour: dots first, then tags.
+    """
+
+    DOT = "dot"
+    PLUS = "plus"
+    BOTH = "both"
+
+    @classmethod
+    def _missing_(cls, value: object) -> AliasTrick | None:
+        if isinstance(value, str):
+            return cls(value.lower())
+        return None
+
 
 #: Dot streaking multiplies by 2**(n-1). Past this length the list is not worth building, and the
 #: generator falls back to plus tags only.
@@ -119,8 +140,10 @@ class AliasGenerator:
         dot_limit: int = 25,
         max_aliases: int = 1000,
         exclude: Iterable[str] = (),
+        trick: AliasTrick = AliasTrick.BOTH,
     ) -> None:
         self.address = GmailAddress.parse(address)
+        self.trick = AliasTrick(trick)
         self._tags = tuple(_normalise_tag(tag) for tag in tags)
         self._seed = seed
         self._dot_limit = dot_limit
@@ -154,7 +177,9 @@ class AliasGenerator:
 
     def _candidates(self) -> Iterator[str]:
         variants = (
-            dot_variants(self.address.bare) if len(self.address.bare) <= DOT_BASE_LIMIT else []
+            dot_variants(self.address.bare)
+            if self.trick is not AliasTrick.PLUS and len(self.address.bare) <= DOT_BASE_LIMIT
+            else []
         )
         if variants:
             # Seeded on purpose: the same operator should get the same order after a restart.
@@ -162,6 +187,11 @@ class AliasGenerator:
             random.Random(self._seed).shuffle(variants)  # noqa: S311
             for local in variants[: self._dot_limit]:
                 yield f"{local}@{self.address.domain}"
+
+        if self.trick is AliasTrick.DOT:
+            # The operator picked dots only. Running out is a visible "switch trick or add an
+            # inbox", never a silent change of trick mid-session.
+            return
 
         for tag in self._tags:
             yield self.address.with_tag(tag)

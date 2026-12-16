@@ -300,6 +300,38 @@ matched interface, and says it cannot prove the traffic uses that interface.
 
 ---
 
+## 12b. Pick the mailbox or mailboxes for this session
+
+The operator lists every Gmail inbox they own in `data/mailboxes.txt` (`label=address` or just
+`address`). At session start they pick which inboxes to use and which alias trick:
+
+```console
+$ consent-signup --mailboxes-file data/mailboxes.txt --mail-pick all --alias-trick dot
+session mail plan: 4 inbox(es), trick dot
+  1. erickeatontk@gmail.com  erickeatontk@gmail.com  (2047 dot aliases)
+  2. winfreyroy30@gmail.com  winfreyroy30@gmail.com  (2047 dot aliases)
+  3. breninsteve@gmail.com  breninsteve@gmail.com  (1023 dot aliases)
+  4. russellwilsonson124@gmail.com  russellwilsonson124@gmail.com  (0 dot aliases)
+saved data/mailplan.json
+```
+
+**Tricks:**
+- `dot` (default): Gmail ignores dots; a dotted address looks ordinary.
+- `plus`: Explicit tags like `+shop`; useful when dots run out.
+- `both`: Dots first, then plus tags.
+
+The plan is saved to `data/mailplan.json`. Each inbox has its own app password in the keyring
+(`consent-signup/mailbox:<identity>`). The old shared entry `consent-signup/mailbox` is the
+fallback.
+
+```console
+$ consent-signup --mail-plan
+```
+
+Shows the saved plan with alias capacities.
+
+---
+
 ## 13. Check the two opt-in extras
 
 2FA and notifications are both off until you turn them on, and both refuse rather than fall back to
@@ -859,7 +891,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `1081 passed, 4 skipped, 2 deselected` (1085 collected; the 2 live tests are
+Expected: `1103 passed, 4 skipped, 2 deselected` (1107 collected; the 2 live tests are
 deselected on purpose). The four skips are platform-gated (POSIX permission bits and a link check
 this Windows account cannot do). The two live tests are not collected at all by a plain `pytest`.
 
@@ -880,7 +912,7 @@ $ ruff format --check .
 $ mypy
 ```
 
-Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 60 source
+Expected: `All checks passed!`, `N files already formatted`, `Success: no issues found in 61 source
 files`. The file count depends on what is in your checkout, so only the three verdicts matter.
 
 ---

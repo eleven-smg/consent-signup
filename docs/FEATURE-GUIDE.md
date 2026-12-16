@@ -69,6 +69,34 @@ history    1 transition(s)
 - Redaction runs on read as well as write, so a hand-edited checkpoint cannot put a credential in
   your terminal.
 
+### `--mail-pick` / `--mail-plan` — multi-inbox session picker
+
+```console
+$ consent-signup --mailboxes-file data/mailboxes.txt --mail-pick all --alias-trick dot
+session mail plan: 4 inbox(es), trick dot
+  1. erickeatontk@gmail.com  erickeatontk@gmail.com  (2047 dot aliases)
+  2. winfreyroy30@gmail.com  winfreyroy30@gmail.com  (2047 dot aliases)
+  3. breninsteve@gmail.com  breninsteve@gmail.com  (1023 dot aliases)
+  4. russellwilsonson124@gmail.com  russellwilsonson124@gmail.com  (0 dot aliases)
+saved data/mailplan.json
+```
+
+The operator lists every Gmail inbox they own in `data/mailboxes.txt` (`label=address` or just
+`address`). At session start they pick which inboxes to use (`all`, `1,3`, labels, addresses, or
+interactive) and which alias trick:
+
+| Trick | When to use |
+| --- | --- |
+| `dot` (default) | Gmail ignores dots; a dotted address looks ordinary and needs no tag to remember. |
+| `plus` | Explicit tags like `+shop`; useful when dots run out or the operator wants visible tags. |
+| `both` | Dots first, then plus tags; the historical behaviour. |
+
+The plan is saved to `data/mailplan.json` and reused for the session. Several selected inboxes share
+the work round-robin. Each alias knows its inbox, so the code reader connects to the mailbox that
+actually received the message. Each inbox has its own app password in the keyring
+(`consent-signup/mailbox:<identity>`); the old shared `consent-signup/mailbox` entry is the
+single-inbox fallback.
+
 ### `--vault EMAILS` — the email queue, masked
 
 ```console
@@ -984,13 +1012,13 @@ becomes part of an image.
 
 ## Repository plumbing
 
-- **Tests:** 1087 collected, 1081 pass, 4 skips, 2 live tests **deselected**. The skips are three
+- **Tests:** 1109 collected, 1103 pass, 4 skips, 2 live tests **deselected**. The skips are three
   POSIX permission-bit checks on Windows and one link check this Windows account does not permit.
   The two live tests (a real page, and two contexts not sharing cookies) are deselected by
   `addopts = -m "not live"` and run only under `pytest -m live` with `CONSENT_LIVE_URL` plus
   `CONSENT_LIVE_ACK=i-am-watching`; `tests/test_live_gate.py` proves the selection in a subprocess.
   No other test touches a live page, a real mailbox or a network service.
-- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 60 source modules.
+- **Lint:** `ruff check`, `ruff format --check`, `mypy --strict` on 61 source modules.
 - **CI:** lint and tests on Python 3.10, 3.11 and 3.12, plus gitleaks on every push and pull request.
 - **Pre-commit:** ruff, ruff-format, secret scanning, `detect-private-key`.
 - **Issue backlog:** 49 issues generated from `issues/backlog.json` with
@@ -998,7 +1026,7 @@ becomes part of an image.
 
 ```console
 $ pytest -q
-1081 passed, 4 skipped, 2 deselected
+1103 passed, 4 skipped, 2 deselected
 
 $ ruff check .
 All checks passed!

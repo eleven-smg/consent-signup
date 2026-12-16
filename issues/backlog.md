@@ -57,6 +57,7 @@ already taken, the title is matched instead, so a re-run never duplicates an iss
 | #63 | xray: redacted AI brief for virality analysis | M2 — MVP | `area/observability` `area/cli` `type/feature` `milestone/m2` |
 | #64 | warm-up planner: a readable day-by-day budget | M2 — MVP | `area/state` `area/cli` `type/feature` `milestone/m2` |
 | #65 | warm-up runner: spend the plan, one account at a time | M3 — hardening and community | `area/browser` `area/state` `type/feature` `milestone/m3` |
+| #66 | Multi-inbox session picker: choose Gmail inboxes and alias trick per session | M2 — MVP | `area/state` `type/feature` `milestone/m2` |
 
 ---
 
@@ -2922,4 +2923,45 @@ runner without the browser layer is a fiction.
 
 The runner is where warm-up becomes automation. Keep the operator's hands on the wheel: one account,
 visible browser, stop on anything unexpected.
+
+## #66 — Multi-inbox session picker: choose Gmail inboxes and alias trick per session
+
+**Milestone:** M2 — MVP  
+**Labels:** `area/state`, `type/feature`, `milestone/m2`
+
+## Context
+
+Issues #27 and #28 implement one Gmail inbox with alias generation. The operator may own several
+inboxes and wants to choose at the start of a session which to use, and whether to use dot aliases
+(default), plus tags, or both.
+
+## Task
+
+1. A file `data/mailboxes.txt` lists the operator's inboxes (`label=address` or just `address`).
+2. `consent-signup --mail-pick` reads the list and lets the operator choose:
+   - which inboxes (`all`, `1,3`, labels, addresses, or interactive)
+   - which alias trick: `dot` (default), `plus`, or `both`
+3. The plan is saved to `data/mailplan.json` and reused for the session.
+4. Several selected inboxes share the work round-robin.
+5. Each alias knows its inbox, so the code reader connects to the mailbox that actually received
+   the message.
+6. Each inbox has its own app password in the keyring (`consent-signup/mailbox:<identity>`).
+   The old shared `consent-signup/mailbox` entry is the single-inbox fallback.
+
+## Acceptance criteria
+
+- [ ] The operator lists every Gmail inbox they own in a file
+- [ ] At session start, they pick which inboxes to use (one or several)
+- [ ] Each inbox can use dot aliases, plus tags, or both, chosen once per session
+- [ ] The plan is saved and reused; no per-account override
+- [ ] Several selected inboxes share the work round-robin
+- [ ] Each alias knows its inbox; the code reader connects to the right mailbox
+- [ ] Each inbox has its own app password in the keyring
+- [ ] The old shared keyring entry is the single-inbox fallback
+
+## Hints
+
+Reuse `consent_signup.aliases.AliasGenerator` for the dot/plus generation. The trick choice
+belongs in `AliasGenerator` so the generator never mixes tricks mid-session. `consent_signup.cli`
+already has `--mailbox-check`; extend it to prefer the per-inbox keyring ref.
 

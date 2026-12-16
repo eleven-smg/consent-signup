@@ -283,6 +283,26 @@ going. `StepWindow.attach_live_view(provider)` adds a once-a-second thumbnail wi
 painted out before downscaling; there is no CLI flag for it yet because the browser feed is not
 wired. `--unattended` does not exist yet and is deliberately not documented as a working flag.
 
+### Mailbox session picker (`--mail-pick` / `--mail-plan`)
+
+```console
+$ consent-signup --mailboxes-file data/mailboxes.txt --mail-pick all --alias-trick dot
+```
+
+The operator lists every Gmail inbox they own in `data/mailboxes.txt` (`label=address` or just
+`address`). At the start of a session they pick:
+
+* **Which inboxes to use:** `all`, a comma list of indices/labels/addresses, or interactive.
+* **Which alias trick:** `dot` (default, looks ordinary), `plus` (explicit tags), or `both`
+  (dots then plus).
+
+The plan is saved to `data/mailplan.json` and reused by the runner. Each alias knows its inbox,
+and each inbox has its own app password in the keyring (`consent-signup/mailbox:<identity>`).
+The old shared `consent-signup/mailbox` entry still works for single-inbox mode.
+
+`--mail-plan` prints the saved plan and its dot-alias capacity. `--mailbox-check` now prefers the
+per-inbox keyring entry and falls back to the shared one.
+
 `--map-window` exits `3` with `E-UI-NO-TOOLKIT` where there is no Tk or no display, and the message
 points at `--map`. Both exit `2` for a checkpoint that cannot be read. See
 [STEPMAP.md](STEPMAP.md#the-same-map-in-a-window).

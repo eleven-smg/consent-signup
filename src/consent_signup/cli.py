@@ -205,6 +205,36 @@ def build_parser() -> argparse.ArgumentParser:
         help="with --mailbox-check, the folder to select (default: INBOX)",
     )
     parser.add_argument(
+        "--mailboxes-file",
+        metavar="PATH",
+        default="data/mailboxes.txt",
+        help="the inboxes you own, one per line ('label=address' or 'address')",
+    )
+    parser.add_argument(
+        "--mail-plan-path",
+        metavar="PATH",
+        default="data/mailplan.json",
+        help="where this session's mail plan is saved",
+    )
+    parser.add_argument(
+        "--mail-plan",
+        action="store_true",
+        help="show this session's saved mail plan: inboxes, trick and alias capacity",
+    )
+    parser.add_argument(
+        "--mail-pick",
+        nargs="?",
+        const="",
+        metavar="SELECTION",
+        help="pick this session's inboxes: 'all', '1', '1,3' or addresses; no value asks you",
+    )
+    parser.add_argument(
+        "--alias-trick",
+        choices=["dot", "plus", "both"],
+        default="dot",
+        help="with --mail-pick: dot aliases (default), plus tags, or both",
+    )
+    parser.add_argument(
         "--session-check",
         metavar="RUN_ID",
         help="create a fresh run profile, print its paths, then remove it",
@@ -605,16 +635,35 @@ def mailbox_check(
         print("--mailbox-check needs --mailbox-user", file=sys.stderr)
         return EXIT_USAGE
 
+    # Each inbox can have its own app password. The old shared entry still works for one inbox.
+    from .mailplan import mailbox_secret_for
+
+    store_obj = store or KeyringStore()
+    per_inbox = ""
     try:
-        password = (store or KeyringStore()).get_secret(MAILBOX_SECRET)
-    except PasswordError as exc:
-        print(f"{exc.code or 'E-VAULT-NO-PASSWORD'}: {exc}", file=sys.stderr)
-        print(
-            'store the app password first: python -c "import keyring; '
-            "keyring.set_password('consent-signup', 'mailbox', '<app password>')\"",
-            file=sys.stderr,
-        )
-        return EXIT_REFUSED
+        per_inbox = mailbox_secret_for(user)
+    except ValueError:
+        per_inbox = ""
+
+    password = ""
+    if per_inbox:
+        try:
+            password = store_obj.get_secret(per_inbox)
+        except PasswordError:
+            password = ""
+    if not password:
+        try:
+            password = store_obj.get_secret(MAILBOX_SECRET)
+        except PasswordError as exc:
+            print(f"{exc.code or 'E-VAULT-NO-PASSWORD'}: {exc}", file=sys.stderr)
+            ref = per_inbox or MAILBOX_SECRET
+            service, name = ref.split("/", 1)
+            print(
+                'store the app password first: python -c "import keyring; '
+                f"keyring.set_password('{service}', '{name}', '<app password>')\"",
+                file=sys.stderr,
+            )
+            return EXIT_REFUSED
 
     moment = clock or SystemClock()
     options: dict[str, Any] = {
@@ -640,6 +689,83 @@ def mailbox_check(
     print(
         f"mailbox ok: {host} {folder}, {len(codes)} code(s) in the last {window / 60:.0f} minutes"
     )
+    return EXIT_OK
+
+
+def select_inboxes(inboxes: list[Any], selection: str) -> list[Any]:
+    """Turn 'all', '1,3', a label or an address into the session's inboxes, in pick order."""
+    from .mailplan import MailPlanError
+
+    if selection.strip().lower() in {"all", "*"}:
+        return list(inboxes)
+    chosen: list[Any] = []
+    for part in selection.split(","):
+        token = part.strip()
+        if not token:
+            continue
+        if token.isdigit():
+            index = int(token)
+            if not 1 <= index <= len(inboxes):
+                raise MailPlanError(f"there is no inbox {index}; pick 1-{len(inboxes)} or all")
+            chosen.append(inboxes[index - 1])
+            continue
+        matches = [
+            inbox
+            for inbox in inboxes
+            if token.lower() in {inbox.address, inbox.identity, inbox.name.lower()}
+        ]
+        if not matches:
+            raise MailPlanError(f"no inbox matches {token!r} in the list")
+        chosen.append(matches[0])
+    unique: list[Any] = []
+    for inbox in chosen:
+        if inbox.identity not in {item.identity for item in unique}:
+            unique.append(inbox)
+    if not unique:
+        raise MailPlanError("nothing was selected")
+    return unique
+
+
+def mail_pick(args: argparse.Namespace, *, input_fn: Callable[[str], str] = input) -> int:
+    """Choose this session's inboxes and alias trick, then save the plan. No secrets involved."""
+    from .mailplan import MailPlan, MailPlanError, load_inboxes
+
+    try:
+        inboxes = load_inboxes(args.mailboxes_file)
+    except MailPlanError as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_USAGE
+
+    selection = (args.mail_pick or "").strip()
+    if not selection:
+        for index, inbox in enumerate(inboxes, 1):
+            print(f"  {index}. {inbox.name}  {inbox.address}  ({inbox.dot_capacity} dot aliases)")
+        selection = (input_fn("which inboxes? (1, 1,3 or all) [1]: ") or "1").strip() or "1"
+
+    try:
+        plan = MailPlan(
+            inboxes=tuple(select_inboxes(inboxes, selection)),
+            trick=args.alias_trick,
+        )
+    except MailPlanError as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_USAGE
+
+    path = plan.save(args.mail_plan_path)
+    print(plan.render())
+    print(f"saved {path}")
+    return EXIT_OK
+
+
+def mail_plan_show(args: argparse.Namespace) -> int:
+    from .mailplan import MailPlan, MailPlanError
+
+    try:
+        plan = MailPlan.load(args.mail_plan_path)
+    except MailPlanError as exc:
+        print(str(exc), file=sys.stderr)
+        return EXIT_USAGE
+    print(plan.render())
     return EXIT_OK
 
 
@@ -948,6 +1074,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.egress_check:
         return egress_check(Path(args.egress_check), as_json=args.json)
+
+    if args.mail_pick is not None:
+        return mail_pick(args)
+
+    if args.mail_plan:
+        return mail_plan_show(args)
 
     if args.mailbox_check:
         return mailbox_check(

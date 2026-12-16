@@ -7,6 +7,15 @@ versions follow [SemVer](https://semver.org/).
 
 ### Added
 
+- **Multi-inbox session picker (#50).** `consent-signup --mail-pick` reads `data/mailboxes.txt`,
+  lets the operator choose one or several inboxes and the alias trick (`dot` default, `plus`, or
+  `both`), and saves the plan to `data/mailplan.json`. Several selected inboxes share the work
+  round-robin. Each alias knows its inbox, so the code reader connects to the mailbox that actually
+  received the message. Each inbox has its own app password in the keyring
+  (`consent-signup/mailbox:<identity>`); the old shared `consent-signup/mailbox` entry is the
+  single-inbox fallback. 22 new tests covering parsing, round-robin, trick choices, capacity, and
+  the per-inbox keyring ref.
+
 - **Live view and minimise/restore (#43).** `liveview.redact_frame` paints the input rectangles
   solid **before** downscaling, so the window never holds an unredacted picture of a password or a
   code (resampling first would smear one into neighbouring pixels). `LiveView` polls a provider on
