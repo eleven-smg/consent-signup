@@ -171,6 +171,69 @@ def test_verdict_renders_the_stop_instruction() -> None:
     assert "does not report success" in rendered
 
 
+def test_a_face_liveness_page_is_a_human_challenge_not_a_signup_form() -> None:
+    verdict = classify(
+        PageSignal(
+            url="https://x.com/i/jf/onboarding/web?mode=signup#/s/face_liveness/r-uguy4",
+            title="(1) X - The Everything App / X",
+            text=(
+                "To view keyboard shortcuts, press question mark View keyboard shortcuts "
+                "(1) X - The Everything App / X Confirm you're a human Before signing into X, "
+                "we need to verify that you're a real person Your browser may prompt you to "
+                "allow camera permissions. Your photo will never be stored or used to identify "
+                "you. This check flashes different colors. Use caution if you are photosensitive. "
+                "Confirm with Face"
+            ),
+        )
+    )
+
+    assert verdict.state is PageState.CHALLENGE
+    assert verdict.needs_takeover is True
+    assert verdict.stops is False
+    rendered = render_verdict(verdict)
+    assert "challenge" in rendered
+    assert "take over" in rendered
+
+
+def test_the_face_liveness_challenge_beats_signup_text_on_the_same_page() -> None:
+    verdict = classify(
+        PageSignal(
+            url="https://x.com/i/jf/onboarding/web?mode=signup",
+            text=(
+                "See what's happening Select an option below: Continue with phone "
+                "Continue with Google Continue with Apple or Email or username Continue "
+                "Confirm you're a human Confirm with Face"
+            ),
+        )
+    )
+
+    assert verdict.state is PageState.CHALLENGE
+
+
+def test_an_existing_account_prompt_is_the_sign_in_form() -> None:
+    verdict = classify(
+        PageSignal(
+            url="https://x.com/i/jf/onboarding/web?mode=signup",
+            title="X - The Everything App / X",
+            text=(
+                "Use password Confirm your account Enter the information associated with your "
+                "account. Username Continue"
+            ),
+        )
+    )
+
+    assert verdict.state is PageState.LOGIN_FORM
+
+
+def test_the_liveness_fixture_classifies_every_page() -> None:
+    path = Path(__file__).resolve().parent / "fixtures" / "liveness-2026-12-18.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+
+    for page in payload["pages"]:
+        verdict = classify(PageSignal(url=page["url"], title=page["title"], text=page["text"]))
+        assert verdict.state.value == page["expected"], page
+
+
 def test_an_address_refusal_beats_the_signup_form_rule_and_stops() -> None:
     verdict = classify(
         PageSignal(

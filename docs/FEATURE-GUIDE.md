@@ -799,7 +799,10 @@ a live drive needs every selector for its step (the email step has both)
 ```
 
 - `consent-browser classify page.json` names the state of one page signal (`-` reads stdin). A
-  challenge, checkpoint or rate limit exits `3` and prints the take-over instruction.
+  challenge, checkpoint or rate limit exits `3` and prints the take-over instruction. A face-liveness
+  page ("Confirm you're a human", "Confirm with Face", `#/s/face_liveness`) is a `challenge`; an
+  address refusal ("something is not right ... different method to sign up") and a suspended
+  account are stop states that also exit `3`.
 - `consent-browser captcha observation.json` checks a visible frame, then a visible container, then
   page text, then a timeout. Unknown pages fail safe as `challenge-present` and exit `3`; a
   checkpoint or rate limit exits `3` as `other_block`, not as a CAPTCHA; known clear pages exit

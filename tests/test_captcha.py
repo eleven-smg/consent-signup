@@ -124,6 +124,20 @@ def test_a_page_level_indicator_is_the_third_signal() -> None:
     assert result.reason == "a human challenge is on screen"
 
 
+def test_a_face_liveness_page_counts_as_a_page_level_challenge() -> None:
+    result = detect_captcha(
+        CaptchaObservation(
+            page=PageSignal(
+                url="https://x.com/i/jf/onboarding/web?mode=signup#/s/face_liveness/r-uguy4",
+                text="Confirm you're a human. Confirm with Face.",
+            )
+        )
+    )
+
+    assert result.present is True
+    assert result.source is CaptchaSource.PAGE
+
+
 def test_the_unknown_page_fixture_fails_safe_as_challenge_present() -> None:
     payload = json.loads((FIXTURES / "captcha-unknown.json").read_text(encoding="utf-8"))
 
