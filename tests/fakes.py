@@ -120,6 +120,9 @@ class PageDriver:
     def click(self, text: str) -> None:
         self.page.click_text(text)
 
+    def settle(self, previous: PageSignal, *, timeout_ms: int = 15000) -> PageSignal:
+        return self.page.read()
+
     def screenshot(self, path: Path) -> None:
         self.page.screenshot(path)
 

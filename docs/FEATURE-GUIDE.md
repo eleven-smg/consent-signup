@@ -871,8 +871,12 @@ step email  page signup-form
 The driver encodes three live facts: it waits for the field before naming the page (X shows a
 spinner for 6-10 s on a cold profile); it treats Continue as enabled only when the visible text
 sits inside a `<button>`, because X renders the disabled one as a styled `div`; and two visible
-matches raise `E-SELECTOR-MOVED` instead of picking one. Playwright is imported only inside
-`launch`; bundled Chromium is tried first and installed Chrome second.
+matches raise `E-SELECTOR-MOVED` instead of picking one. After a consented click it waits, bounded,
+for the single-page app to leave the state it was in before the click (the 2026-12-18 runs showed
+the refusal or code screen about a second later). A refusal or suspension already on the page stops
+the step before anything is filled or clicked. A stop state, a take-over state or an unknown page
+is never `ready` (exit `3`). Playwright is imported only inside `launch`; bundled Chromium is tried
+first and installed Chrome second.
 
 **No headless mode, ever (#43).** `consent-browser drive --headless` and
 `consent-browser record --headless` exit `2` with `E-HEADLESS`, and
@@ -888,9 +892,10 @@ every reason to stop, not a boolean — `captcha` when a challenge is present an
 step continues. A raw observation is detected first, so "I did not look" can never be reported as "no
 challenge".
 
-**Not built yet:** the live view (one downscaled screenshot per second with input values blanked),
-the **Restore window** button, and `--unattended` itself. They belong to the visible map in #6 and
-are not documented here as if they exist.
+**Not built yet:** `--unattended` itself and the browser frame feed that supplies real frames to
+the window's live view (see the window section above for what has landed: the redacted live view
+and minimise/restore). They belong to the visible map in #6 and are not documented here as if they
+exist.
 
 **CAPTCHA live-verification limit:** fixture tests prove the detector and the semantic DOM adapter,
 but no real provider challenge has been available during an authorised run. That live check is
