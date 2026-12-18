@@ -824,8 +824,9 @@ a live drive needs every selector for its step (the email step has both)
   It exits `0` only when the field was filled and Continue reached `enabled`; a challenge, an
   unknown page or a control that never enables exits `3` with the operator told to review the page.
   A field wait that expires is a possible challenge requiring visual confirmation, not a clear
-  page. `--screenshot` writes a PNG. Nothing is typed by default and nothing is clicked
-  without `--submit`, which also needs a `Run` and a fresh `ConsentGate` action.
+  page. `--screenshot` writes a PNG and `--json` prints the same facts as one object. Nothing is
+  typed by default and nothing is clicked without `--submit`, which also needs a `Run` and a fresh
+  `ConsentGate` action.
 - `--egress-config config.json` proves the network route before the run directory is created
   and passes the proxy to Playwright at context level. A dead proxy exits `3` and leaves no
   window, no profile and no run directory.

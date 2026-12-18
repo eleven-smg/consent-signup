@@ -54,7 +54,7 @@ Everything except `drive` is offline. `drive` opens one headed window:
 | `captcha-extension [PATH] [--json]` | verify every file in the pinned extension against `PINNED.json`; does not load it | `0` verified, `3` `E-CAPTCHA-PIN` |
 | `rehearse FILE [--json]` | walk a scripted page sequence, including a take-over | `0` complete, `3` stopped |
 | `fields FILE [--locale L] [--require a,b] [--json]` | resolve the fields on a page description without reading their labels | `0` resolved, `3` `E-SELECTOR-MOVED` |
-| `drive [--fill ADDRESS] [--submit] [--screenshot FILE] [--egress-config FILE] [--captcha-settings FILE]` | open one headed window and run the email step up to submit; `auto` proves its key and pinned extension before launch | `0` ready, `3` handed over or refused |
+| `drive [--fill ADDRESS] [--submit] [--screenshot FILE] [--egress-config FILE] [--captcha-settings FILE] [--json]` | open one headed window and run the email step up to submit; `auto` proves its key and pinned extension before launch | `0` ready, `3` handed over or refused |
 | `record [--url URL] [--minutes N] [--poll S] [--settle N] [--out DIR] [--json]` | keep one headed window open and save the structural facts of every page you reach; never a value, never page text | `0`, `2` for a bad budget |
 | `profiles [list\|reserve\|reset\|open] [ACCOUNT] [--root DIR] [--proxy LABEL] [--all] [--state FILE] [--json]` | one isolated browser profile per account: list, create, delete, or open one visibly for inspection | `0`, `2` for a missing account id, `3` on a registry refusal |
 
@@ -220,6 +220,41 @@ What the pass proves:
   field, never for a fixed number of seconds.
 - A second password input is present with `inert`, `opacity: 0` and `pointer-events: none`. It is
   an autofill decoy, not a field; a driver must ignore invisible inputs.
+
+### The manual signup recording (2026-12-17)
+
+An operator-watched signup in a separate normal Chrome profile (no Playwright, no recorder) was
+screen-recorded. It proves the whole page order in the real UI, from the first screen to the home
+feed, and it changes what the next live pass should expect. Only the browser's visible text and
+address-bar routes are evidence here; no DOM was captured, so the selector checklist stays at
+`2 of 15 verified`.
+
+| Order | Route fragment | Visible page | Controls seen |
+| --- | --- | --- | --- |
+| 1 | `/i/jf/onboarding/web?mode=signup` | phone / Google / Apple buttons, then "Email or username" | text field + Continue |
+| 2 | `#/verify_code/<id>` | "We sent a security code to your email" | six one-digit boxes, retry countdown, Continue |
+| 3 | `#/signup_dob/<id>` | "When's your birthday?" | Month, Day and Year dropdowns + Continue |
+| 4 | `#/unified_signup/<id>` | "Set up your account" | Name, Username (with `@` prefix, availability line and suggestions), Password with show/hide eye + Continue |
+| 5 | `#/signup_preferences/<id>` | "Privacy preferences" | one toggle ("Let people find your account by your email") + Continue |
+| 6 | `post_signup` → `#/upload_photo/<id>` | "Set a profile picture" | Upload a profile photo, Skip for now |
+| 7 | `#/enable_notifications/<id>` | "Never miss a moment" | Enable Notifications, Not Now |
+| 8 | `/home` | home feed | the new account was shown as **suspended immediately** after creation |
+
+What this means for the backlog:
+
+- The old checklist guessed a separate code field with `name="code"`. The real code page is six
+  single-digit boxes under a route hash, so `verify_code` must be recorded from that page's DOM
+  before it can be marked verified.
+- There is now a real birthday step between the code and the account form; the step map and
+  selectors have no birthday entry yet, so a live driver would hand over there.
+- Signup completes on `#/unified_signup/<id>`, not on a separate "Sign up" button. The password
+  field there has a show/hide eye control.
+- Onboarding asks for a profile picture first and notifications second (`Skip for now` / `Not
+  Now`). It does not ask for a bio or topics in this build.
+- A brand-new account landed on the home feed already suspended. A tool that reports "done" at
+  `/home` must also recognise the suspension notice, or it will call a suspended account a success.
+- The recording used the operator's own Gmail address, not the planned alias, so the mailbox-plan
+  end-to-end path and the alias inbox routing are still unverified live.
 
 ## Finding a field without reading its label (#9)
 
