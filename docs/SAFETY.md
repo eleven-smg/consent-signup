@@ -52,10 +52,12 @@ returns every reason a run must stop, not a boolean:
 | A challenge is present and the saved CAPTCHA mode is not `auto` | `captcha` |
 | An identity, checkpoint or rate-limit page | `checkpoint`, `rate-limited` |
 | A page no rule can name | `unknown-page` |
+| A suspended account | `suspended` |
 | A consent action is pending | `consent` |
 | A failure that needs a choice | `decision` |
 
-An ordinary step (`logged-out`, `login-form`, `signup-form`, `verify-code`) continues. A raw
+An ordinary step (`logged-out`, `login-form`, `signup-form`, `verify-code`, `birthday-form`,
+`notifications-prompt`) continues. A raw
 observation passed in is detected first, so "I did not look" can never be reported as "no challenge".
 `E-HEADLESS` is in [FAILURES.md](FAILURES.md).
 

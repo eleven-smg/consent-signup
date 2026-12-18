@@ -27,7 +27,7 @@ typing and the operator making every decision.
 - [x] Run state machine with checkpoints — #2
 - [ ] Step map with take-over and resume - #6 (terminal map, the Tk window with per-row buttons,
   keyboard control and pause-on-close, the offline classifier and the visible email step landed;
-  the other five steps and wiring the window to the live driver wait on #14)
+  the other steps and wiring the window to the live driver wait on #14)
 - [x] Redacting logger — #10
 - [x] Email adapter interface + IMAP adapter — #17
 - [x] OTP retrieval with expiry and bounded polling — #18
@@ -42,8 +42,8 @@ typing and the operator making every decision.
 - [x] Multi-inbox session picker: choose inboxes and alias trick per session — #66 (file list, session pick, trick choice, round-robin, per-inbox keyring ref, CLI `--mail-pick`/`--mail-plan`, 22 tests)
 - [x] Username vault with taken-name skipping — #29
 - [x] Username generation from a base name — #30
-- [ ] Single tested source of truth for selectors — #14 (one 15-entry checklist landed, two
-  live values; thirteen wait for a real signup)
+- [ ] Single tested source of truth for selectors — #14 (one 24-entry checklist landed, two
+  live values; twenty-two wait for a real signup)
 - [x] Bounded waits replace every sleep — #15
 - [x] Per-run session isolation - #16 (the directory rule, the driver wiring, the live
   no-profile smoke and the no-orphan containment proof all landed; macOS gap documented)

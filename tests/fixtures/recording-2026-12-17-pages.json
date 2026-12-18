@@ -1,0 +1,61 @@
+{
+  "note": "Hand-written page signals from the visible text and address-bar routes of the 2026-12-17 manual signup recording. No DOM, no account data, no personal content.",
+  "pages": [
+    {
+      "step": "verify",
+      "url": "https://x.com/i/flow/verify_code",
+      "title": "X",
+      "text": "We sent a security code to your email. Enter the code.",
+      "expected": "verify-code"
+    },
+    {
+      "step": "birthday",
+      "url": "https://x.com/i/flow/signup_dob",
+      "title": "X",
+      "text": "When's your birthday? Month. Day. Year.",
+      "expected": "birthday-form"
+    },
+    {
+      "step": "signup",
+      "url": "https://x.com/i/flow/unified_signup",
+      "title": "X",
+      "text": "Set up your account. Name. Username. Password.",
+      "expected": "signup-form"
+    },
+    {
+      "step": "signup",
+      "url": "https://x.com/i/flow/signup_preferences",
+      "title": "X",
+      "text": "Privacy preferences. Let people find your account by your email.",
+      "expected": "signup-form"
+    },
+    {
+      "step": "profile",
+      "url": "https://x.com/i/flow/upload_photo",
+      "title": "X",
+      "text": "Set a profile picture. Upload a profile photo. Skip for now.",
+      "expected": "profile-form"
+    },
+    {
+      "step": "notifications",
+      "url": "https://x.com/i/flow/enable_notifications",
+      "title": "X",
+      "text": "Never miss a moment. Enable Notifications. Not Now.",
+      "expected": "notifications-prompt"
+    },
+    {
+      "step": "review",
+      "url": "https://x.com/home",
+      "title": "Home / X",
+      "text": "Your account is suspended",
+      "expected": "suspended"
+    },
+    {
+      "step": "review",
+      "url": "https://x.com/i/flow/login",
+      "title": "X",
+      "text": "Sorry, something is not right. Please try using a different method to sign up.",
+      "expected": "unknown"
+    }
+  ]
+}

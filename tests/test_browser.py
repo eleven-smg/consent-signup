@@ -47,16 +47,24 @@ def clean_script() -> RehearsalScript:
             PageSignal(url="https://example.test/", text="Sign in. Create account."),
         ),
         Observation(
-            "signup",
-            PageSignal(text="Create your account. Phone, email, or username."),
+            "verify",
+            PageSignal(text="We sent a security code to your email. Enter the code."),
         ),
         Observation(
-            "verify",
-            PageSignal(text="Enter the code. Check your email."),
+            "birthday",
+            PageSignal(text="When's your birthday? Month, Day and Year."),
+        ),
+        Observation(
+            "signup",
+            PageSignal(text="Set up your account. Name. Username. Password."),
         ),
         Observation(
             "profile",
-            PageSignal(text="Edit profile. Add your bio."),
+            PageSignal(text="Set a profile picture. Skip for now."),
+        ),
+        Observation(
+            "notifications",
+            PageSignal(text="Never miss a moment. Enable Notifications. Not Now."),
         ),
         Observation("review", PageSignal(url="https://example.test/home")),
     )
@@ -73,7 +81,19 @@ def clean_script() -> RehearsalScript:
         (PageSignal(text="We need to confirm it is you"), PageState.CHECKPOINT),
         (PageSignal(text="Too many requests. Try again later."), PageState.RATE_LIMITED),
         (PageSignal(text="Enter the code we sent you"), PageState.VERIFY_CODE),
+        (
+            PageSignal(text="We sent a security code to your email"),
+            PageState.VERIFY_CODE,
+        ),
+        (PageSignal(text="When's your birthday?"), PageState.BIRTHDAY_FORM),
         (PageSignal(text="Create your account"), PageState.SIGNUP_FORM),
+        (PageSignal(text="Set up your account. Name. Username. Password."), PageState.SIGNUP_FORM),
+        (PageSignal(text="Privacy preferences"), PageState.SIGNUP_FORM),
+        (
+            PageSignal(text="Never miss a moment. Enable Notifications. Not Now."),
+            PageState.NOTIFICATIONS_PROMPT,
+        ),
+        (PageSignal(text="Your account is suspended"), PageState.SUSPENDED),
         (
             PageSignal(
                 url="https://x.com/i/jf/onboarding/web?mode=signup",
@@ -123,6 +143,24 @@ def test_verdict_renders_the_takeover_instruction() -> None:
 
     assert "challenge" in rendered
     assert "take over" in rendered
+
+
+def test_a_suspension_notice_beats_the_logged_in_home_rule() -> None:
+    verdict = classify(
+        PageSignal(url="https://example.test/home", text="Your account is suspended")
+    )
+
+    assert verdict.state is PageState.SUSPENDED
+    assert verdict.stops is True
+    assert verdict.needs_takeover is False
+
+
+def test_verdict_renders_the_stop_instruction() -> None:
+    rendered = render_verdict(classify(PageSignal(text="Your account is suspended")))
+
+    assert "suspended" in rendered
+    assert "stop:" in rendered
+    assert "does not report success" in rendered
 
 
 # ------------------------------------------------------------------- selectors
@@ -214,9 +252,11 @@ def test_a_challenge_pauses_then_resumes_at_the_same_step() -> None:
             Observation("email", PageSignal(text="Sign in. Create account.")),
             Observation("captcha", PageSignal(text="Verify you are human")),
             Observation("captcha", PageSignal(text="Sign in. Create account.")),
-            Observation("signup", PageSignal(text="Create your account")),
-            Observation("verify", PageSignal(text="Enter the code")),
-            Observation("profile", PageSignal(text="Edit profile")),
+            Observation("verify", PageSignal(text="We sent a security code")),
+            Observation("birthday", PageSignal(text="When's your birthday?")),
+            Observation("signup", PageSignal(text="Set up your account")),
+            Observation("profile", PageSignal(text="Set a profile picture")),
+            Observation("notifications", PageSignal(text="Never miss a moment")),
             Observation("review", PageSignal(url="https://example.test/home")),
         )
     )
@@ -233,6 +273,8 @@ def test_a_challenge_pauses_then_resumes_at_the_same_step() -> None:
         False,
         False,
         False,
+        False,
+        False,
     ]
 
 
@@ -242,7 +284,7 @@ def test_a_second_challenge_on_the_same_step_is_not_retried() -> None:
             Observation("email", PageSignal(text="Sign in.")),
             Observation("captcha", PageSignal(text="Verify you are human")),
             Observation("captcha", PageSignal(text="Verify you are human")),
-            Observation("signup", PageSignal(text="Create your account")),
+            Observation("verify", PageSignal(text="We sent a security code")),
         )
     )
 
@@ -259,9 +301,11 @@ def test_an_unknown_page_is_a_fail_safe_challenge_then_resumes() -> None:
             Observation("email", PageSignal(text="Sign in.")),
             Observation("captcha", PageSignal(text="a page we do not know")),
             Observation("captcha", PageSignal(text="Sign in. Create account.")),
-            Observation("signup", PageSignal(text="Create your account")),
-            Observation("verify", PageSignal(text="Enter the code")),
-            Observation("profile", PageSignal(text="Edit profile")),
+            Observation("verify", PageSignal(text="We sent a security code")),
+            Observation("birthday", PageSignal(text="When's your birthday?")),
+            Observation("signup", PageSignal(text="Set up your account")),
+            Observation("profile", PageSignal(text="Set a profile picture")),
+            Observation("notifications", PageSignal(text="Never miss a moment")),
             Observation("review", PageSignal(url="https://example.test/home")),
         )
     )
@@ -274,15 +318,41 @@ def test_an_unknown_page_is_a_fail_safe_challenge_then_resumes() -> None:
     assert "unrecognised" in report.records[1].reason
 
 
+def test_a_suspended_account_stops_the_walk_and_is_not_ok() -> None:
+    script = RehearsalScript(
+        observations=(
+            *clean_script().observations[:-1],
+            Observation(
+                "review",
+                PageSignal(url="https://example.test/home", text="Your account is suspended"),
+            ),
+        )
+    )
+
+    report = run_rehearsal(script)
+
+    assert report.ok is False
+    assert report.paused is False
+    assert report.final_state == "suspended"
+    assert report.stopped_at == "review"
+    assert "suspended" in report.stop_reason
+    assert "does not report success" in report.stop_reason
+    rendered = render_report(report)
+    assert "stopped at review" in rendered
+    assert "suspended" in rendered
+
+
 def test_a_script_that_ends_outside_the_app_is_not_ok() -> None:
     script = RehearsalScript(
         observations=(
             Observation("email", PageSignal(text="Sign in.")),
             Observation("captcha", PageSignal(text="Sign in.")),
-            Observation("signup", PageSignal(text="Create your account")),
-            Observation("verify", PageSignal(text="Enter the code")),
-            Observation("profile", PageSignal(text="Edit profile")),
-            Observation("review", PageSignal(text="Edit profile")),
+            Observation("verify", PageSignal(text="We sent a security code")),
+            Observation("birthday", PageSignal(text="When's your birthday?")),
+            Observation("signup", PageSignal(text="Set up your account")),
+            Observation("profile", PageSignal(text="Set a profile picture")),
+            Observation("notifications", PageSignal(text="Never miss a moment")),
+            Observation("review", PageSignal(text="Set a profile picture")),
         )
     )
 
@@ -297,8 +367,10 @@ def test_a_missing_step_is_reported() -> None:
         observations=(
             Observation("email", PageSignal(text="Sign in.")),
             Observation("captcha", PageSignal(text="Sign in.")),
-            Observation("signup", PageSignal(text="Create your account")),
-            Observation("profile", PageSignal(text="Edit profile")),
+            Observation("birthday", PageSignal(text="When's your birthday?")),
+            Observation("signup", PageSignal(text="Set up your account")),
+            Observation("profile", PageSignal(text="Set a profile picture")),
+            Observation("notifications", PageSignal(text="Never miss a moment")),
             Observation("review", PageSignal(url="https://example.test/home")),
         )
     )
@@ -342,8 +414,26 @@ def test_script_round_trips_and_report_serialises() -> None:
 def test_the_report_says_how_many_selectors_are_verified() -> None:
     rendered = render_report(run_rehearsal(clean_script()))
 
-    assert "2 of 15 verified" in rendered
+    ready, total = ready_count()
+    assert ready == 2
+    assert f"{ready} of {total} verified" in rendered
     assert "rehearsal uses names only" in rendered
+
+
+def test_the_recording_fixture_matches_the_step_order_and_states() -> None:
+    path = Path(__file__).resolve().parent / "fixtures" / "recording-2026-12-17-pages.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+
+    seen: list[str] = []
+    for page in payload["pages"]:
+        verdict = classify(PageSignal(url=page["url"], title=page["title"], text=page["text"]))
+        assert verdict.state.value == page["expected"], page
+        if verdict.state.value != "unknown":
+            seen.append(page["step"])
+
+    indexes = [STEPS.index(step) for step in seen]
+    assert indexes == sorted(indexes), "the recording must not move backwards in the step map"
+    assert set(seen) == set(STEPS) - {"email", "captcha"}
 
 
 def test_every_step_has_an_action() -> None:
@@ -357,18 +447,21 @@ def test_cli_steps_lists_the_unverified_checklist(capsys: pytest.CaptureFixture[
     assert browser_main(["steps"]) == 0
     out = capsys.readouterr().out
     assert "unverified" in out
-    assert "2 of 15 verified" in out
-    assert "email            2        2" in out
+    ready, total = ready_count()
+    assert f"{ready} of {total} verified" in out
+    email_row = next(line for line in out.splitlines() if line.startswith("email "))
+    assert email_row.split()[:3] == ["email", "2", "2"]
     assert "signup" in out
 
 
 def test_cli_steps_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert browser_main(["steps", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert payload["ready"] == 2
-    assert payload["total"] == 15
-    ready = [item["name"] for item in payload["steps"][0]["selectors"]]
-    assert ready == ["email_input", "email_continue"]
+    ready, total = ready_count()
+    assert payload["ready"] == ready == 2
+    assert payload["total"] == total == len(SELECTORS)
+    ready_names = [item["name"] for item in payload["steps"][0]["selectors"]]
+    assert ready_names == ["email_input", "email_continue"]
     assert [item["step"] for item in payload["steps"]] == list(STEPS)
 
 
@@ -377,7 +470,8 @@ def test_cli_steps_refuses_when_a_selector_is_unverified(
 ) -> None:
     assert browser_main(["steps", "--require-ready"]) == 3
     captured = capsys.readouterr()
-    assert "2 of 15 verified" in captured.out
+    ready, total = ready_count()
+    assert f"{ready} of {total} verified" in captured.out
     assert captured.err.startswith("E-BROWSER-SELECTOR:")
     assert "captcha" in captured.err
     assert "record them on a live page" in captured.err
@@ -395,6 +489,16 @@ def test_cli_classify_reads_a_file(tmp_path: Path, capsys: pytest.CaptureFixture
     payload = json.loads(capsys.readouterr().out)
     assert payload["state"] == "logged-in"
     assert payload["takeover"] is False
+    assert payload["stops"] is False
+
+    path.write_text(
+        json.dumps({"url": "https://example.test/home", "text": "Your account is suspended"}),
+        encoding="utf-8",
+    )
+    assert browser_main(["classify", str(path), "--json"]) == 3
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["state"] == "suspended"
+    assert payload["stops"] is True
 
 
 def test_cli_classify_refuses_bad_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

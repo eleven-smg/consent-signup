@@ -3,7 +3,7 @@
 The product's job is to drive a **visible** browser while a human watches. The email step now
 runs for real: one headed window, one persistent profile, a wait for the address field, a check
 that the Continue control is genuinely enabled, and a stop before submit unless a consent action
-was issued. The other five steps are still offline, because their selectors have not been
+was issued. The other steps are still offline, because their selectors have not been
 recorded on a live page (#14).
 
 The rest of the layer is testable without a page: naming the state of a page from what it says,
@@ -19,15 +19,17 @@ never guesses or calls the page clear.
 
 ```console
 $ consent-browser steps
-step     selectors verified  action
-email            2        2  fill the address field and continue
-captcha          2        0  detect, show the blocked-step control, and continue only when clear
-signup           4        0  fill the reviewed fields and submit on request
-verify           2        0  retrieve the code and let the operator paste it
-profile          4        0  apply the optional photo, name and bio
-review           1        0  summarise what was created
+step          selectors verified  action
+email                 2        2  fill the address field and continue
+captcha               2        0  detect, show the blocked-step control, and continue only when clear
+verify                2        0  retrieve the six-digit code and let the operator enter it in the six boxes
+birthday              4        0  enter the reviewed birthday and continue
+signup                5        0  fill name, username and password; choose the privacy toggle, then submit on request
+profile               5        0  skip or apply the optional profile picture
+notifications         2        0  enable notifications or choose not now, as reviewed
+review                2        0  check the home feed for a suspension notice, then summarise
 
-selectors: 2 of 15 verified
+selectors: 2 of 24 verified
   unverified  captcha  captcha_frame    the challenge iframe, if the site shows one
   ...
 a live drive needs every selector for its step (the email step has both)
@@ -182,14 +184,16 @@ challenge. A take-over is a pause, not an error: the operator finishes the page,
 
 ## The selector checklist (#14)
 
-`src/consent_signup/browser/selectors.py` is the single list of elements the step map needs: 15 of
+`src/consent_signup/browser/selectors.py` is the single list of elements the step map needs: 24 of
 them, from the email field to the signed-in marker that ends the run. Every one starts **unset and
 unverified**. The value is recorded from a real, visible page during the #14 live pass, and only
 then does `verified` become true. A verified entry also records `last_verified`, the date it was
 seen; a selector cannot claim verification without one.
 
-Two are recorded today, both on the email step. Thirteen are not, because they live behind the
-signup form, the code page and the profile editor, which need a real operator-authorized signup.
+Two are recorded today, both on the email step. Twenty-two are not, because they live behind the
+signup form, the code page, the birthday page, the profile editor and the notifications prompt,
+which need a real operator-authorized signup (and a live DOM capture; the 2026-12-17 recording
+showed only pixels).
 A live driver calls `require_ready(step)` and is refused if any selector for that step is still
 unverified. That is why a guess can never quietly become automation.
 
@@ -227,7 +231,7 @@ An operator-watched signup in a separate normal Chrome profile (no Playwright, n
 screen-recorded. It proves the whole page order in the real UI, from the first screen to the home
 feed, and it changes what the next live pass should expect. Only the browser's visible text and
 address-bar routes are evidence here; no DOM was captured, so the selector checklist stays at
-`2 of 15 verified`.
+`2 of 24 verified`.
 
 | Order | Route fragment | Visible page | Controls seen |
 | --- | --- | --- | --- |
@@ -309,6 +313,7 @@ the page said. The walk classifies it and then:
 - a take-over state **pauses** at that step; the next observation must show the operator cleared
   the page, otherwise the walk refuses to retry through it;
 - `unknown` is a fail-safe challenge pause, not a clear page;
+- a suspended account (`suspended`) stops the walk immediately and is never reported as a success;
 - a normal state marks the step done and moves on;
 - the walk only succeeds when every step was reached and the last page is `logged-in`.
 
@@ -316,16 +321,18 @@ the page said. The walk classifies it and then:
 
 ```console
 $ consent-browser rehearse docs/tour/page-script.json
-ok    email    logged-out    a public landing page is on screen
-pause captcha  challenge     a human challenge is on screen
+ok    email         logged-out           a public landing page is on screen
+pause captcha       challenge            a human challenge is on screen
       take over: detect, show the blocked-step control, and continue only when clear; nothing inside the page is clicked
-ok    captcha  logged-out    a public landing page is on screen
-ok    signup   signup-form   the account creation form is on screen
-ok    verify   verify-code   a code is being requested or checked
-ok    profile  profile-form  the profile editor is on screen
-ok    review   logged-in     the session is inside the signed-in app
-walk complete: 6 steps, final state logged-in
-selectors: 2 of 15 verified; a live drive needs every selector for its step (rehearsal uses names only)
+ok    captcha       logged-out           a public landing page is on screen
+ok    verify        verify-code          a code is being requested or checked
+ok    birthday      birthday-form        the birthday form is on screen
+ok    signup        signup-form          the account creation form is on screen
+ok    profile       profile-form         the profile editor is on screen
+ok    notifications notifications-prompt the notifications prompt is on screen
+ok    review        logged-in            the session is inside the signed-in app
+walk complete: 8 steps, final state logged-in
+selectors: 2 of 24 verified; a live drive needs every selector for its step (rehearsal uses names only)
 ```
 
 Two challenges in a row at the same step stop the walk with "refusing to retry through a
@@ -343,7 +350,8 @@ The script format:
 }
 ```
 
-`step` must be one of `email`, `captcha`, `signup`, `verify`, `profile`, `review`, and the order
+`step` must be one of `email`, `captcha`, `verify`, `birthday`, `signup`, `profile`,
+`notifications`, `review`, and the order
 may only move forward. `url`, `title` and `text` are optional, but at least one is required.
 
 ## CAPTCHA switch and pinning
@@ -403,7 +411,7 @@ attempts   1  1 solved  estimated cost $0.0025
 ## What it does not do
 
 - The offline commands never open a browser. Only `drive` does, and only the email step.
-- The other five steps have no verified selectors, so they are not driven. That is #14.
+- The other steps have no verified selectors, so they are not driven. That is #14.
 - No landmark rule exists yet: it needs page geometry, which arrives with the later steps.
 - CAPTCHA detection has not been exercised on a real provider challenge yet; only the fixture and
   semantic DOM-adapter paths are tested. The switch, budgets, pinning and refusals are tested

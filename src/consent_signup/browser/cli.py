@@ -258,17 +258,17 @@ def _steps(args: argparse.Namespace) -> int:
         }
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:
-        print(f"{'step':<8} {'selectors':>9} {'verified':>8}  action")
+        print(f"{'step':<13} {'selectors':>9} {'verified':>8}  action")
         for step in STEPS:
             items = selectors_for(step)
             verified = sum(1 for item in items if item.ready)
-            print(f"{step:<8} {len(items):>9} {verified:>8}  {STEP_ACTIONS[step]}")
+            print(f"{step:<13} {len(items):>9} {verified:>8}  {STEP_ACTIONS[step]}")
         ready, total = ready_count()
         print()
         print(f"selectors: {ready} of {total} verified")
         for item in SELECTORS:
             if not item.ready:
-                print(f"  unverified  {item.step:<8} {item.name:<16} {item.description}")
+                print(f"  unverified  {item.step:<13} {item.name:<24} {item.description}")
         print("a live drive needs every selector for its step (the email step has both)")
 
     if args.require_ready:
@@ -293,7 +293,9 @@ def _classify(args: argparse.Namespace) -> int:
         print(json.dumps(verdict.to_dict(), sort_keys=True))
     else:
         print(render_verdict(verdict))
-    return EXIT_REFUSED if (verdict.needs_takeover or verdict.is_unknown) else EXIT_OK
+    return (
+        EXIT_REFUSED if (verdict.needs_takeover or verdict.is_unknown or verdict.stops) else EXIT_OK
+    )
 
 
 def _captcha(args: argparse.Namespace) -> int:

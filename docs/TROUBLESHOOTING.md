@@ -252,7 +252,7 @@ step     selectors verified  action
 email            2        2  fill the address field and continue
 captcha          2        0  detect, show the blocked-step control, and continue only when clear
 ...
-selectors: 2 of 15 verified
+selectors: 2 of 24 verified
 a live drive needs every selector for its step (the email step has both)
 E-BROWSER-SELECTOR: step 'captcha' still has unverified selector(s): captcha_frame, captcha_done;
 record them on a live page before driving (#14)

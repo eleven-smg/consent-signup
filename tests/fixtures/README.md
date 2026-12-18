@@ -14,6 +14,8 @@ nobody can read is a puzzle. These files are small, hand-trimmed and safe to com
 | `unknown-page.json` | text that matches no known field marker | written by hand |
 | `captcha-unknown.json` | an unrecognised page that must be `challenge-present` | written by hand for #5 |
 | `captcha-clear.json` | a recognised signup page that must be `clear` | written by hand for #5 |
+| `verify-code-boxes.json` | the six single-digit email code boxes | written by hand from the 2026-12-17 manual signup recording (no DOM captured, no values) |
+| `recording-2026-12-17-pages.json` | visible text and route fragments for verify, birthday, signup, privacy preferences, profile picture, notifications, suspended home and the login error | written by hand from the 2026-12-17 recording; pixels only, no DOM, no account data |
 
 `signup-x-entry.json` has **no `title` and no `text`**: it was trimmed to the fields, so it is not a
 page signal and `classify` cannot read it. That is deliberate. A page signal is built in the test,
@@ -59,5 +61,7 @@ belongs in a test.
 
 ## Still missing
 
-One real, hand-trimmed page per step (`captcha`, `signup`, `verify`, `profile`, `review`). They need
-an operator-authorized live signup, so they are tracked in #12 and #14 rather than invented here.
+One real, hand-trimmed DOM page per step (`captcha`, `verify`, `birthday`, `signup`, `profile`,
+`notifications`, `review`). The 2026-12-17 recording showed the page order and visible text but no
+DOM; the remaining selectors still need an operator-authorized live capture, so they stay unverified
+and are tracked in #12 and #14 rather than invented here.

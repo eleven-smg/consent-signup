@@ -46,8 +46,19 @@ class RunState(str, Enum):
     DONE = "done"
 
 
-#: Ordered step map from ``SPEC.md`` section 2.
-STEPS: tuple[str, ...] = ("email", "captcha", "signup", "verify", "profile", "review")
+#: Ordered step map. It follows the manual signup recording from 2026-12-17: the code is
+#: requested before the account form, a birthday page sits between them, and the notifications
+#: prompt comes after the optional profile picture. Privacy preferences are part of ``signup``.
+STEPS: tuple[str, ...] = (
+    "email",
+    "captcha",
+    "verify",
+    "birthday",
+    "signup",
+    "profile",
+    "notifications",
+    "review",
+)
 
 #: The only permitted transitions. Anything else raises :class:`TransitionError`.
 TRANSITIONS: dict[RunState, frozenset[RunState]] = {

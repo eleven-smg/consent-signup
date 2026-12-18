@@ -78,10 +78,12 @@ DEFAULT_ACCOUNTS = "data/accounts.jsonl"
 STEP_PROMPTS = {
     "email": "collect an address the user controls",
     "captcha": "hand the challenge to the operator and wait",
-    "signup": "fill the reviewed fields, submit on request",
-    "verify": "retrieve the code and let the operator paste it",
-    "profile": "optional photo, display name and bio",
-    "review": "summarise what was created",
+    "verify": "retrieve the six-digit code and let the operator paste it",
+    "birthday": "enter the reviewed birthday and continue",
+    "signup": "fill name, username and password; choose the privacy toggle",
+    "profile": "optional profile picture; skip or upload",
+    "notifications": "enable notifications or choose not now, as reviewed",
+    "review": "check the home feed for a suspension notice, then summarise",
 }
 
 
@@ -343,7 +345,7 @@ def dry_run(as_json: bool = False) -> int:
     print("transitions: idle -> running", end="")
 
     for entry in walk:
-        print(f"\n  [ ] {entry['step']:<8} {entry['prompt']}")
+        print(f"\n  [ ] {entry['step']:<13} {entry['prompt']}")
 
     print("\n  final state: " + run.state.value)
     print(f"  completed:   {', '.join(run.completed)}")

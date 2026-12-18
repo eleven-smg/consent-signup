@@ -20,6 +20,19 @@ def test_start_enters_first_step() -> None:
     assert run.state is RunState.RUNNING
 
 
+def test_the_step_order_matches_the_recorded_signup_flow() -> None:
+    assert STEPS == (
+        "email",
+        "captcha",
+        "verify",
+        "birthday",
+        "signup",
+        "profile",
+        "notifications",
+        "review",
+    )
+
+
 def test_full_walk_completes_every_step() -> None:
     run = Run()
     run.start()

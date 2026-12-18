@@ -7,6 +7,7 @@ observation with :func:`~consent_signup.browser.pages.classify` and then:
   records it; the next observation must show the operator cleared the page, otherwise the walk
   refuses to retry through it;
 * an ``unknown`` page is a fail-safe challenge pause, never a clear page or a guess;
+* a suspended account stops the walk immediately and is never reported as a success;
 * a normal state marks the step done and moves on.
 
 It never clicks, fills or solves anything. It proves the order, the pause and the resume against
@@ -27,10 +28,12 @@ from .selectors import ready_count
 STEP_ACTIONS: dict[str, str] = {
     "email": "fill the address field and continue",
     "captcha": "detect, show the blocked-step control, and continue only when clear",
-    "signup": "fill the reviewed fields and submit on request",
-    "verify": "retrieve the code and let the operator paste it",
-    "profile": "apply the optional photo, name and bio",
-    "review": "summarise what was created",
+    "verify": "retrieve the six-digit code and let the operator enter it in the six boxes",
+    "birthday": "enter the reviewed birthday and continue",
+    "signup": "fill name, username and password; choose the privacy toggle, then submit on request",
+    "profile": "skip or apply the optional profile picture",
+    "notifications": "enable notifications or choose not now, as reviewed",
+    "review": "check the home feed for a suspension notice, then summarise",
 }
 
 
@@ -185,6 +188,21 @@ def run_rehearsal(script: RehearsalScript) -> RehearsalReport:
             previous_step, previous_takeover = observation.step, True
             continue
 
+        if verdict.stops:
+            records.append(
+                StepRecord(
+                    step=observation.step,
+                    state=verdict.state.value,
+                    reason=verdict.reason,
+                    action=STEP_ACTIONS[observation.step],
+                )
+            )
+            stopped_at = observation.step
+            stop_reason = (
+                "the account is suspended; the run does not report success and needs a decision"
+            )
+            break
+
         if observation.step not in done:
             records.append(
                 StepRecord(
@@ -214,7 +232,7 @@ def render_report(report: RehearsalReport) -> str:
     lines: list[str] = []
     for record in report.records:
         mark = "pause" if record.takeover else "ok   "
-        lines.append(f"{mark} {record.step:<8} {record.state:<13} {record.reason}")
+        lines.append(f"{mark} {record.step:<13} {record.state:<20} {record.reason}")
         if record.takeover:
             lines.append(f"      take over: {record.action}; nothing inside the page is clicked")
     if report.stopped_at is not None:

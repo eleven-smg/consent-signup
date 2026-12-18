@@ -248,7 +248,7 @@ class StepView:
         for index, row in enumerate(self.rows()):
             marker = ">" if index == self.selected else " "
             buttons = "  ".join(f"[{item.label}]" for item in row.buttons)
-            lines.append(f"{marker} {row.step:<10} {row.status:<8} {buttons}".rstrip())
+            lines.append(f"{marker} {row.step:<13} {row.status:<8} {buttons}".rstrip())
         if self.transcript:
             lines.append("")
             lines.extend(self.transcript[-5:])

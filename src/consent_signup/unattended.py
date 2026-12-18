@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 from .browser.captcha import CaptchaDetection, CaptchaObservation, detect_captcha
 from .browser.errors import E_HEADLESS
-from .browser.pages import TAKEOVER_STATES, PageState, Verdict
+from .browser.pages import STOP_STATES, TAKEOVER_STATES, PageState, Verdict
 from .captcha_policy import CaptchaMode
 from .failures import lookup
 
@@ -61,7 +61,7 @@ def refuse_headless(requested: bool = False) -> None:
 
 #: The page states that always stop an unattended run. ``unknown`` is included on purpose: a page
 #: the tool cannot name is a page it must not act on.
-HARD_PAUSE_STATES: frozenset[PageState] = TAKEOVER_STATES | {PageState.UNKNOWN}
+HARD_PAUSE_STATES: frozenset[PageState] = TAKEOVER_STATES | STOP_STATES | {PageState.UNKNOWN}
 
 
 @dataclass(frozen=True)
@@ -100,7 +100,7 @@ def pause_decision(
         reasons.append("captcha")
     if verdict.state is PageState.UNKNOWN:
         reasons.append("unknown-page")
-    elif verdict.state in TAKEOVER_STATES and "captcha" not in reasons:
+    elif verdict.stops or (verdict.state in TAKEOVER_STATES and "captcha" not in reasons):
         reasons.append(verdict.state.value)
     if consent_pending:
         reasons.append("consent")

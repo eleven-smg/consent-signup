@@ -28,25 +28,25 @@ Two more commands ship in the same package, with their own pages:
 
 ## `--dry-run`
 
-Prints the six-step map and walks a synthetic run through every transition. It never launches a
+Prints the step map and walks a synthetic run through every transition. It never launches a
 browser, reads a mailbox or writes a file.
 
 ```console
 $ consent-signup --dry-run
 consent-signup 0.1.0 - dry run, no browser will be launched
-step map: email -> captcha -> signup -> verify -> profile -> review
+step map: email -> captcha -> verify -> birthday -> signup -> profile -> notifications -> review
 transitions: idle -> running
-  [ ] email    collect an address the user controls
+  [ ] email          collect an address the user controls
   ...
   final state: done
-  completed:   email, captcha, signup, verify, profile, review
+  completed:   email, captcha, verify, birthday, signup, profile, notifications, review
 ```
 
 With `--json`:
 
 ```json
 {
-  "completed": ["email", "captcha", "signup", "verify", "profile", "review"],
+  "completed": ["email", "captcha", "verify", "birthday", "signup", "profile", "notifications", "review"],
   "final_state": "done",
   "steps": [{"prompt": "collect an address the user controls", "step": "email"}],
   "version": "0.1.0"
@@ -63,7 +63,7 @@ $ consent-signup --report .runs/9f3/checkpoint.json
 run        9f3c1e...
 state      paused
 step       verify
-completed  email, captcha, signup
+completed  email, captcha, verify
 history    4 transition(s)
   2026-12-03T10:00:00+00:00  idle -> running
   ...
@@ -273,7 +273,7 @@ $ consent-signup --map
 $ consent-signup --map-window .runs/stepmap.json
 ```
 
-Both open the same six-step map on the same checkpoint, so a run started in one can be finished in
+Both open the same step map on the same checkpoint, so a run started in one can be finished in
 the other. `--map` is a terminal control surface (`takeover`, `handback`, `continue`, `skip`,
 `enter`, `save`, `quit`). `--map-window` opens a Tk window with the same rows as buttons, a
 transcript, keyboard navigation, and a close button that pauses the run and saves.

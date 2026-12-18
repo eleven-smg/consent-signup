@@ -69,12 +69,12 @@ described. Playwright's Chromium is baked into the image, not downloaded on firs
 ```console
 $ python -m consent_signup --dry-run
 consent-signup 0.1.0 - dry run, no browser will be launched
-step map: email -> captcha -> signup -> verify -> profile -> review
+step map: email -> captcha -> verify -> birthday -> signup -> profile -> notifications -> review
 transitions: idle -> running
-  [ ] email    collect an address the user controls
+  [ ] email          collect an address the user controls
   ...
   final state: done
-  completed:   email, captcha, signup, verify, profile, review
+  completed:   email, captcha, verify, birthday, signup, profile, notifications, review
 ```
 
 - `consent_signup.state` — the run state machine (`idle`, `running`, `paused`, `takeover`,
@@ -90,7 +90,7 @@ transitions: idle -> running
 `--worker-plan`,
   `--diagnose`, `--json`, `--strict`, and a documented exit-code contract
   ([docs/CLI.md](docs/CLI.md)).
-- `consent_signup.stepmap` — `--map`, a terminal control surface for the six steps: take over one
+- `consent_signup.stepmap` — `--map`, a terminal control surface for the eight steps: take over one
   row, hand it back or continue at the next step, skip, enter at any step, mark a row stuck, and
   pause into a checkpoint on `quit` ([docs/STEPMAP.md](docs/STEPMAP.md)).
 - `consent_signup.consent` — the consent gate: one operator action authorises one move
@@ -136,7 +136,7 @@ transitions: idle -> running
   checksum-pinned detection-only extension, and secret-free solve accounting in `--report`
   (`captcha-mode`, `captcha-extension`), a locale-independent field resolver (stable attributes
   first, `en`/`fr` labels second, `E-SELECTOR-MOVED` instead of a guess), one selector checklist
-  (2 of 15 verified on a live page), a structural recorder (`consent-browser record`) that saves
+  (2 of 24 verified on a live page), a structural recorder (`consent-browser record`) that saves
   what a page offers without ever saving a value, one isolated profile per account
   (`consent-browser profiles`, refused inside your own browser data), and a scripted step-map
   rehearsal with take-over and resume ([docs/BROWSER.md](docs/BROWSER.md)).
