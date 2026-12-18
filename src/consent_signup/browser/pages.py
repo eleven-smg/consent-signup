@@ -32,6 +32,7 @@ class PageState(str, Enum):
     CHECKPOINT = "checkpoint"
     RATE_LIMITED = "rate-limited"
     EMAIL_IN_USE = "email-in-use"
+    ADDRESS_REFUSED = "address-refused"
     SUSPENDED = "suspended"
     LOGGED_IN = "logged-in"
 
@@ -42,7 +43,7 @@ TAKEOVER_STATES: frozenset[PageState] = frozenset(
 )
 
 #: States that end the run instead of counting as a success or handing the page over.
-STOP_STATES: frozenset[PageState] = frozenset({PageState.SUSPENDED})
+STOP_STATES: frozenset[PageState] = frozenset({PageState.SUSPENDED, PageState.ADDRESS_REFUSED})
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,16 @@ class Rule:
 #: Ordered from "stop now" to "normal". A challenge drawn over a logged-in page must win, so
 #: the take-over rules come first and every rule is checked in order.
 RULES: tuple[Rule, ...] = (
+    Rule(
+        PageState.ADDRESS_REFUSED,
+        (
+            "something is not right",
+            "try using a different method to sign up",
+            "different method to sign up",
+        ),
+        "text",
+        "the platform refused this address or signup method; the run must stop",
+    ),
     Rule(
         PageState.CHECKPOINT,
         (

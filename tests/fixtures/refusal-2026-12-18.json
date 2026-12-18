@@ -1,0 +1,11 @@
+{
+  "note": "Hand-written page signals transcribed from the visible text of the 2026-12-18 live diagnostic runs (screenshot and page capture). No DOM, no account data, no personal content.",
+  "pages": [
+    {
+      "url": "https://x.com/i/jf/onboarding/web",
+      "title": "X - The Everything App / X",
+      "text": "See what's happening. Select an option below: Continue with phone. Continue with Google. Continue with Apple. or Email or username Continue. By continuing, you agree to our Terms of Service. Sorry, something is not right. Please try using a different method to sign up.",
+      "expected": "address-refused"
+    }
+  ]
+}
