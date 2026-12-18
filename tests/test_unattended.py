@@ -217,6 +217,16 @@ def test_a_suspended_account_pauses_an_unattended_run() -> None:
     assert decision.render() == "pause     suspended"
 
 
+def test_an_address_refusal_pauses_an_unattended_run() -> None:
+    assert PageState.ADDRESS_REFUSED in HARD_PAUSE_STATES
+
+    decision = pause_decision(verdict=verdict(PageState.ADDRESS_REFUSED))
+
+    assert decision.pause is True
+    assert decision.reasons == ("address-refused",)
+    assert decision.render() == "pause     address-refused"
+
+
 # --------------------------------------------------------------------------- no virtual display
 
 

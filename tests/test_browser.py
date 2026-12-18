@@ -96,6 +96,15 @@ def clean_script() -> RehearsalScript:
         (PageSignal(text="Your account is suspended"), PageState.SUSPENDED),
         (
             PageSignal(
+                text=(
+                    "Sorry, something is not right. "
+                    "Please try using a different method to sign up."
+                )
+            ),
+            PageState.ADDRESS_REFUSED,
+        ),
+        (
+            PageSignal(
                 url="https://x.com/i/jf/onboarding/web?mode=signup",
                 text=(
                     "See what's happening\nSelect an option below:\nContinue with phone\n"
@@ -161,6 +170,35 @@ def test_verdict_renders_the_stop_instruction() -> None:
     assert "suspended" in rendered
     assert "stop:" in rendered
     assert "does not report success" in rendered
+
+
+def test_an_address_refusal_beats_the_signup_form_rule_and_stops() -> None:
+    verdict = classify(
+        PageSignal(
+            url="https://x.com/i/jf/onboarding/web",
+            text=(
+                "See what's happening. Select an option below: Continue with phone. "
+                "Sorry, something is not right. Please try using a different method to sign up."
+            ),
+        )
+    )
+
+    assert verdict.state is PageState.ADDRESS_REFUSED
+    assert verdict.stops is True
+    assert verdict.needs_takeover is False
+    rendered = render_verdict(verdict)
+    assert "address-refused" in rendered
+    assert "stop:" in rendered
+
+
+def test_the_refusal_fixture_from_the_live_runs_classifies_and_stops() -> None:
+    path = Path(__file__).resolve().parent / "fixtures" / "refusal-2026-12-18.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+
+    for page in payload["pages"]:
+        verdict = classify(PageSignal(url=page["url"], title=page["title"], text=page["text"]))
+        assert verdict.state.value == page["expected"], page
+        assert verdict.stops is True
 
 
 # ------------------------------------------------------------------- selectors
@@ -498,6 +536,15 @@ def test_cli_classify_reads_a_file(tmp_path: Path, capsys: pytest.CaptureFixture
     assert browser_main(["classify", str(path), "--json"]) == 3
     payload = json.loads(capsys.readouterr().out)
     assert payload["state"] == "suspended"
+    assert payload["stops"] is True
+
+    path.write_text(
+        json.dumps({"text": "Sorry, something is not right. Please try using a different method."}),
+        encoding="utf-8",
+    )
+    assert browser_main(["classify", str(path), "--json"]) == 3
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["state"] == "address-refused"
     assert payload["stops"] is True
 
 

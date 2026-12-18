@@ -55,7 +55,7 @@
       "url": "https://x.com/i/flow/login",
       "title": "X",
       "text": "Sorry, something is not right. Please try using a different method to sign up.",
-      "expected": "unknown"
+      "expected": "address-refused"
     }
   ]
 }

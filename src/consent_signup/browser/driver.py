@@ -273,12 +273,17 @@ class PlaywrightDriver:
         headless: bool = False,
         timeout_ms: int = DEFAULT_TIMEOUT_MS,
         proxy: dict[str, str] | None = None,
+        record_video_dir: str | Path | None = None,
     ) -> PlaywrightDriver:
         """Open one headed window, bundled Chromium first and installed Chrome second.
 
         ``proxy`` is the context-level shape from
         :meth:`consent_signup.egress_health.EgressChoice.playwright_proxy`; it is ``None`` for a
         direct route, and system proxy settings are never touched.
+
+        ``record_video_dir`` records the page into WebM files inside that directory. It is the
+        evidence switch for a live pass (#14): the video stays local under ``.runs/`` and is never
+        committed. The recording is flushed when the context closes, which ``close()`` already does.
 
         A headless request is refused before Playwright is imported, so there is no path to an
         invisible browser even if a caller passes ``headless=True`` by mistake.
@@ -311,6 +316,9 @@ class PlaywrightDriver:
                     viewport={"width": 1280, "height": 900},
                     timeout=timeout_ms,
                     proxy=cast(Any, proxy),
+                    record_video_dir=(
+                        str(record_video_dir) if record_video_dir is not None else None
+                    ),
                 )
             except Exception as exc:  # noqa: BLE001 - each channel is tried once
                 failures.append(f"{channel or 'bundled'}: {str(exc).splitlines()[0]}")

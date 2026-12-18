@@ -171,9 +171,13 @@ call. The solving extension is #33.
 | `checkpoint` | "verify your identity", "enter your phone number to continue" | yes |
 | `rate-limited` | "too many requests", "try again later" | yes |
 | `email-in-use` | "this email is already in use", "already registered" | no |
+| `address-refused` | "something is not right", "try using a different method to sign up" | stop |
+| `suspended` | "your account is suspended" | stop |
 | `verify-code` | "enter the code", "check your email" | no |
+| `birthday-form` | "when's your birthday", "signup_dob" | no |
 | `signup-form` | "create your account", "phone, email, or username" | no |
 | `profile-form` | "edit profile", "add your bio" | no |
+| `notifications-prompt` | "never miss a moment", "enable notifications" | no |
 | `login-form` | "sign in to", "forgot password" | no |
 | `logged-in` | the URL is `/home`, `/explore`, `/notifications` or `/messages` | no |
 | `logged-out` | "sign in", "create account", "happening now" | no |
@@ -262,6 +266,34 @@ What this means for the backlog:
   pause with `suspended`, and rehearsal stops without reporting success.
 - The recording used the operator's own Gmail address, not the planned alias, so the mailbox-plan
   end-to-end path and the alias inbox routing are still unverified live.
+
+### The live diagnostic runs (2026-12-18)
+
+Four headed runs on a fresh Playwright profile were made to turn the recording into evidence. All
+captures, screenshots and video stayed local under `.runs/`; nothing from them is committed.
+
+| Run | Address shape | Result |
+| --- | --- | --- |
+| 1 | dot alias | `/i/flow/signup` redirected to `/i/jf/onboarding/web` and X rendered **"Something went wrong. Please try again."** with a Home button. The classifier called it `unknown`. |
+| 2 | dot alias | The recorded entry `/i/jf/onboarding/web?mode=signup` loaded the form. The address was typed; the script waited for the text `Continue` as a CSS selector and timed out (a script bug: text controls are waited with `control("Continue")`, as `run_email_step` already does). |
+| 3 | dot alias | Address typed, `Continue` enabled, clicked. X stayed on the same form, cleared the field and showed, in red: **"Sorry, something is not right. Please try using a different method to sign up."** |
+| 4 | plain address | Same steps; after the click the form stayed filled with no visible change for 45 s. Not explained yet; the click may have been dropped by X after the repeated attempts from the same address and IP. |
+
+What the runs establish:
+
+- **X's error page is not a signup form.** The refusal text now has its own `address-refused` state,
+  checked before every other rule, and included in `STOP_STATES`: `classify` exits `3`, unattended
+  runs pause with `address-refused`, and rehearsal stops. The same text had appeared in the 2026-12-17
+  recording after logout; the recording fixture now expects the new state.
+- The **text `Continue`** control is enabled only after the field has a value, and the driver's
+  `control()` helper sees it as enabled. `wait_for()` is for CSS selectors only; passing a text
+  value to it fails silently.
+- `/i/flow/signup` and `/i/jf/onboarding/web?mode=signup` both reach the form, but a cold profile
+  can get the transient "Something went wrong" page; a reload recovers it.
+- No selector beyond the two email ones is verified. The captured form structure confirmed
+  `input[name="username_or_email"]` and a hidden `input[type="password"]` decoy, nothing more.
+- The egress IP during these runs was a Nigerian mobile address (not the tunnel); with no proxy pool
+  in `data/proxies.txt` the route could not be changed, so the IP hypothesis is still open.
 
 ## Finding a field without reading its label (#9)
 
