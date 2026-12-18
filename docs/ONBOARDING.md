@@ -145,5 +145,5 @@ Recognising a prompt and deciding it are done and tested with fake pages. **Clic
 control on a real page is not: that needs the visible driver and the remaining selectors, tracked
 in #6 and #14. Until then the operator presses the buttons and the tool keeps the record.
 
-See [STEPMAP.md](STEPMAP.md) for the six-step run, [FAILURES.md](FAILURES.md) for
+See [STEPMAP.md](STEPMAP.md) for the step-by-step run, [FAILURES.md](FAILURES.md) for
 `E-ONBOARD-UNKNOWN`, and [TESTING.md](TESTING.md) for how the fake pages work.

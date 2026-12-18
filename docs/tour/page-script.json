@@ -19,22 +19,34 @@
       "text": "Sign in or create account."
     },
     {
-      "step": "signup",
-      "url": "https://example.test/i/flow/signup",
-      "title": "Create your account",
-      "text": "Create your account. Phone, email, or username."
+      "step": "verify",
+      "url": "https://example.test/i/flow/verify_code",
+      "title": "Confirm your email",
+      "text": "We sent a security code to your email. Enter the code."
     },
     {
-      "step": "verify",
-      "url": "https://example.test/verify",
-      "title": "Confirm your email",
-      "text": "Enter the code. Check your email."
+      "step": "birthday",
+      "url": "https://example.test/i/flow/signup_dob",
+      "title": "X",
+      "text": "When's your birthday? Month. Day. Year."
+    },
+    {
+      "step": "signup",
+      "url": "https://example.test/i/flow/unified_signup",
+      "title": "Set up your account",
+      "text": "Set up your account. Name. Username. Password. Privacy preferences."
     },
     {
       "step": "profile",
-      "url": "https://example.test/settings/profile",
-      "title": "Profile",
-      "text": "Edit profile. Add your bio."
+      "url": "https://example.test/i/flow/upload_photo",
+      "title": "Set a profile picture",
+      "text": "Set a profile picture. Upload a profile photo. Skip for now."
+    },
+    {
+      "step": "notifications",
+      "url": "https://example.test/i/flow/enable_notifications",
+      "title": "Never miss a moment",
+      "text": "Never miss a moment. Enable Notifications. Not Now."
     },
     {
       "step": "review",

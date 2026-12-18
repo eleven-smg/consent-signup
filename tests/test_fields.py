@@ -58,6 +58,43 @@ def test_the_french_signup_page_resolves_every_field() -> None:
     assert found["bio"].confidence is Confidence.TEXT
 
 
+def test_the_six_code_boxes_resolve_as_one_code_field() -> None:
+    locale, fields = load("verify-code-boxes.json")
+
+    found = resolve(fields, locale=locale)
+
+    assert set(found) == {"code"}
+    assert found["code"].boxes == 6
+    assert found["code"].index == 0
+    assert found["code"].confidence is Confidence.STABLE
+    assert found["code"].evidence == "6 single-digit boxes (maxlength=1)"
+
+
+@pytest.mark.parametrize("count", [5, 7])
+def test_a_wrong_number_of_single_digit_code_boxes_is_refused(count: int) -> None:
+    fields = [
+        Field(name=f"box_{index}", autocomplete="one-time-code", maxlength="1")
+        for index in range(count)
+    ]
+
+    with pytest.raises(FieldMoved) as caught:
+        resolve(fields, locale="en")
+
+    assert f"{count} inputs look like 'code'" in str(caught.value)
+    assert "ambiguous" in str(caught.value)
+
+
+def test_six_code_like_inputs_that_are_not_single_digit_are_refused() -> None:
+    fields = [
+        Field(name=f"box_{index}", autocomplete="one-time-code", maxlength="1")
+        for index in range(5)
+    ]
+    fields.append(Field(name="box_5", autocomplete="one-time-code", maxlength="2"))
+
+    with pytest.raises(FieldMoved):
+        resolve(fields, locale="en")
+
+
 def test_the_live_entry_page_finds_the_address_field_by_name() -> None:
     locale, fields = load("signup-x-entry.json")
 

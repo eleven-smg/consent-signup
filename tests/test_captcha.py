@@ -227,7 +227,7 @@ def test_detection_pauses_at_captcha_and_the_operator_control_advances() -> None
     assert run.state is RunState.PAUSED
     assert run.step == "captcha"
     assert pause.source is CaptchaSource.FRAME
-    assert continue_after_captcha(run) == "signup"
+    assert continue_after_captcha(run) == "verify"
     assert run.completed == ["email", "captcha"]
 
 
@@ -314,20 +314,20 @@ def test_enter_cannot_bypass_the_captcha_control(tmp_path: Path) -> None:
     assert captcha_path_for(path).exists()
 
 
-def test_solved_clears_the_sidecar_and_moves_to_signup(tmp_path: Path) -> None:
+def test_solved_clears_the_sidecar_and_moves_to_verify(tmp_path: Path) -> None:
     path = tmp_path / "map.json"
     state = map_at_captcha(path)
     state.apply("captcha container")
 
     message, _ = state.apply("solved")
 
-    assert "next signup" in message
-    assert state.run.step == "signup"
+    assert "next verify" in message
+    assert state.run.step == "verify"
     assert state.run.state is RunState.RUNNING
     assert state.captcha is None
     assert not captcha_path_for(path).exists()
     restored = StepMap.load_or_new(path)
-    assert restored.run.step == "signup"
+    assert restored.run.step == "verify"
     assert restored.captcha is None
 
 
@@ -378,7 +378,7 @@ def test_report_ignores_a_stale_sidecar_after_the_run_moves_on(
     assert report(path, as_json=True) == 0
     payload = json.loads(capsys.readouterr().out)
 
-    assert payload["step"] == "signup"
+    assert payload["step"] == "verify"
     assert "captcha" not in payload
 
 

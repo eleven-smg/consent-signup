@@ -205,7 +205,16 @@ def test_the_two_renderings_are_readable() -> None:
 
 def test_the_hard_pause_set_includes_unknown_on_purpose() -> None:
     assert PageState.UNKNOWN in HARD_PAUSE_STATES
+    assert PageState.SUSPENDED in HARD_PAUSE_STATES
     assert HARD_PAUSE_STATES.isdisjoint({PageState.SIGNUP_FORM, PageState.LOGIN_FORM})
+
+
+def test_a_suspended_account_pauses_an_unattended_run() -> None:
+    decision = pause_decision(verdict=verdict(PageState.SUSPENDED))
+
+    assert decision.pause is True
+    assert decision.reasons == ("suspended",)
+    assert decision.render() == "pause     suspended"
 
 
 # --------------------------------------------------------------------------- no virtual display

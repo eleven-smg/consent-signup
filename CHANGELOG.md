@@ -5,6 +5,17 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Step map follows the real signup order.** The 2026-12-17 manual signup recording showed the
+  actual page sequence, so `STEPS` is now `email → captcha → verify → birthday → signup → profile →
+  notifications → review` (8 steps). Privacy preferences are folded into `signup`; the selector
+  checklist grows to 24 entries (still **2 verified**, all new ones unverified because only pixels
+  were recorded). The six single-digit email code boxes resolve as one `code` field with `boxes=6`
+  only when exactly six inputs have `maxlength="1"`; five or seven are refused. A new
+  `suspended` page state beats the logged-in home rule, pauses unattended runs, makes
+  `consent-browser classify` exit `3`, and stops rehearsal without reporting success.
+
 ### Fixed
 
 - **`consent-browser drive --json` is now accepted.** The drive command already checked `--json`

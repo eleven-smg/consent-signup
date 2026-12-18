@@ -35,7 +35,16 @@ from .selectors import (
 )
 
 #: The attributes a page may report for one field. Everything is optional, but not all empty.
-ATTRIBUTES = ("name", "type", "autocomplete", "testid", "role", "label", "placeholder")
+ATTRIBUTES = (
+    "name",
+    "type",
+    "autocomplete",
+    "testid",
+    "role",
+    "label",
+    "placeholder",
+    "maxlength",
+)
 
 
 class FieldMoved(BrowserError):
@@ -56,6 +65,7 @@ class Field:
     role: str = ""
     label: str = ""
     placeholder: str = ""
+    maxlength: str = ""
 
     def __post_init__(self) -> None:
         if not any(getattr(self, attribute).strip() for attribute in ATTRIBUTES):
@@ -83,12 +93,17 @@ class Field:
 
 @dataclass(frozen=True)
 class Match:
-    """One resolved field: which rule won, how, and which input it was."""
+    """One resolved field: which rule won, how, and which input it was.
+
+    ``boxes`` is 1 for an ordinary input and 6 when the code is split across six single-digit
+    boxes; ``index`` is then the first box.
+    """
 
     field: str
     confidence: Confidence
     evidence: str
     index: int
+    boxes: int = 1
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -96,6 +111,7 @@ class Match:
             "confidence": self.confidence.value,
             "evidence": self.evidence,
             "index": self.index,
+            "boxes": self.boxes,
         }
 
 
@@ -153,11 +169,25 @@ def resolve(
     """Resolve every field the page offers, best confidence first.
 
     A field matched twice at the same confidence, or one input claimed by two rules, raises
-    :class:`FieldMoved` instead of picking one.
+    :class:`FieldMoved` instead of picking one. The exception is the recorded six-box code page:
+    exactly six single-character inputs (``maxlength="1"``) become one ``code`` match with
+    ``boxes=6``; five, seven or non-single-character boxes are still refused unless one input
+    matches the code rule normally.
     """
     language = locale.strip().lower()
     found: dict[str, Match] = {}
     used: set[int] = set()
+
+    boxes = [index for index, field in enumerate(fields) if field.maxlength.strip() == "1"]
+    if len(boxes) == 6:
+        found["code"] = Match(
+            field="code",
+            confidence=Confidence.STABLE,
+            evidence="6 single-digit boxes (maxlength=1)",
+            index=boxes[0],
+            boxes=6,
+        )
+        used.update(boxes)
 
     for confidence in CONFIDENCE_ORDER:
         if confidence is Confidence.LANDMARK:

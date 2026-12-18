@@ -43,7 +43,7 @@ consent-signup 0.1.0
 $ consent-signup --dry-run
 ```
 
-Expected: the six steps `email -> captcha -> signup -> verify -> profile -> review`, a synthetic walk
+Expected: the eight steps `email -> captcha -> verify -> birthday -> signup -> profile -> notifications -> review`, a synthetic walk
 that ends in `done`, and the line `no browser will be launched`.
 
 This is the contract the future UI renders. If a step is renamed, this output and the tests change
@@ -429,7 +429,7 @@ driver waited 6-10 s for the field on a cold profile, then found the enabled Con
 A manual signup recorded on 2026-12-17 showed the full real page order (code, birthday, account
 form, privacy toggle, profile picture, notifications) and that a new account landed on the home
 feed already suspended. No DOM was captured from the recording, so the selector count stays at 2
-of 15. See `docs/BROWSER.md`.
+of 24. See `docs/BROWSER.md`.
 
 Add `--egress-config config.json` to prove the network route first. The check runs before the run
 directory is created, so a dead proxy cannot leave a window or a profile behind:
@@ -448,20 +448,22 @@ state:
 
 ```console
 $ consent-browser steps
-step     selectors verified  action
-email            2        2  fill the address field and continue
-captcha          2        0  detect, show the blocked-step control, and continue only when clear
-signup           4        0  fill the reviewed fields and submit on request
-verify           2        0  retrieve the code and let the operator paste it
-profile          4        0  apply the optional photo, name and bio
-review           1        0  summarise what was created
+step          selectors verified  action
+email                 2        2  fill the address field and continue
+captcha               2        0  detect, show the blocked-step control, and continue only when clear
+verify                2        0  retrieve the six-digit code and let the operator enter it in the six boxes
+birthday              4        0  enter the reviewed birthday and continue
+signup                5        0  fill name, username and password; choose the privacy toggle, then submit on request
+profile               5        0  skip or apply the optional profile picture
+notifications         2        0  enable notifications or choose not now, as reviewed
+review                2        0  check the home feed for a suspension notice, then summarise
 
-selectors: 2 of 15 verified
+selectors: 2 of 24 verified
 a live drive needs every selector for its step (the email step has both)
 ```
 
-Two selectors are already recorded from X's real entry page on 2026-12-06; the other thirteen
-wait for a live signup. Before rehearsing a whole run, check the fail-safe CAPTCHA detector on the
+Two selectors are already recorded from X's real entry page on 2026-12-06; the other
+twenty-two wait for a live signup. Before rehearsing a whole run, check the fail-safe CAPTCHA detector on the
 unknown-page fixture. It must pause rather than call the page clear:
 
 ```console
@@ -480,16 +482,18 @@ CAPTCHA step, then shows the operator cleared it:
 
 ```console
 $ consent-browser rehearse docs/tour/page-script.json
-ok    email    logged-out    a public landing page is on screen
-pause captcha  challenge     a human challenge is on screen
+ok    email         logged-out           a public landing page is on screen
+pause captcha       challenge            a human challenge is on screen
       take over: detect, show the blocked-step control, and continue only when clear; nothing inside the page is clicked
-ok    captcha  logged-out    a public landing page is on screen
-ok    signup   signup-form   the account creation form is on screen
-ok    verify   verify-code   a code is being requested or checked
-ok    profile  profile-form  the profile editor is on screen
-ok    review   logged-in     the session is inside the signed-in app
-walk complete: 6 steps, final state logged-in
-selectors: 2 of 15 verified; a live drive needs every selector for its step (rehearsal uses names only)
+ok    captcha       logged-out           a public landing page is on screen
+ok    verify        verify-code          a code is being requested or checked
+ok    birthday      birthday-form        the birthday form is on screen
+ok    signup        signup-form          the account creation form is on screen
+ok    profile       profile-form         the profile editor is on screen
+ok    notifications notifications-prompt the notifications prompt is on screen
+ok    review        logged-in            the session is inside the signed-in app
+walk complete: 8 steps, final state logged-in
+selectors: 2 of 24 verified; a live drive needs every selector for its step (rehearsal uses names only)
 ```
 
 Two challenges in a row at the same step stop the walk instead of retrying through it. The
@@ -500,19 +504,21 @@ The same take-over rule has a working terminal control surface. One command per 
 ```console
 $ consent-signup --map .runs/stepmap.json
 consent-signup step map  run cf30  state idle
-   #  step     status   note
-   1  email    pending
-   2  captcha  pending
-   3  signup   pending
-   4  verify   pending
-   5  profile  pending
-   6  review   pending
+   #  step           status   note
+   1  email          pending
+   2  captcha        pending
+   3  verify         pending
+   4  birthday       pending
+   5  signup         pending
+   6  profile        pending
+   7  notifications  pending
+   8  review         pending
 commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [code|reason], captcha [frame|container|page|timeout], solved, onboard [step [state]], unknown <prompt>, remember <state>, save, map, quit
 started at email
 email done; next captcha
 take over captcha; the run will not move until you continue
-continued past captcha; next signup
-paused at signup; saved .runs/stepmap.json
+continued past captcha; next verify
+paused at verify; saved .runs/stepmap.json
 ```
 
 `handback` returns to the same row; `continue` marks it done and resumes at the next one. `skip`,
@@ -526,7 +532,7 @@ Prefer clicking to typing? The same map opens in a window:
 $ consent-signup --map-window .runs/stepmap.json
 ```
 
-Expected: a small window with the six rows, **Take over** on the active row, **Start**, **Save
+Expected: a small window with the eight rows, **Take over** on the active row, **Start**, **Save
 checkpoint** and **Close and pause** at the bottom, and a transcript. Click **Take over** and the row
 offers **Hand back** and **Continue** instead; press Escape and the run is `paused` in the same
 checkpoint file the terminal uses. Arrow keys and Tab move between rows, Enter presses the row's
@@ -548,7 +554,7 @@ For a detected challenge, type `captcha timeout` at the CAPTCHA row. Expected: t
 the row shows the reason, and the map displays `solved = I've solved it — continue` plus a warning
 to confirm the page by eye. The reason is in `.runs/stepmap.captcha.json`. Close and reopen the map:
 the same reason and control are still there. Type `solved` only after the visible page is clear;
-expected: `continued past captcha; next signup`, and the CAPTCHA sidecar is removed. Plain `resume`
+expected: `continued past captcha; next verify`, and the CAPTCHA sidecar is removed. Plain `resume`
 and `enter <step>` cannot bypass the control. See `docs/STEPMAP.md` and `docs/FAILURES.md`.
 
 ---

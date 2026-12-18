@@ -1,0 +1,13 @@
+{
+  "locale": "en",
+  "url": "https://example.test/i/flow/verify_code",
+  "note": "Hand-written six single-digit code boxes matching the page layout shown in the 2026-12-17 manual signup recording. Not captured, no DOM, no values and no personal data.",
+  "fields": [
+    {"name": "code_box_1", "maxlength": "1", "label": "Digit 1"},
+    {"name": "code_box_2", "maxlength": "1", "label": "Digit 2"},
+    {"name": "code_box_3", "maxlength": "1", "label": "Digit 3"},
+    {"name": "code_box_4", "maxlength": "1", "label": "Digit 4"},
+    {"name": "code_box_5", "maxlength": "1", "label": "Digit 5"},
+    {"name": "code_box_6", "maxlength": "1", "label": "Digit 6"}
+  ]
+}

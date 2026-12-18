@@ -66,7 +66,7 @@ def test_continue_after_takeover_starts_at_the_next_step() -> None:
     map_state.apply("takeover")
     map_state.apply("continue")
 
-    assert map_state.run.step == "signup"
+    assert map_state.run.step == "verify"
     assert map_state.run.completed == ["email", "captcha"]
     assert map_state.run.state is RunState.RUNNING
 

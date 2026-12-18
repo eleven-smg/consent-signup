@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from consent_signup.state import Run, RunState
+from consent_signup.state import STEPS, Run, RunState
 from consent_signup.stepmap import StepMap
 from consent_signup.stepview import CLOSE_COMMAND, StepView, row_buttons
 
@@ -25,7 +25,7 @@ def test_a_fresh_map_offers_the_steps_and_the_global_buttons() -> None:
     view = fresh()
     rows = view.rows()
 
-    assert len(rows) == 6
+    assert len(rows) == len(STEPS) == 8
     assert rows[0].status == "pending"
     assert [button.id for button in view.global_buttons()] == [
         "map.start",
@@ -117,9 +117,9 @@ def test_the_arrow_keys_move_the_selection_and_stay_inside_the_map() -> None:
     view.key("Up")
     assert view.selected == 1
     view.key("End")
-    assert view.selected == 5
+    assert view.selected == len(STEPS) - 1
     view.key("Down")
-    assert view.selected == 5
+    assert view.selected == len(STEPS) - 1
     view.key("Home")
     assert view.selected == 0
 

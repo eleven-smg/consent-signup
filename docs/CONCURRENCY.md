@@ -124,7 +124,7 @@ What the pool guarantees, and what it deliberately does not:
 The arithmetic and the pool are in place; the run layer is not yet wired to the driver, so no real
 account is created by a worker:
 
-- a worker that drives the browser through the six steps;
+- a worker that drives the browser through every step;
 - the step map grouped per worker with its own take-over (#6);
 - two workers with two proxies creating two accounts at once against a fake browser.
 

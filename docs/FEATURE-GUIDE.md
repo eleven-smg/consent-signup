@@ -26,24 +26,26 @@ consent-signup 0.1.0
 
 ### `--dry-run` — the step map, no browser
 
-Prints the six-step map and walks a synthetic run through every transition. It never launches a
+Prints the step map and walks a synthetic run through every transition. It never launches a
 browser, reads a mailbox or writes a file.
 
 ```console
 $ consent-signup --dry-run
 consent-signup 0.1.0 - dry run, no browser will be launched
-step map: email -> captcha -> signup -> verify -> profile -> review
+step map: email -> captcha -> verify -> birthday -> signup -> profile -> notifications -> review
 transitions: idle -> running
 
-  [ ] email    collect an address the user controls
-  [ ] captcha  hand the challenge to the operator and wait
-  [ ] signup   fill the reviewed fields, submit on request
-  [ ] verify   retrieve the code and let the operator paste it
-  [ ] profile  optional photo, display name and bio
-  [ ] review   summarise what was created
+  [ ] email          collect an address the user controls
+  [ ] captcha        hand the challenge to the operator and wait
+  [ ] verify         retrieve the six-digit code and let the operator paste it
+  [ ] birthday       enter the reviewed birthday and continue
+  [ ] signup         fill name, username and password; choose the privacy toggle
+  [ ] profile        optional profile picture; skip or upload
+  [ ] notifications  enable notifications or choose not now, as reviewed
+  [ ] review         check the home feed for a suspension notice, then summarise
 
   final state: done
-  completed:   email, captcha, signup, verify, profile, review
+  completed:   email, captcha, verify, birthday, signup, profile, notifications, review
 ```
 
 Add `--json` for one object: `version`, `steps` (each with `step` and `prompt`), `final_state`,
@@ -195,21 +197,22 @@ path = run.save(".runs/demo/checkpoint.json")
 
 ## Terminal step map: `--map`
 
-The operator's control surface, working today without a browser. It renders the six steps from
+The operator's control surface, working today without a browser. It renders every step from
 `STEPS`, shows one row per step and accepts one command per line.
 
 ```console
 $ consent-signup --map .runs/stepmap.json
 consent-signup step map  run cf30  state idle
-   #  step     status   note
-   1  email    pending
-   2  captcha  pending
+   #  step           status   note
+   1  email          pending
+   2  captcha        pending
+   3  verify         pending
 ...
 commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [code|reason], captcha [frame|container|page|timeout], solved, onboard [step [state]], unknown <prompt>, remember <state>, save, map, quit
 started at email
 email done; next captcha
 take over captcha; the run will not move until you continue
-continued past captcha; next signup
+continued past captcha; next verify
 ```
 
 | Command | Effect |
@@ -224,7 +227,7 @@ continued past captcha; next signup
 | `enter <step>` | begin at any step; earlier rows show `skipped` and the entry is in the history |
 | `stuck [code|reason]` | mark the row `stuck`, record the reason and hand it to the operator |
 | `captcha [frame|container|page|timeout]` | pause at `captcha` and save the detector's fixed reason; default `page` |
-| `solved` | the persistent **I've solved it — continue** control: complete `captcha` and resume at `signup` |
+| `solved` | the persistent **I've solved it — continue** control: complete `captcha` and resume at `verify` |
 | `save [path]` / `map` / `quit` | checkpoint now / reprint the table / pause and save |
 
 Rows are derived from `Run` (done, active, waiting, skipped, stuck), never kept in a second copy.
@@ -241,7 +244,7 @@ The same map in a small Tk window, for an operator who would rather click than t
 $ consent-signup --map-window
 ```
 
-- **Six rows from `STEPS`**, never a hardcoded list, with the buttons the selected row offers and a
+- **Every step from `STEPS`**, never a hardcoded list, with the buttons the selected row offers and a
   transcript underneath. Only the selected row is actionable, and the selection follows the run, so
   after `continue` the next row's buttons are already on screen.
 - **Buttons match the state**: active offers **Take over** and **Skip**; after a take-over, **Hand
@@ -751,7 +754,7 @@ end to end against them with no browser installed and no socket opened. `FakeClo
   must be under 200 KB, and a test fails the build if one carries `token`, `csrf`, `set-cookie`,
   `authorization`, `bearer` or `sessionid`.
 - **One fixture exists today:** the X entry page's field descriptors (481 bytes, no title, no
-  text, no values). The other five steps need an operator-authorized live signup (#12, #14).
+  text, no values). The other steps need an operator-authorized live signup (#12, #14).
 
 ## Onboarding after verification
 
@@ -781,17 +784,17 @@ Seven sub-steps, each with its own decision, in `consent_signup.onboarding` and
 
 One step runs for real. `consent-browser drive` opens a headed window with a persistent profile,
 waits for the address field, fills it, and stops before submit unless `--submit` carries a consent
-action. The other five steps are offline until their selectors are recorded (#14): a page state
+action. The other steps are offline until their selectors are recorded (#14): a page state
 named from what the page says, one checklist of selectors, and a scripted walk that proves
 take-over and resume.
 
 ```console
 $ consent-browser steps
-step     selectors verified  action
-email            2        2  fill the address field and continue
-captcha          2        0  detect, show the blocked-step control, and continue only when clear
+step          selectors verified  action
+email                 2        2  fill the address field and continue
+captcha               2        0  detect, show the blocked-step control, and continue only when clear
 ...
-selectors: 2 of 15 verified
+selectors: 2 of 24 verified
 a live drive needs every selector for its step (the email step has both)
 ```
 
@@ -813,7 +816,7 @@ a live drive needs every selector for its step (the email step has both)
   `PINNED.json` and exits `3` with `E-CAPTCHA-PIN` for a missing, extra, changed or linked file.
   It does not load the extension or open a browser. The manifest must be MV3, match the pinned
   version, declare a pinned service worker and request no permissions or host permissions.
-- `consent-browser rehearse docs/tour/page-script.json` walks the six steps, pauses at a
+- `consent-browser rehearse docs/tour/page-script.json` walks every step, pauses at a
   challenge, resumes when the next observation shows it cleared, and refuses a second challenge
   at the same step instead of retrying through it.
 - `consent-browser fields page.json --require email,password` resolves the fields on a page
@@ -899,8 +902,10 @@ correctly refused at the provider boundary rather than pretending to solve. `--r
 mode and any secret-free attempt records (provider, attempt, duration, outcome and estimated cost),
 and an attempt object with a token field is rejected by the checkpoint reader.
 
-- The selector checklist is 15 entries: 2 recorded from X's live entry page on 2026-12-06
-  (`email_input`, `email_continue`), 13 still unverified. A selector cannot claim verification
+- The selector checklist is 24 entries: 2 recorded from X's live entry page on 2026-12-06
+  (`email_input`, `email_continue`), 22 still unverified. The 2026-12-17 manual signup recording
+  added the real order (verify code, birthday, account form plus privacy toggle, profile picture,
+  notifications) and a suspension notice, but recorded pixels only, so its selectors stay unverified. A selector cannot claim verification
   without a value and the date it was seen.
 - `consent-browser fields --strict` refuses a label-only resolution; CI gates the live entry
   fixture on it, and a test keeps every CSS selector value inside the registry.
@@ -971,7 +976,7 @@ running step finish, so its checkpoint stays loadable; one worker failing leaves
 `pool.reserve_address(vault)` / `pool.next_username(vault)` hold one pool-wide lock, so two workers
 never take the same address or name. `E-WORKER-FAILED` names a worker that raised without a code of
 its own, and `E-WORKER-EXHAUSTED` names a vault that ran dry. What is still missing is the worker
-that drives the browser through the six steps (#6, #14); the pool and its guarantees are built and
+that drives the browser through every step (#6, #14); the pool and its guarantees are built and
 tested.
 
 ## A registered address costs one address, not one run
@@ -1041,12 +1046,12 @@ so.
 
 | Area | Issue |
 | --- | --- |
-| The five later browser steps, and wiring the map window to the live driver (the email step, take-over, the terminal map and the Tk window work) | #6, #14 |
+| The later browser steps, and wiring the map window to the live driver (the email step, take-over, the terminal map and the Tk window work) | #6, #14 |
 | Live egress check on a real run (the three modes, refusals and fixity work) | #25 with #6 |
 | Real provider-challenge detection check, a solver provider and token injection (the fail-safe detector, saved switch, budgets, pinning, refusals and terminal control work) | #33; live verification follows #5 |
 | Onboarding decline clicks on a real page (the seven decisions, rules, skip and report work offline) | #40 with #6, #14 |
 | Unattended mode: the `--unattended` flag and the browser frame feed (the headless refusal, pause matrix, live view with blanked inputs, and minimise/restore all work) | #43 with #6 |
-| The worker that drives the browser through the six steps (the plan, both bounds, the pool, per-worker profiles, `Stop all`, shared-vault safety and one solve at a time all work) | #44 with #6, #14 |
+| The worker that drives the browser through every step (the plan, both bounds, the pool, per-worker profiles, `Stop all`, shared-vault safety and one solve at a time all work) | #44 with #6, #14 |
 | Live visibility probe and `--health` (the checks, confirmation, score and cache work) | #47 |
 | `--no-warmup`, `--warmup` and the live follow/like clicks (the session plan, fence, caps, approval, progress and `--off`/`--show-config`/`--dry-run` CLI work) | #48 with #6 |
 | Live `xray sample HANDLE` (fixture import works) | #6, #14 |
@@ -1054,7 +1059,7 @@ so.
 
 The browser layer's first step *is* running: `consent-browser drive` fills the address and stops
 before submit, and `consent-browser steps`, `classify` and `rehearse` work offline. `consent-signup
---map` is a working terminal control surface with take-over, skip and resume. The other five steps
+--map` is a working terminal control surface with take-over, skip and resume. The other steps
 wait on #14. See `docs/BROWSER.md` and `docs/STEPMAP.md`.
 
 ## Where to look next

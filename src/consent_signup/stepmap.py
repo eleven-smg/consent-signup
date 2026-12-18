@@ -1,6 +1,6 @@
 """A terminal step map: the operator's control surface (#6).
 
-The map renders the six steps from :data:`~consent_signup.state.STEPS` and accepts one command
+The map renders the steps from :data:`~consent_signup.state.STEPS` and accepts one command
 per line. Every rule lives in :class:`~consent_signup.state.Run`; the map derives the rows from
 that object and never keeps a second copy of the run state.
 
@@ -163,12 +163,12 @@ class StepMap:
             f"consent-signup step map  run {self.run.run_id[:4]}  state {self.run.state.value}"
             + (f"  step {self.run.step}" if self.run.step else "")
         ]
-        lines.append(f"  {'#':>2}  {'step':<8} {'status':<8} note")
+        lines.append(f"  {'#':>2}  {'step':<13} {'status':<8} note")
         for index, row in enumerate(self.rows(), start=1):
             note = row.note
             if row.status is RowStatus.STUCK:
                 note = f"stuck: {note}; take over to finish it by hand"
-            lines.append(f"  {index:>2}  {row.step:<8} {row.status.value:<8} {note}".rstrip())
+            lines.append(f"  {index:>2}  {row.step:<13} {row.status.value:<8} {note}".rstrip())
         if self.run.state is RunState.TAKEOVER:
             lines.append("take over: finish this page, then `continue` (next step) or `handback`")
         lines.append("")

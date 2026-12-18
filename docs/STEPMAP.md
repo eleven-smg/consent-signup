@@ -10,13 +10,15 @@ Open it with an optional checkpoint:
 ```console
 $ consent-signup --map .runs/stepmap.json
 consent-signup step map  run cf30  state idle
-   #  step     status   note
-   1  email    pending
-   2  captcha  pending
-   3  signup   pending
-   4  verify   pending
-   5  profile  pending
-   6  review   pending
+   #  step           status   note
+   1  email          pending
+   2  captcha        pending
+   3  verify         pending
+   4  birthday       pending
+   5  signup         pending
+   6  profile        pending
+   7  notifications  pending
+   8  review         pending
 commands: start, done, takeover, handback, continue, resume, skip, enter <step>, stuck [code|reason], captcha [frame|container|page|timeout], solved, onboard [step [state]], unknown <prompt>, remember <state>, save, map, quit
 ```
 
@@ -28,7 +30,7 @@ If the checkpoint exists it resumes; otherwise it starts a fresh run. One comman
 started at email
 email done; next captcha
 take over captcha; the run will not move until you continue
-continued past captcha; next signup
+continued past captcha; next verify
 ```
 
 - `takeover` moves the run to `takeover` and leaves the row `waiting`. Automation does not move.
@@ -115,7 +117,7 @@ Reopening with the same path resumes at that step. A finished run reloads as `do
 $ consent-signup --map-window
 ```
 
-A small Tk window shows the same six rows from `STEPS`, the buttons the selected row offers, and a
+A small Tk window shows the same eight rows from `STEPS`, the buttons the selected row offers, and a
 transcript of what happened. It is a shell over `stepview.StepView`, which is a shell over `StepMap`:
 no rule is implemented twice.
 
@@ -177,7 +179,7 @@ pausing, a finished run reloading as done, unknown commands, and the console tra
 `tests/test_stepview.py` covers the window's decisions without a display: which buttons a row offers
 in each state, that only the selected row is actionable, that the selection follows the run, keyboard
 navigation, and close pausing exactly once. `tests/test_stepwindow.py` builds the **real Tk widgets**
-(withdrawn, so nothing flashes on screen) and clicks them: all six steps drawn, a take-over click, the
+(withdrawn, so nothing flashes on screen) and clicks them: all eight steps drawn, a take-over click, the
 buttons following the run, keyboard events, the transcript, and the close handler saving a `paused`
 checkpoint before the widgets are destroyed. Those tests skip where there is no Tk or no display.
 `tests/test_captcha.py` adds the CAPTCHA pause, the reason surviving restart, the hard-stop sidecar

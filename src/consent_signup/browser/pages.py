@@ -25,11 +25,14 @@ class PageState(str, Enum):
     LOGIN_FORM = "login-form"
     SIGNUP_FORM = "signup-form"
     VERIFY_CODE = "verify-code"
+    BIRTHDAY_FORM = "birthday-form"
     PROFILE_FORM = "profile-form"
+    NOTIFICATIONS_PROMPT = "notifications-prompt"
     CHALLENGE = "challenge"
     CHECKPOINT = "checkpoint"
     RATE_LIMITED = "rate-limited"
     EMAIL_IN_USE = "email-in-use"
+    SUSPENDED = "suspended"
     LOGGED_IN = "logged-in"
 
 
@@ -37,6 +40,9 @@ class PageState(str, Enum):
 TAKEOVER_STATES: frozenset[PageState] = frozenset(
     {PageState.CHALLENGE, PageState.CHECKPOINT, PageState.RATE_LIMITED}
 )
+
+#: States that end the run instead of counting as a success or handing the page over.
+STOP_STATES: frozenset[PageState] = frozenset({PageState.SUSPENDED})
 
 
 @dataclass(frozen=True)
@@ -123,6 +129,17 @@ RULES: tuple[Rule, ...] = (
         "the site is rate-limiting this session",
     ),
     Rule(
+        PageState.SUSPENDED,
+        (
+            "your account is suspended",
+            "account is suspended",
+            "account has been suspended",
+            "account suspended",
+        ),
+        "text",
+        "the account is suspended; the run must not report success",
+    ),
+    Rule(
         PageState.EMAIL_IN_USE,
         (
             "email is already in use",
@@ -138,22 +155,39 @@ RULES: tuple[Rule, ...] = (
     Rule(
         PageState.VERIFY_CODE,
         (
+            "we sent a security code",
+            "security code",
+            "verify_code",
             "verification code",
             "confirm your email",
             "we sent you a code",
             "enter the code",
             "check your email",
         ),
-        "text",
+        "any",
         "a code is being requested or checked",
+    ),
+    Rule(
+        PageState.BIRTHDAY_FORM,
+        (
+            "when's your birthday",
+            "when\u2019s your birthday",
+            "your birthday",
+            "signup_dob",
+        ),
+        "any",
+        "the birthday form is on screen",
     ),
     Rule(
         PageState.SIGNUP_FORM,
         (
+            "set up your account",
             "create your account",
             "phone, email, or username",
             "date of birth",
             "sign up for",
+            "privacy preferences",
+            "let people find your account by your email",
             # X's 2026 onboarding entry (`/i/jf/onboarding/web?mode=signup`): the chooser above
             # the address field. These phrases do not appear on the sign-in page.
             "see what's happening",
@@ -166,13 +200,25 @@ RULES: tuple[Rule, ...] = (
     Rule(
         PageState.PROFILE_FORM,
         (
+            "set a profile picture",
             "edit profile",
             "add a profile photo",
             "add your bio",
             "profile picture",
+            "upload_photo",
         ),
-        "text",
+        "any",
         "the profile editor is on screen",
+    ),
+    Rule(
+        PageState.NOTIFICATIONS_PROMPT,
+        (
+            "never miss a moment",
+            "enable notifications",
+            "enable_notifications",
+        ),
+        "any",
+        "the notifications prompt is on screen",
     ),
     Rule(
         PageState.LOGIN_FORM,
@@ -223,6 +269,11 @@ class Verdict:
     def is_unknown(self) -> bool:
         return self.state is PageState.UNKNOWN
 
+    @property
+    def stops(self) -> bool:
+        """The walk must stop here instead of counting the run as a success."""
+        return self.state in STOP_STATES
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "state": self.state.value,
@@ -230,6 +281,7 @@ class Verdict:
             "marker": self.marker,
             "where": self.where,
             "takeover": self.needs_takeover,
+            "stops": self.stops,
         }
 
 
@@ -258,4 +310,6 @@ def render_verdict(verdict: Verdict) -> str:
         line += f'  (matched "{verdict.marker}" in {verdict.where})'
     if verdict.needs_takeover:
         line += "\ntake over: review the visible page; continue only after the block is clear"
+    if verdict.stops:
+        line += "\nstop: the run does not report success; review the account page before continuing"
     return line

@@ -59,7 +59,7 @@ the fixture policy below.
 
 The only real captured page is the entry page (`signup-x-entry.json`, attributes only). The CAPTCHA
 fixtures are explicitly hand-written detector inputs, not claims about a provider's live markup.
-Real hand-trimmed pages for the other five steps still need an operator-authorized live signup, so
+Real hand-trimmed pages for the other steps still need an operator-authorized live signup, so
 they are tracked in #12 and #14 rather than invented.
 
 The browser driver (#6) is not a test dependency. Every test uses a fake page; the `browser`
