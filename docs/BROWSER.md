@@ -119,7 +119,12 @@ carrying its path. `--keep-profile` keeps it and holds live cookies, so it is a 
 
 `--submit` is the only path that clicks. It needs `--fill`, a `Run` and an issued `ConsentGate`
 action; the CLI asks the gate for a fresh action immediately before the click, so a stale or
-missing action raises `E-CONSENT-*` and nothing is clicked. No test opens a browser.
+missing action raises `E-CONSENT-*` and nothing is clicked. After the click the driver waits,
+bounded by the same `--timeout`, for the page to leave the state it was in before the click
+(X's onboarding is a single-page app and the refusal or code screen lands about a second later).
+A refusal or suspension already on the page stops the step before anything is filled or clicked.
+A stop state, a take-over state or an unknown page never counts as `ready`, so the command exits
+`3` and the run does not report success. No test opens a browser.
 
 ## Fail-safe CAPTCHA detection (#5)
 

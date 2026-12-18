@@ -29,7 +29,7 @@ from ..wait import WaitTimeout, wait_until
 from .captcha import CaptchaObservation, detect_captcha
 from .errors import E_BROWSER_NO_DRIVER, E_BROWSER_SELECTOR, E_HEADLESS, BrowserError
 from .fields import FieldMoved
-from .pages import PageSignal, classify
+from .pages import BLOCKING_STATES, PageSignal, PageState, classify
 from .selectors import SELECTORS, require_ready
 
 #: Where the tool starts. A caller may pass another URL.
@@ -75,6 +75,10 @@ class Driver(Protocol):
 
     def click(self, text: str) -> None: ...
 
+    def settle(
+        self, previous: PageSignal, *, timeout_ms: int = DEFAULT_TIMEOUT_MS
+    ) -> PageSignal: ...
+
     def screenshot(self, path: Path) -> None: ...
 
     def close(self) -> None: ...
@@ -95,8 +99,14 @@ class StepResult:
 
     @property
     def ready(self) -> bool:
-        """The step reached an enabled control without handing the page over."""
-        return self.control == ControlState.ENABLED.value
+        """The step reached an enabled control and did not land on a blocking page."""
+        if self.control != ControlState.ENABLED.value:
+            return False
+        try:
+            state = PageState(self.page)
+        except ValueError:
+            return True
+        return state not in BLOCKING_STATES
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -199,6 +209,19 @@ def run_email_step(
             submitted=False,
             note="the operator has the page; finish it by hand, then resume",
         )
+    if verdict.stops:
+        return StepResult(
+            step="email",
+            page=verdict.state.value,
+            reason=verdict.reason,
+            filled=False,
+            control=ControlState.ABSENT.value,
+            submitted=False,
+            note=(
+                "the page stops the run; nothing was filled or clicked, and the run does not "
+                "report success"
+            ),
+        )
 
     if address:
         driver.fill(field_selector, address)
@@ -235,7 +258,16 @@ def run_email_step(
     gate.require(action, run=run, step="email", kind=ActionKind.SUBMIT)
     driver.click(CONTINUE_TEXT)
 
-    after = classify(driver.signal())
+    # X's onboarding is a single-page app: the click returns before the page changes and the
+    # refusal or code screen arrives about a second later. Wait, bounded, for the page to leave
+    # the state it was in before the click instead of naming the stale form as the result.
+    after = classify(driver.settle(observation.page, timeout_ms=timeout_ms))
+    if after.stops:
+        note = "submitted once; the page stopped the signup and the run does not report success"
+    elif after.needs_takeover or after.is_unknown:
+        note = "submitted once; the operator has the page"
+    else:
+        note = "submitted once, with the operator's action; the page was re-read afterwards"
     return StepResult(
         step="email",
         page=after.state.value,
@@ -243,7 +275,7 @@ def run_email_step(
         filled=True,
         control=control.value,
         submitted=True,
-        note="submitted once, with the operator's action; the page was re-read afterwards",
+        note=note,
     )
 
 
@@ -567,6 +599,27 @@ class PlaywrightDriver:
                 "element"
             )
         target.click()
+
+    def settle(self, previous: PageSignal, *, timeout_ms: int = DEFAULT_TIMEOUT_MS) -> PageSignal:
+        """Wait, bounded, for the page to leave the state it was in before the click."""
+        before = classify(previous).state
+        holder: dict[str, PageSignal] = {"last": previous}
+
+        def poll() -> PageSignal | None:
+            current = self.signal()
+            holder["last"] = current
+            return current if classify(current).state is not before else None
+
+        try:
+            return wait_until(
+                poll,
+                timeout=timeout_ms / 1000,
+                reason="the page to change after the click",
+                poll=0.25,
+                code=E_BROWSER_SELECTOR,
+            )
+        except WaitTimeout:
+            return holder["last"]
 
     def screenshot(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

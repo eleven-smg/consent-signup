@@ -24,6 +24,12 @@ versions follow [SemVer](https://semver.org/).
 
 ### Fixed
 
+- **The email step handles stop pages and waits for the single-page app to settle.** A refusal
+  (`address-refused`) or suspension already on the page stops `run_email_step` before the field is
+  filled or anything is clicked. After a consented click the driver waits, bounded, for the page to
+  leave the state it was in before the click instead of naming the stale form as the result. A
+  stop, take-over or unknown page is never `ready`, so `consent-browser drive --submit` exits `3`
+  when X refuses the address or raises a face-liveness challenge.
 - **`consent-browser drive --json` is now accepted.** The drive command already checked `--json`
   when printing its result, but the option was never added to its argument parser, so the
   documented flag failed as an unrecognised argument. One regression test covers the parser.

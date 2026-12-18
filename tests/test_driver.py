@@ -15,6 +15,7 @@ from consent_signup.browser.driver import (
     SIGNUP_URL,
     ControlFact,
     ControlState,
+    PlaywrightDriver,
     StepResult,
     choose_control,
     render_step,
@@ -86,6 +87,9 @@ class FakeDriver:
 
     def click(self, text: str) -> None:
         self.clicked.append(text)
+
+    def settle(self, previous: PageSignal, *, timeout_ms: int = 15000) -> PageSignal:
+        return self.signal()
 
     def screenshot(self, path: Path) -> None:
         self.shots.append(path)
@@ -265,6 +269,152 @@ def test_a_granted_submit_clicks_once_and_re_reads_the_page() -> None:
     assert result.submitted is True
     assert result.page == "verify-code"
     assert len(gate.history) == 1 and gate.history[0].granted is True
+
+
+def test_an_address_refusal_on_open_stops_before_filling() -> None:
+    driver = FakeDriver(
+        before=PageSignal(
+            text="Sorry, something is not right. Please try using a different method to sign up."
+        )
+    )
+
+    result = run_email_step(driver, address="person@example.test")
+
+    assert result.page == "address-refused"
+    assert result.ready is False
+    assert result.filled is False
+    assert result.control == ControlState.ABSENT.value
+    assert driver.filled == []
+    assert driver.clicked == []
+    assert "stops the run" in result.note
+
+
+def test_a_suspended_account_on_open_stops_before_filling() -> None:
+    driver = FakeDriver(before=PageSignal(text="Your account is suspended"))
+
+    result = run_email_step(driver, address="person@example.test")
+
+    assert result.page == "suspended"
+    assert result.ready is False
+    assert driver.filled == []
+    assert driver.clicked == []
+
+
+def test_a_refusal_after_submit_is_not_ready_and_says_the_run_stopped() -> None:
+    driver = FakeDriver(
+        before=entry(),
+        after=PageSignal(
+            text=(
+                "Continue Sorry, something is not right. "
+                "Please try using a different method to sign up."
+            )
+        ),
+    )
+    run = Run()
+    run.start()
+    gate = ConsentGate()
+    action = gate.ask(run=run, step="email", kind=ActionKind.SUBMIT)
+
+    result = run_email_step(
+        driver,
+        address="person@example.test",
+        submit=True,
+        run=run,
+        gate=gate,
+        action=action,
+    )
+
+    assert result.submitted is True
+    assert result.page == "address-refused"
+    assert result.ready is False
+    assert "stopped the signup" in result.note
+
+
+def test_a_challenge_after_submit_is_not_ready() -> None:
+    driver = FakeDriver(
+        before=entry(),
+        after=PageSignal(
+            url="https://x.com/i/jf/onboarding/web?mode=signup#/s/face_liveness/r-abc",
+            text="Confirm you're a human. Confirm with Face.",
+        ),
+    )
+    run = Run()
+    run.start()
+    gate = ConsentGate()
+    action = gate.ask(run=run, step="email", kind=ActionKind.SUBMIT)
+
+    result = run_email_step(
+        driver,
+        address="person@example.test",
+        submit=True,
+        run=run,
+        gate=gate,
+        action=action,
+    )
+
+    assert result.page == "challenge"
+    assert result.ready is False
+    assert "operator has the page" in result.note
+
+
+def test_a_verify_code_after_submit_is_ready() -> None:
+    driver = FakeDriver(
+        before=entry(),
+        after=PageSignal(url="https://x.com/verify", text="We sent a security code to your email"),
+    )
+    run = Run()
+    run.start()
+    gate = ConsentGate()
+    action = gate.ask(run=run, step="email", kind=ActionKind.SUBMIT)
+
+    result = run_email_step(
+        driver,
+        address="person@example.test",
+        submit=True,
+        run=run,
+        gate=gate,
+        action=action,
+    )
+
+    assert result.page == "verify-code"
+    assert result.ready is True
+
+
+class _ScriptedSignals(PlaywrightDriver):
+    """PlaywrightDriver with only ``signal`` swapped for a script; no browser is opened."""
+
+    def __init__(self, signals: list[PageSignal]) -> None:
+        self.scripted = list(signals)
+
+    def signal(self) -> PageSignal:
+        if len(self.scripted) > 1:
+            return self.scripted.pop(0)
+        return self.scripted[0]
+
+
+def test_settle_waits_for_the_page_to_leave_the_state_before_the_click() -> None:
+    entry_signal = PageSignal(
+        url=SIGNUP_URL, text="Create your account. Phone, email, or username."
+    )
+    refusal = PageSignal(url=SIGNUP_URL, text="Sorry, something is not right.")
+    driver = _ScriptedSignals([entry_signal, entry_signal, refusal])
+
+    signal = driver.settle(entry_signal, timeout_ms=1000)
+
+    assert "something is not right" in signal.text
+
+
+def test_settle_is_bounded_and_returns_the_last_page_when_nothing_changes() -> None:
+    entry_signal = PageSignal(
+        url=SIGNUP_URL, text="Create your account. Phone, email, or username."
+    )
+    driver = _ScriptedSignals([entry_signal])
+
+    started = time.monotonic()
+    signal = driver.settle(entry_signal, timeout_ms=50)
+
+    assert signal == entry_signal
+    assert time.monotonic() - started < 1
 
 
 def test_a_stale_action_never_clicks() -> None:

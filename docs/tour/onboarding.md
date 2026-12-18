@@ -438,6 +438,10 @@ address refusal ("Sorry, something is not right ... different method to sign up"
 prompt ("Confirm your account" / "Use password") is `login-form`. The selector count is still 2 of
 24 because no live page past the email form has been captured.
 
+The email step stops before filling anything when a refusal or suspension is already on the page,
+waits (bounded) for the single-page app to change after a consented click, and never treats a
+stop, take-over or unknown page as ready: `consent-browser drive --submit` exits `3` in those cases.
+
 Add `--egress-config config.json` to prove the network route first. The check runs before the run
 directory is created, so a dead proxy cannot leave a window or a profile behind:
 

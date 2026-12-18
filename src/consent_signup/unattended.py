@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 from .browser.captcha import CaptchaDetection, CaptchaObservation, detect_captcha
 from .browser.errors import E_HEADLESS
-from .browser.pages import STOP_STATES, TAKEOVER_STATES, PageState, Verdict
+from .browser.pages import BLOCKING_STATES, TAKEOVER_STATES, PageState, Verdict
 from .captcha_policy import CaptchaMode
 from .failures import lookup
 
@@ -61,7 +61,7 @@ def refuse_headless(requested: bool = False) -> None:
 
 #: The page states that always stop an unattended run. ``unknown`` is included on purpose: a page
 #: the tool cannot name is a page it must not act on.
-HARD_PAUSE_STATES: frozenset[PageState] = TAKEOVER_STATES | STOP_STATES | {PageState.UNKNOWN}
+HARD_PAUSE_STATES: frozenset[PageState] = BLOCKING_STATES
 
 
 @dataclass(frozen=True)
