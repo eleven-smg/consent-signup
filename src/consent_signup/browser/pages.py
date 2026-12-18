@@ -43,9 +43,7 @@ TAKEOVER_STATES: frozenset[PageState] = frozenset(
 )
 
 #: States that end the run instead of counting as a success or handing the page over.
-STOP_STATES: frozenset[PageState] = frozenset(
-    {PageState.SUSPENDED, PageState.ADDRESS_REFUSED}
-)
+STOP_STATES: frozenset[PageState] = frozenset({PageState.SUSPENDED, PageState.ADDRESS_REFUSED})
 
 
 @dataclass(frozen=True)

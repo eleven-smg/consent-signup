@@ -97,8 +97,7 @@ def clean_script() -> RehearsalScript:
         (
             PageSignal(
                 text=(
-                    "Sorry, something is not right. "
-                    "Please try using a different method to sign up."
+                    "Sorry, something is not right. Please try using a different method to sign up."
                 )
             ),
             PageState.ADDRESS_REFUSED,
