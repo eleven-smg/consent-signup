@@ -1040,7 +1040,7 @@ becomes part of an image.
 
 ```console
 $ pytest -q
-1120 passed, 4 skipped, 2 deselected
+1137 passed, 4 skipped, 2 deselected
 
 $ ruff check .
 All checks passed!
