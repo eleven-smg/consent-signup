@@ -902,7 +902,7 @@ never replays an action.
 $ pytest -q
 ```
 
-Expected: `1103 passed, 4 skipped, 2 deselected` (1107 collected; the 2 live tests are
+Expected: `1120 passed, 4 skipped, 2 deselected` (1126 collected; the 2 live tests are
 deselected on purpose). The four skips are platform-gated (POSIX permission bits and a link check
 this Windows account cannot do). The two live tests are not collected at all by a plain `pytest`.
 

@@ -247,16 +247,19 @@ address-bar routes are evidence here; no DOM was captured, so the selector check
 What this means for the backlog:
 
 - The old checklist guessed a separate code field with `name="code"`. The real code page is six
-  single-digit boxes under a route hash, so `verify_code` must be recorded from that page's DOM
-  before it can be marked verified.
-- There is now a real birthday step between the code and the account form; the step map and
-  selectors have no birthday entry yet, so a live driver would hand over there.
-- Signup completes on `#/unified_signup/<id>`, not on a separate "Sign up" button. The password
-  field there has a show/hide eye control.
+  single-digit boxes under a route hash, so `verify_code_boxes` and `verify_submit` are listed as
+  unverified selectors and must be recorded from that page's DOM before they can be marked verified.
+- There is a real birthday step between the code and the account form; the step map now has eight
+  steps (`email`, `captcha`, `verify`, `birthday`, `signup`, `profile`, `notifications`, `review`)
+  and the selector checklist has 24 entries, all new ones still unverified.
+- Signup completes across `#/unified_signup/<id>` and `#/signup_preferences/<id>`, not on a separate
+  "Sign up" button. Both pages are classified as `signup-form`, and the password field there has a
+  show/hide eye control.
 - Onboarding asks for a profile picture first and notifications second (`Skip for now` / `Not
   Now`). It does not ask for a bio or topics in this build.
-- A brand-new account landed on the home feed already suspended. A tool that reports "done" at
-  `/home` must also recognise the suspension notice, or it will call a suspended account a success.
+- A brand-new account landed on the home feed already suspended. The classifier now has a
+  `suspended` state that beats the logged-in `/home` rule: `classify` exits `3`, unattended runs
+  pause with `suspended`, and rehearsal stops without reporting success.
 - The recording used the operator's own Gmail address, not the planned alias, so the mailbox-plan
   end-to-end path and the alias inbox routing are still unverified live.
 
@@ -489,7 +492,7 @@ reset alice
 
 ```console
 $ pytest tests/test_browser.py tests/test_fields.py tests/test_driver.py tests/test_captcha.py tests/test_captcha_solver.py tests/test_record.py tests/test_identities.py -q
-232 passed, 2 skipped
+248 passed, 1 skipped, 1 deselected
 ```
 
 The suite covers every state and the ordering that makes a challenge win over a logged-in URL,
