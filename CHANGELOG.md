@@ -7,6 +7,12 @@ versions follow [SemVer](https://semver.org/).
 
 ### Changed
 
+- **Address refusal, face-liveness challenge and existing-account prompts are classified.** The
+  2026-12-18 live diagnostic runs added an `address-refused` stop state ("Sorry, something is not
+  right. Please try using a different method to sign up."), a `challenge` rule for X's
+  "Confirm you're a human" / `face_liveness` camera check (also a page-level CAPTCHA marker, never
+  acted on), and the "Confirm your account" / "Use password" branch as `login-form`. Fixtures:
+  `tests/fixtures/refusal-2026-12-18.json` and `tests/fixtures/liveness-2026-12-18.json`.
 - **Step map follows the real signup order.** The 2026-12-17 manual signup recording showed the
   actual page sequence, so `STEPS` is now `email → captcha → verify → birthday → signup → profile →
   notifications → review` (8 steps). Privacy preferences are folded into `signup`; the selector

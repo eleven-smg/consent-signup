@@ -48,6 +48,12 @@ CHALLENGE_MARKERS: tuple[str, ...] = (
     "arkose",
     "verify you are human",
     "confirm you are human",
+    "confirm you're a human",
+    "confirm you\u2019re a human",
+    "you're a real person",
+    "you\u2019re a real person",
+    "confirm with face",
+    "face liveness",
     "human verification",
     "not a robot",
 )

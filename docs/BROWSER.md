@@ -167,7 +167,7 @@ call. The solving extension is #33.
 
 | State | Example marker | Take-over? |
 | --- | --- | --- |
-| `challenge` | "verify you are human", "unusual activity", "captcha" | yes |
+| `challenge` | "verify you are human", "confirm you're a human", "confirm with face", "face_liveness", "captcha" | yes |
 | `checkpoint` | "verify your identity", "enter your phone number to continue" | yes |
 | `rate-limited` | "too many requests", "try again later" | yes |
 | `email-in-use` | "this email is already in use", "already registered" | no |
@@ -178,7 +178,7 @@ call. The solving extension is #33.
 | `signup-form` | "create your account", "phone, email, or username" | no |
 | `profile-form` | "edit profile", "add your bio" | no |
 | `notifications-prompt` | "never miss a moment", "enable notifications" | no |
-| `login-form` | "sign in to", "forgot password" | no |
+| `login-form` | "sign in to", "forgot password", "confirm your account", "use password" | no |
 | `logged-in` | the URL is `/home`, `/explore`, `/notifications` or `/messages` | no |
 | `logged-out` | "sign in", "create account", "happening now" | no |
 | `unknown` | nothing matched | stop |
@@ -269,15 +269,21 @@ What this means for the backlog:
 
 ### The live diagnostic runs (2026-12-18)
 
-Four headed runs on a fresh Playwright profile were made to turn the recording into evidence. All
-captures, screenshots and video stayed local under `.runs/`; nothing from them is committed.
+Headed runs on fresh Playwright profiles, plus one pass in the app's own browser, were made to turn
+the recording into evidence. All captures, screenshots and video stayed local under `.runs/`;
+nothing from them is committed.
 
 | Run | Address shape | Result |
 | --- | --- | --- |
 | 1 | dot alias | `/i/flow/signup` redirected to `/i/jf/onboarding/web` and X rendered **"Something went wrong. Please try again."** with a Home button. The classifier called it `unknown`. |
 | 2 | dot alias | The recorded entry `/i/jf/onboarding/web?mode=signup` loaded the form. The address was typed; the script waited for the text `Continue` as a CSS selector and timed out (a script bug: text controls are waited with `control("Continue")`, as `run_email_step` already does). |
 | 3 | dot alias | Address typed, `Continue` enabled, clicked. X stayed on the same form, cleared the field and showed, in red: **"Sorry, something is not right. Please try using a different method to sign up."** |
-| 4 | plain address | Same steps; after the click the form stayed filled with no visible change for 45 s. Not explained yet; the click may have been dropped by X after the repeated attempts from the same address and IP. |
+| 4 | plain address | Same steps; after the click the form stayed filled with no visible change for 45 s. |
+| 5 | plain address | Same silent form again. |
+| 6 | dot alias (same first inbox) | Re-run about eleven hours later: refused again with the same message (the refusal is not a short cooldown). |
+| 7 | dot alias (second inbox) | Refused with the same message again, so the refusal is **not tied to one mailbox address**. |
+| 8 | plain address, network log | The page moved to **"Use password / Confirm your account"**: the plain address already belongs to a sign-up account, so X offered the existing-account sign-in branch. This is why runs 4 and 5 looked silent: they were waiting for a code page that the existing-account branch never shows. |
+| 9 | dot alias, app browser (not Playwright) | The email step went through and X opened **"Confirm you're a human"** with `#/s/face_liveness/<id>`: a camera face check asking for "Confirm with Face". The run stopped there; a face check belongs to the operator. |
 
 What the runs establish:
 
@@ -285,6 +291,12 @@ What the runs establish:
   checked before every other rule, and included in `STOP_STATES`: `classify` exits `3`, unattended
   runs pause with `address-refused`, and rehearsal stops. The same text had appeared in the 2026-12-17
   recording after logout; the recording fixture now expects the new state.
+- **A face-liveness page is a human challenge.** "Confirm you're a human", "Confirm with Face" and
+  the `face_liveness` route hash now classify as `challenge` (take-over, never acted on), checked
+  before the signup-form rule, and the page-level CAPTCHA detector reports it as present. A fixture
+  from the in-app run is `tests/fixtures/liveness-2026-12-18.json`.
+- **An existing account branch is a sign-in form.** "Confirm your account" / "Use password"
+  classify as `login-form`, not `unknown`.
 - The **text `Continue`** control is enabled only after the field has a value, and the driver's
   `control()` helper sees it as enabled. `wait_for()` is for CSS selectors only; passing a text
   value to it fails silently.
@@ -292,8 +304,12 @@ What the runs establish:
   can get the transient "Something went wrong" page; a reload recovers it.
 - No selector beyond the two email ones is verified. The captured form structure confirmed
   `input[name="username_or_email"]` and a hidden `input[type="password"]` decoy, nothing more.
-- The egress IP during these runs was a Nigerian mobile address (not the tunnel); with no proxy pool
-  in `data/proxies.txt` the route could not be changed, so the IP hypothesis is still open.
+- The egress IP during these runs was a Nigerian mobile address (not the tunnel); no proxy pool is
+  configured in `data/proxies.txt`. Playwright's browser reports `navigator.webdriver` as true and
+  was refused; the app browser (not webdriver) reached the face check. Which of the two — the
+  automation flag or the IP — causes the refusal is still not proven.
+- The face check can not be completed by the tool: it needs the operator, a camera and their face.
+  Nothing on that page was clicked.
 
 ## Finding a field without reading its label (#9)
 

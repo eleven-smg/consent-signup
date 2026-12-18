@@ -1,0 +1,17 @@
+{
+  "note": "Hand-written page signals transcribed from the visible text of the 2026-12-18 in-app browser run (page text only, no DOM, no account data, only the public route hash).",
+  "pages": [
+    {
+      "url": "https://x.com/i/jf/onboarding/web?mode=signup#/s/face_liveness/r-uguy4",
+      "title": "(1) X - The Everything App / X",
+      "text": "Confirm you're a human. Before signing into X, we need to verify that you're a real person. Your browser may prompt you to allow camera permissions. Your photo will never be stored or used to identify you. This check flashes different colors. Use caution if you are photosensitive. Confirm with Face",
+      "expected": "challenge"
+    },
+    {
+      "url": "https://x.com/i/jf/onboarding/web?mode=signup",
+      "title": "X - The Everything App / X",
+      "text": "X - The Everything App / X Use password Confirm your account Enter the information associated with your account. Username Continue",
+      "expected": "login-form"
+    }
+  ]
+}

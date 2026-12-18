@@ -209,6 +209,21 @@ def test_the_hard_pause_set_includes_unknown_on_purpose() -> None:
     assert HARD_PAUSE_STATES.isdisjoint({PageState.SIGNUP_FORM, PageState.LOGIN_FORM})
 
 
+def test_a_face_liveness_challenge_pauses_an_unattended_run() -> None:
+    verdict = classify(
+        PageSignal(
+            url="https://x.com/i/jf/onboarding/web?mode=signup#/s/face_liveness/r-uguy4",
+            text="Confirm you're a human. Confirm with Face.",
+        )
+    )
+
+    assert verdict.state is PageState.CHALLENGE
+    decision = pause_decision(verdict=verdict)
+
+    assert decision.pause is True
+    assert decision.reasons == ("challenge",)
+
+
 def test_a_suspended_account_pauses_an_unattended_run() -> None:
     decision = pause_decision(verdict=verdict(PageState.SUSPENDED))
 
