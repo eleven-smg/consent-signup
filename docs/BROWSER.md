@@ -296,6 +296,10 @@ What the runs establish:
   checked before every other rule, and included in `STOP_STATES`: `classify` exits `3`, unattended
   runs pause with `address-refused`, and rehearsal stops. The same text had appeared in the 2026-12-17
   recording after logout; the recording fixture now expects the new state.
+- **The refusal is server-side.** X's own response for the refused `begin_login` action carried
+  the same error text (`component: begin_verification`), so it is not a client rendering quirk;
+  the plain address moved to "Use password / Confirm your account" because it already belongs to
+  an account.
 - **A face-liveness page is a human challenge.** "Confirm you're a human", "Confirm with Face" and
   the `face_liveness` route hash now classify as `challenge` (take-over, never acted on), checked
   before the signup-form rule, and the page-level CAPTCHA detector reports it as present. A fixture
