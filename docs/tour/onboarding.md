@@ -431,6 +431,13 @@ form, privacy toggle, profile picture, notifications) and that a new account lan
 feed already suspended. No DOM was captured from the recording, so the selector count stays at 2
 of 24. See `docs/BROWSER.md`.
 
+Live diagnostic runs on 2026-12-18 added three page rules, all evidence-backed and tested: an
+address refusal ("Sorry, something is not right ... different method to sign up") is the
+`address-refused` stop state; X's "Confirm you're a human" / `#/s/face_liveness` camera check is a
+`challenge` (take-over, never acted on) and a page-level CAPTCHA marker; and the existing-account
+prompt ("Confirm your account" / "Use password") is `login-form`. The selector count is still 2 of
+24 because no live page past the email form has been captured.
+
 Add `--egress-config config.json` to prove the network route first. The check runs before the run
 directory is created, so a dead proxy cannot leave a window or a profile behind:
 
