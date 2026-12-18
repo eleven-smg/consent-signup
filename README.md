@@ -173,7 +173,7 @@ transitions: idle -> running
   downscaling, on the shared clock, so a password never reaches the screen
   ([docs/SAFETY.md](docs/SAFETY.md#why-there-is-no-headless-mode)).
 
-1109 tests collected (1103 passed, 4 skips, 2 live tests deselected), no network or browser in the default suite: `pytest -q`.
+1126 tests collected (1120 passed, 4 skips, 2 live tests deselected), no network or browser in the default suite: `pytest -q`.
 
 The full inventory, with commands and real output, is in
 [docs/FEATURE-GUIDE.md](docs/FEATURE-GUIDE.md). A five-minute walkthrough is in
