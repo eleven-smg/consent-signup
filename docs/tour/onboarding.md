@@ -424,7 +424,12 @@ step email  page signup-form
 
 That output is from the real X entry page on 2026-12-06 (system Chrome 158.0.8127.108). The
 driver waited 6-10 s for the field on a cold profile, then found the enabled Continue inside a
-`<button>`; the disabled one is a styled `div`.
+`<button>`; the disabled one is a styled `div`. Add `--json` to get the same facts as one object.
+
+A manual signup recorded on 2026-12-17 showed the full real page order (code, birthday, account
+form, privacy toggle, profile picture, notifications) and that a new account landed on the home
+feed already suspended. No DOM was captured from the recording, so the selector count stays at 2
+of 15. See `docs/BROWSER.md`.
 
 Add `--egress-config config.json` to prove the network route first. The check runs before the run
 directory is created, so a dead proxy cannot leave a window or a profile behind:

@@ -434,6 +434,12 @@ def test_cli_drive_needs_an_address_to_submit(capsys: pytest.CaptureFixture[str]
     assert "--submit needs --fill" in capsys.readouterr().err
 
 
+def test_cli_drive_accepts_the_json_flag(capsys: pytest.CaptureFixture[str]) -> None:
+    # --json is documented for drive; the parser must accept it before any window opens.
+    assert browser_main(["drive", "--submit", "--json"]) == 2
+    assert "--submit needs --fill" in capsys.readouterr().err
+
+
 def test_cli_drive_refuses_a_run_directory_that_already_holds_a_profile(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

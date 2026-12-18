@@ -5,6 +5,12 @@ versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`consent-browser drive --json` is now accepted.** The drive command already checked `--json`
+  when printing its result, but the option was never added to its argument parser, so the
+  documented flag failed as an unrecognised argument. One regression test covers the parser.
+
 ### Added
 
 - **Multi-inbox session picker (#50).** `consent-signup --mail-pick` reads `data/mailboxes.txt`,

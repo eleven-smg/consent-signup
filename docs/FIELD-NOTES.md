@@ -49,3 +49,26 @@ Seen in a fresh headed browser, without typing or submitting anything:
 That is why `email_input` is `input[name="username_or_email"]`, `email_continue` is the exact
 text `Continue`, and the email rule accepts `username_or_email` as a stable name. The old repos'
 habit of copying one `data-testid` would find nothing on this page.
+
+## Live observation: manual signup in a normal Chrome window (2026-12-17)
+
+An operator completed a signup by hand in a separate, ordinary Chrome profile while the screen was
+recorded. The session reached the home feed, which gives the first complete view of the real page
+order (see [BROWSER.md](BROWSER.md#the-manual-signup-recording-2026-12-17)):
+
+1. entry page with "Email or username";
+2. "We sent a security code to your email" with six single-digit boxes and a retry countdown;
+3. "When's your birthday?" with Month, Day and Year dropdowns;
+4. "Set up your account" with Name, Username (with an `@` prefix, an availability line and
+   suggestions when a name is taken) and Password with a show/hide eye;
+5. "Privacy preferences" with one email-discovery toggle;
+6. "Set a profile picture" with Upload and Skip for now;
+7. "Never miss a moment" with Enable Notifications and Not Now;
+8. the home feed, where the new account already showed **"Your account is suspended"**.
+
+The route hash names each step (`#/verify_code/...`, `#/signup_dob/...`, `#/unified_signup/...`,
+`#/signup_preferences/...`, `#/upload_photo/...`, `#/enable_notifications/...`). Two of those steps
+— the birthday form and the notification prompt — do not exist in our step map. Also, a plain
+login page tested with a different address showed the same "Sorry, something is not right. Please
+try using a different method to sign up." message that the automated email step received. The
+recording captured no DOM, so this is layout evidence only; selectors still need a live DOM pass.

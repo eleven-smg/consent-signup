@@ -177,6 +177,7 @@ def _parser() -> argparse.ArgumentParser:
     drive.add_argument(
         "--timeout", type=float, default=DEFAULT_TIMEOUT_MS / 1000, help="seconds per wait"
     )
+    drive.add_argument("--json", action="store_true")
     _add_headless(drive)
     record = sub.add_parser(
         "record",
